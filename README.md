@@ -15,6 +15,11 @@ parallel, as a 2x2 set of grids. "Neural" is an analogy: the grids resemble smal
 
 Truth values and particles are never copied: no rule leaves more of them than it found.
 
+![An evolved solution running on the four input cases](docs/images/xor-particles.gif)
+
+An evolved solution (`--seed 211`): inputs at the top, axons green, hidden neurons purple, output yellow. The
+white, orange and cyan pixels on the axons are particles; pixels updated in a step have a white frame.
+
 ## Evolving grid and rules
 
 ```bash
@@ -27,6 +32,8 @@ uvicorn viewer_server:app --port 8765    # second terminal, then open http://127
 it holds. At each time step, pixels that were just updated have a white frame, and the list on the right
 holds every local update: the rule and the 3x3 window before and after. *Data source: History* steps through
 how the grid evolved. *Also show as a network* draws the same grid as a graph.
+
+![The viewer at step 12](docs/images/viewer.png)
 
 **What evolves**, starting from random grids and an empty rule list:
 
