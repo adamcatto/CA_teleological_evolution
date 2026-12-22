@@ -251,6 +251,105 @@ function drawTokenCanvas(canvas, grid) {
   canvas.style.imageRendering = $("pixelated")?.checked ? "pixelated" : "auto";
 }
 
+const TOKEN = { EMPTY: 1, TRUE: 2, FALSE: 3, INPUT: 5, SYNAPSE: 10, OUTPUT: 11 };
+const NEURAL_CASES = ["A=T  B=F  \u2192  T", "A=F  B=T  \u2192  T", "A=T  B=T  \u2192  F", "A=F  B=F  \u2192  F"];
+
+/**
+ * Neural episodes (`evolve.py`) carry the resting `anatomy` next to the frames. Draw neuron bodies and
+ * axons in their tissue colour and fill them with the signal they carry; the 4 cases side by side.
+ */
+function drawNeural(canvas, frame, anatomy) {
+  const w = anatomy[0].length;
+  const h = (anatomy.length - 9) / 4;
+  const px = Math.max(8, Math.floor(340 / w));
+  const gap = 18;
+  const top = 24;
+  const dpr = window.devicePixelRatio || 1;
+  const cssW = 2 * w * px + gap;
+  const cssH = 2 * (h * px + top) + gap;
+  canvas.width = cssW * dpr;
+  canvas.height = cssH * dpr;
+  canvas.style.width = cssW + "px";
+  canvas.style.height = cssH + "px";
+  canvas.style.imageRendering = "auto";
+  const ctx = canvas.getContext("2d");
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.fillStyle = "#0b0d12";
+  ctx.fillRect(0, 0, cssW, cssH);
+  const signal = (v) => (v === TOKEN.TRUE ? "#3d8bff" : v === TOKEN.FALSE ? "#ff4d4d" : null);
+
+  for (let c = 0; c < 4; c++) {
+    const r0 = c * (h + 3);
+    const ox = (c % 2) * (w * px + gap);
+    const oy = Math.floor(c / 2) * (h * px + top + gap) + top;
+    const at = (y, x) => (y < 0 || x < 0 || y >= h || x >= w ? TOKEN.EMPTY : anatomy[r0 + y][x]);
+    ctx.fillStyle = "#c9ced6";
+    ctx.font = "13px ui-monospace, Menlo, monospace";
+    ctx.fillText(NEURAL_CASES[c], ox + 2, oy - 8);
+    ctx.fillStyle = "#141821";
+    ctx.fillRect(ox, oy, w * px, h * px);
+
+    // axons: join neighbouring synapse cells, and run into the centre of a body they touch (the body is
+    // painted on top afterwards)
+    const isBody = (t) => t !== TOKEN.EMPTY && t !== TOKEN.SYNAPSE;
+    const bodyCentre = (y, x) => {
+      const t = at(y, x);
+      let y0 = y, x0 = x, y1 = y, x1 = x;
+      while (at(y0 - 1, x) === t) y0--;
+      while (at(y1 + 1, x) === t) y1++;
+      while (at(y, x0 - 1) === t) x0--;
+      while (at(y, x1 + 1) === t) x1++;
+      return [ox + ((x0 + x1 + 1) / 2) * px, oy + ((y0 + y1 + 1) / 2) * px];
+    };
+    ctx.lineCap = "round";
+    ctx.lineWidth = px * 0.3;
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        if (at(y, x) !== TOKEN.SYNAPSE) continue;
+        const cx = ox + (x + 0.5) * px;
+        const cy = oy + (y + 0.5) * px;
+        ctx.strokeStyle = signal(frame[r0 + y][x]) || "#8a93a3";
+        const lineTo = (tx, ty) => {
+          ctx.beginPath();
+          ctx.moveTo(cx, cy);
+          ctx.lineTo(tx, ty);
+          ctx.stroke();
+        };
+        const sides = [[0, 1], [0, -1], [1, 0], [-1, 0]].filter(([dy, dx]) => at(y + dy, x + dx) !== TOKEN.EMPTY);
+        for (const [dy, dx] of sides) {
+          if (at(y + dy, x + dx) === TOKEN.SYNAPSE) lineTo(cx + dx * px * 0.5, cy + dy * px * 0.5);
+        }
+        const bodies = sides.filter(([dy, dx]) => isBody(at(y + dy, x + dx)));
+        const corners = [[1, 1], [1, -1], [-1, 1], [-1, -1]].filter(
+          ([dy, dx]) => isBody(at(y + dy, x + dx)) && !isBody(at(y, x + dx)) && !isBody(at(y + dy, x))
+        );
+        // a corner contact only counts if the axon ends here
+        for (const [dy, dx] of bodies.length || sides.length > 1 ? bodies : corners) lineTo(...bodyCentre(y + dy, x + dx));
+      }
+    }
+    // bodies: every connected block of one neuron token
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const t = at(y, x);
+        if (t === TOKEN.EMPTY || t === TOKEN.SYNAPSE || at(y - 1, x) === t || at(y, x - 1) === t) continue;
+        let size = 1;
+        while (at(y, x + size) === t) size++;
+        const r = (size * px) / 2;
+        const cx = ox + x * px + r;
+        const cy = oy + y * px + r;
+        const ring = Math.max(3, px * 0.28);
+        ctx.beginPath();
+        ctx.arc(cx, cy, Math.max(r, px * 0.8) - ring / 2, 0, 2 * Math.PI);
+        ctx.fillStyle = signal(frame[r0 + y][x]) || "#0b0d12";
+        ctx.fill();
+        ctx.strokeStyle = rgbCss(colorForToken(t));
+        ctx.lineWidth = ring;
+        ctx.stroke();
+      }
+    }
+  }
+}
+
 let $maxPx = 6;
 function $pixelSize(w, h) {
   const maxDim = Math.max(w, h);
@@ -260,8 +359,15 @@ function $pixelSize(w, h) {
   return $maxPx;
 }
 
-function drawGridMain(grid) {
-  drawTokenCanvas($("gridCanvas"), grid);
+function drawGridMain(grid, anatomy) {
+  const canvas = $("gridCanvas");
+  if (grid && anatomy) {
+    drawNeural(canvas, grid, anatomy);
+  } else {
+    canvas.style.width = "";
+    canvas.style.height = "";
+    drawTokenCanvas(canvas, grid);
+  }
   const el = $("gridTitle");
   if (grid && grid[0]) el.textContent = `— ${grid.length}×${grid[0].length}`;
   else el.textContent = "";
@@ -409,24 +515,50 @@ function mini3(cells) {
   return w;
 }
 
-function setSlider(frames) {
+function stopPlay() {
+  if (state.playTimer) clearInterval(state.playTimer);
+  state.playTimer = null;
+  if ($("playButton")) $("playButton").textContent = "Play";
+}
+
+/** Run the time slider from its position to the end (from the start if it is already there). */
+function togglePlay() {
+  if (state.playTimer) {
+    stopPlay();
+    return;
+  }
+  const s = $("timeSlider");
+  if (+s.value >= +s.max) s.value = 0;
+  $("playButton").textContent = "Pause";
+  state.playTimer = setInterval(() => {
+    if (+s.value >= +s.max) {
+      stopPlay();
+      return;
+    }
+    s.value = +s.value + 1;
+    s.oninput();
+  }, 250);
+}
+
+function setSlider(frames, anatomy) {
+  stopPlay();
   const n = (frames && frames.length) || 0;
   const s = $("timeSlider");
   s.min = 0;
   s.max = Math.max(0, n - 1);
-  s.value = Math.min(n - 1, Math.max(0, n - 1));
+  s.value = 0;
   $("timeLabel").textContent = n ? "0 / " + (n - 1) : "0 / 0";
-  if (n) showFrame(frames, 0);
+  if (n) showFrame(frames, 0, anatomy);
   s.oninput = () => {
     const i = +s.value;
     $("timeLabel").textContent = i + " / " + (n - 1);
-    showFrame(frames, i);
+    showFrame(frames, i, anatomy);
   };
 }
 
-function showFrame(frames, i) {
+function showFrame(frames, i, anatomy) {
   if (!frames || !frames[i]) return;
-  drawGridMain(frames[i]);
+  drawGridMain(frames[i], anatomy);
 }
 
 async function loadEpisodes() {
@@ -472,7 +604,7 @@ async function loadEpisodes() {
         (ep.extra ? "\n" + JSON.stringify(ep.extra) : "")
     );
     renderRules(ep.rules);
-    setSlider(ep.frames);
+    setSlider(ep.frames, ep.anatomy);
   };
   if (es.options.length) es.dispatchEvent(new Event("change"));
   else setCurriculumStageDisplay(null);
@@ -528,7 +660,13 @@ function applyStreamToUi(data) {
   if ($("sourceMode").value === "history") return;
   if (full && full.rules) renderRules(full.rules);
   else renderRules(le.rules);
-  if (grid) {
+  if (full && full.anatomy) {
+    // Keep the slider where it is while the same episode is polled again.
+    if (state.shownNeural !== state.session + "/" + le.file) {
+      state.shownNeural = state.session + "/" + le.file;
+      setSlider(full.frames, full.anatomy);
+    }
+  } else if (grid) {
     setSlider([grid]);
   } else if (full && full.frames) {
     setSlider(full.frames);
@@ -579,6 +717,7 @@ function onSourceChange() {
   const live = $("sourceMode").value === "live";
   $("historyControls").hidden = live;
   $("liveOptions").style.display = live ? "block" : "none";
+  state.shownNeural = null;
   if (live) startPoll();
   else stopPoll();
 }
@@ -608,7 +747,7 @@ async function init() {
     if (s.mtime) o.title = new Date(s.mtime * 1000).toISOString();
     ss.appendChild(o);
   }
-  if (ss.options.length > 1) {
+  if (!qs && ss.options.length > 1) {
     ss.selectedIndex = 1;
     state.session = ss.value;
   }
@@ -634,7 +773,10 @@ async function init() {
     if ($("showMetricsCharts")?.checked) void loadAndDrawMetrics();
   };
 
-  $("sourceMode").onchange = onSourceChange;
+  $("sourceMode").onchange = () => {
+    onSourceChange();
+    if ($("sourceMode").value === "history") loadEpisodes();
+  };
   const metricsCb = $("showMetricsCharts");
   if (metricsCb) {
     metricsCb.onchange = () => {
@@ -650,13 +792,14 @@ async function init() {
   $("pollMs").onchange = startPoll;
   $("pixelated").onchange = () => {
     const g = state.currentEpisode;
-    if (g && g.frames) showFrame(g.frames, +$("timeSlider").value);
+    if (g && g.frames) showFrame(g.frames, +$("timeSlider").value, g.anatomy);
     else if (state.lastStream && state.lastStream.latest_episode) {
       const le = state.lastStream.latest_episode;
       if (le.frames) showFrame(le.frames, +$("timeSlider").value);
     }
   };
 
+  if ($("playButton")) $("playButton").onclick = togglePlay;
   onSourceChange();
   if ($("sourceMode").value === "history") loadEpisodes();
 }
