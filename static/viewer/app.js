@@ -8,8 +8,15 @@ const state = {
   tokens: [],
   colorById: new Map(),
   lastStream: null,
-  currentEpisode: null,
+  /** What the grid shows: { frames, episode }; episode is null for a bare grid */
+  view: null,
+  /** Live mode: identifies the episode on screen, so polling it again changes nothing */
+  shownKey: null,
+  /** Switch to a new run when one appears (page opened without ?session= and nothing picked) */
+  followNewest: false,
+  sessions: null,
   pollTimer: null,
+  playTimer: null,
   metricsLoading: false,
   /** History dropdown: show last N episodes (must match server manifest / --viewer-max-episodes) */
   maxEpisodeFiles: 10000,
@@ -38,7 +45,11 @@ function rgbCss(rgb) {
 
 async function fetchJson(url) {
   const r = await fetch(url);
-  if (!r.ok) throw new Error(r.status + " " + (await r.text()));
+  if (!r.ok) {
+    const err = new Error(r.status + " " + (await r.text()));
+    err.status = r.status;
+    throw err;
+  }
   return r.json();
 }
 
@@ -261,16 +272,19 @@ const NEURAL_CASES = ["A=T  B=F  \u2192  T", "A=F  B=T  \u2192  T", "A=T  B=T  \
 function drawNeural(canvas, frame, { anatomy, links }) {
   const w = anatomy[0].length;
   const h = (anatomy.length - 9) / 4;
-  const px = Math.max(8, Math.floor(340 / w));
   const gap = 18;
   const top = 24;
+  // fit all four cases into the space that is visible without scrolling
+  const box = canvas.parentElement;
+  const availW = box.clientWidth - 16;
+  const availH = window.innerHeight - (box.getBoundingClientRect().top + window.scrollY) - 40;
+  const px = Math.max(4, Math.min((availW - gap) / (2 * w), Math.max(8, (availH - 2 * top - gap) / (2 * h)), 28));
   const dpr = window.devicePixelRatio || 1;
   const cssW = 2 * w * px + gap;
   const cssH = 2 * (h * px + top) + gap;
-  canvas.width = cssW * dpr;
-  canvas.height = cssH * dpr;
-  canvas.style.width = cssW + "px";
-  canvas.style.height = cssH + "px";
+  canvas.width = Math.round(cssW * dpr);
+  canvas.height = Math.round(cssH * dpr);
+  canvas.style.width = cssW + "px"; // the height follows from the aspect ratio
   canvas.style.imageRendering = "auto";
   const ctx = canvas.getContext("2d");
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -343,15 +357,17 @@ function $pixelSize(w, h) {
 
 function drawGridMain(grid, episode) {
   const canvas = $("gridCanvas");
-  if (grid && episode && episode.anatomy) {
+  const neural = !!(grid && episode && episode.anatomy);
+  $("pixelated").closest("label").hidden = neural;
+  if (neural) {
     drawNeural(canvas, grid, episode);
   } else {
     canvas.style.width = "";
-    canvas.style.height = "";
     drawTokenCanvas(canvas, grid);
   }
   const el = $("gridTitle");
-  if (grid && grid[0]) el.textContent = `— ${grid.length}×${grid[0].length}`;
+  if (neural) el.textContent = `— 4 cases, ${grid[0].length}×${grid[0].length}`;
+  else if (grid && grid[0]) el.textContent = `— ${grid.length}×${grid[0].length}`;
   else el.textContent = "";
   renderCellCounts(grid);
 }
@@ -498,53 +514,70 @@ function mini3(cells) {
 }
 
 function stopPlay() {
-  if (state.playTimer) clearInterval(state.playTimer);
+  clearInterval(state.playTimer);
   state.playTimer = null;
-  if ($("playButton")) $("playButton").textContent = "Play";
+  $("playButton").textContent = "Play";
 }
 
-/** Run the time slider from its position to the end (from the start if it is already there). */
+function startPlay() {
+  $("playButton").textContent = "Pause";
+  state.playTimer = setInterval(() => {
+    const s = $("timeSlider");
+    if (+s.value < +s.max) seek(+s.value + 1);
+    if (+s.value >= +s.max) stopPlay();
+  }, 200);
+}
+
+/** Play from the slider position to the end (from the start if it is already there). */
 function togglePlay() {
   if (state.playTimer) {
     stopPlay();
     return;
   }
   const s = $("timeSlider");
-  if (+s.value >= +s.max) s.value = 0;
-  $("playButton").textContent = "Pause";
-  state.playTimer = setInterval(() => {
-    if (+s.value >= +s.max) {
-      stopPlay();
-      return;
-    }
-    s.value = +s.value + 1;
-    s.oninput();
-  }, 250);
+  if (+s.max === 0) return;
+  if (+s.value >= +s.max) seek(0);
+  startPlay();
 }
 
-function setSlider(frames, episode) {
-  stopPlay();
-  const n = (frames && frames.length) || 0;
-  const s = $("timeSlider");
-  s.min = 0;
-  s.max = Math.max(0, n - 1);
-  s.value = 0;
-  $("timeLabel").textContent = n ? "0 / " + (n - 1) : "0 / 0";
-  if (n) showFrame(frames, 0, episode);
-  s.oninput = () => {
-    const i = +s.value;
-    $("timeLabel").textContent = i + " / " + (n - 1);
-    showFrame(frames, i, episode);
-  };
-}
-
-function showFrame(frames, i, episode) {
-  if (!frames || !frames[i]) return;
+/** Show time step ``i`` of the current view. */
+function seek(i) {
+  if (!state.view) return;
+  const { frames, episode } = state.view;
+  $("timeSlider").value = i;
+  $("timeLabel").textContent = i + " / " + (frames.length - 1);
   drawGridMain(frames[i], episode);
 }
 
+/** Put frames on screen; more than one frame plays once. */
+function setFrames(frames, episode = null) {
+  stopPlay();
+  if (!frames || !frames.length) return;
+  state.view = { frames, episode };
+  $("timeSlider").max = frames.length - 1;
+  seek(0);
+  if (frames.length > 1) startPlay();
+}
+
+function clearView() {
+  stopPlay();
+  state.view = null;
+  state.shownKey = null;
+  state.lastStream = null;
+  const c = $("gridCanvas");
+  c.getContext("2d").clearRect(0, 0, c.width, c.height);
+  $("timeSlider").max = 0;
+  $("timeLabel").textContent = "0 / 0";
+  $("gridTitle").textContent = "";
+  $("cellCounts").textContent = "";
+  $("rulesList").innerHTML = "";
+  $("episodeSelect").innerHTML = "";
+  setCurriculumStageDisplay(null);
+  setMeta("");
+}
+
 async function loadEpisodes() {
-  const se = $("sessionSelect").value || $("sessionManual").value.trim() || state.session;
+  const se = state.session;
   if (!se) return;
   let cap = 10000;
   try {
@@ -556,7 +589,14 @@ async function loadEpisodes() {
     /* default cap */
   }
   state.maxEpisodeFiles = cap;
-  const m = await fetchJson(apiUrl("/api/episodes?session=" + encodeURIComponent(se)));
+  let m;
+  try {
+    m = await fetchJson(apiUrl("/api/episodes?session=" + encodeURIComponent(se)));
+  } catch (e) {
+    if (se === state.session) setMeta(sessionError(e));
+    return;
+  }
+  if (se !== state.session || $("sourceMode").value !== "history") return;
   const items = m.items || [];
   const es = $("episodeSelect");
   es.innerHTML = "";
@@ -572,7 +612,7 @@ async function loadEpisodes() {
     const ep = await fetchJson(
       apiUrl("/api/episode?session=" + encodeURIComponent(se) + "&file=" + encodeURIComponent(file))
     );
-    state.currentEpisode = ep;
+    if (se !== state.session || es.value !== file || $("sourceMode").value !== "history") return;
     setCurriculumStageDisplay(ep?.extra?.curriculum_stage);
     setMeta(
       "phase " +
@@ -586,7 +626,7 @@ async function loadEpisodes() {
         (ep.extra ? "\n" + JSON.stringify(ep.extra) : "")
     );
     renderRules(ep.rules);
-    setSlider(ep.frames, ep);
+    setFrames(ep.frames, ep);
   };
   if (es.options.length) es.dispatchEvent(new Event("change"));
   else setCurriculumStageDisplay(null);
@@ -599,6 +639,11 @@ function stopPoll() {
   }
 }
 
+function sessionError(e) {
+  if (e.status === 404) return "Waiting for the first episode of " + state.session + " …";
+  return "poll error: " + e;
+}
+
 function pickLiveGrid(data) {
   const phase = data.phase;
   const pre = data.pretrain || {};
@@ -608,7 +653,7 @@ function pickLiveGrid(data) {
   const le = data.latest_episode;
   const full = data._fullEpisode;
   if (full && full.frames && full.frames.length) {
-    return { grid: full.frames[full.frames.length - 1], label: "latest episode last frame" };
+    return { grid: full.frames[full.frames.length - 1], frames: full.frames, label: "latest episode" };
   }
   if (le && le.last_frame) {
     return { grid: le.last_frame, label: "latest last_frame (stream)" };
@@ -618,48 +663,48 @@ function pickLiveGrid(data) {
 
 function applyStreamToUi(data) {
   state.lastStream = data;
+  if ($("sourceMode").value === "history") return;
   const le = data.latest_episode;
   if (!le) {
     setCurriculumStageDisplay(null);
     setMeta("waiting for training…");
     return;
   }
-  setCurriculumStageFromStreamData(data);
   const full = data._fullEpisode;
-  const { grid, label } = pickLiveGrid(data);
+  const { grid, frames, label } = pickLiveGrid(data);
+  if (frames) {
+    const key = [state.session, le.file, le.global_step].join("|");
+    // Leave the slider alone while the same episode is polled again, and let a playback finish before
+    // showing a newer episode.
+    if (key === state.shownKey || state.playTimer) return;
+    state.shownKey = key;
+  } else {
+    state.shownKey = null;
+  }
+  setCurriculumStageFromStreamData(data);
   let meta =
     "global_step " +
     data.global_step +
     "  phase " +
     (data.phase || "") +
     (label ? "  " + label : "") +
-    (le && le.reward != null ? "  ep_reward " + le.reward : "") +
-    (le && le.solved != null ? "  solved " + le.solved : "") +
+    (le.reward != null ? "  ep_reward " + le.reward : "") +
+    (le.solved != null ? "  solved " + le.solved : "") +
     (le.file ? "  file " + le.file : "");
   if (data._episodeError) meta += "\nepisode fetch: " + data._episodeError;
-  if (le && le.extra) meta += "\n" + JSON.stringify(le.extra);
+  if (le.extra) meta += "\n" + JSON.stringify(le.extra);
   setMeta(meta);
-  if ($("sourceMode").value === "history") return;
-  if (full && full.rules) renderRules(full.rules);
-  else renderRules(le.rules);
-  if (full && full.anatomy) {
-    // Keep the slider where it is while the same episode is polled again.
-    if (state.shownNeural !== state.session + "/" + le.file) {
-      state.shownNeural = state.session + "/" + le.file;
-      setSlider(full.frames, full);
-    }
-  } else if (grid) {
-    setSlider([grid]);
-  } else if (full && full.frames) {
-    setSlider(full.frames);
-  } else if (le.last_frame) {
-    setSlider([le.last_frame]);
-  }
+  renderRules(full && full.rules ? full.rules : le.rules);
+  if (frames) setFrames(frames, full);
+  else if (grid) setFrames([grid]);
 }
 
 async function pollStream() {
   const se = state.session;
-  if (!se) return;
+  if (!se) {
+    setMeta(state.sessions && state.sessions.length ? "Pick a session." : "No runs found yet. Start one with: python evolve.py");
+    return;
+  }
   try {
     const data = await fetchJson(apiUrl("/api/stream?session=" + encodeURIComponent(se)));
     const le = data.latest_episode;
@@ -678,12 +723,13 @@ async function pollStream() {
         data._episodeError = String(e);
       }
     }
+    if (se !== state.session) return;
     if ($("sourceMode").value === "live") applyStreamToUi(data);
     if ($("sourceMode").value === "live" && $("showMetricsCharts")?.checked) {
       void loadAndDrawMetrics();
     }
   } catch (e) {
-    setMeta("poll error: " + e);
+    if (se === state.session && $("sourceMode").value === "live") setMeta(sessionError(e));
   }
 }
 
@@ -699,9 +745,54 @@ function onSourceChange() {
   const live = $("sourceMode").value === "live";
   $("historyControls").hidden = live;
   $("liveOptions").style.display = live ? "block" : "none";
-  state.shownNeural = null;
-  if (live) startPoll();
-  else stopPoll();
+  clearView();
+  if (live) {
+    startPoll();
+  } else {
+    stopPoll();
+    loadEpisodes();
+  }
+}
+
+function setSession(session) {
+  state.session = session;
+  $("sessionManual").value = session;
+  syncSessionSelect();
+  onSourceChange();
+  if ($("showMetricsCharts").checked) void loadAndDrawMetrics();
+}
+
+/** Select the entry for the current session, which may be given by its name or its full path. */
+function syncSessionSelect() {
+  const ss = $("sessionSelect");
+  const s = (state.sessions || []).find((x) => state.session && (x.session === state.session || x.path === state.session));
+  ss.value = s ? s.session : "";
+}
+
+/** Keep the session list up to date, so runs started after the page was opened show up. */
+async function refreshSessions() {
+  let list;
+  try {
+    list = (await fetchJson(apiUrl("/api/sessions"))).sessions || [];
+  } catch (e) {
+    return; // server restarting
+  }
+  const old = new Set((state.sessions || []).map((s) => s.path));
+  const isNew = list.length > 0 && !old.has(list[0].path);
+  if (!state.sessions || list.map((s) => s.path).join() !== state.sessions.map((s) => s.path).join()) {
+    state.sessions = list;
+    const ss = $("sessionSelect");
+    ss.innerHTML = '<option value="">(pick)</option>';
+    for (const s of list) {
+      const o = document.createElement("option");
+      o.value = s.session;
+      o.textContent = s.session;
+      if (s.mtime) o.title = new Date(s.mtime * 1000).toISOString();
+      ss.appendChild(o);
+    }
+    syncSessionSelect();
+  }
+  if (state.followNewest && isNew && ($("sourceMode").value === "live" || !state.session)) setSession(list[0].session);
 }
 
 async function init() {
@@ -709,55 +800,32 @@ async function init() {
   const qs = sp.get("session");
   const apiOverride = sp.get("api");
   if (apiOverride) state.apiBase = apiOverride.replace(/\/$/, "");
-  if (qs) {
-    state.session = qs;
-    const m = $("sessionManual");
-    if (m) m.value = qs;
-  }
+  if (qs) state.session = qs;
+  state.followNewest = !qs;
   const v = await fetchJson(apiUrl("/api/vocab"));
   state.tokens = v.tokens || [];
   buildColorMap();
   renderLegend();
 
-  const list = await fetchJson(apiUrl("/api/sessions"));
-  const ss = $("sessionSelect");
-  ss.innerHTML = '<option value="">(pick)</option>';
-  for (const s of list.sessions || []) {
-    const o = document.createElement("option");
-    o.value = s.session;
-    o.textContent = s.session;
-    if (s.mtime) o.title = new Date(s.mtime * 1000).toISOString();
-    ss.appendChild(o);
-  }
-  if (!qs && ss.options.length > 1) {
-    ss.selectedIndex = 1;
-    state.session = ss.value;
-  }
-
-  ss.onchange = () => {
-    state.session = ss.value;
-    $("sessionManual").value = state.session;
-    onSourceChange();
-    loadEpisodes();
-    if ($("showMetricsCharts")?.checked) void loadAndDrawMetrics();
+  $("sessionSelect").onchange = () => {
+    state.followNewest = false;
+    setSession($("sessionSelect").value);
   };
   $("applySession").onclick = () => {
     const m = $("sessionManual").value.trim();
-    if (m) state.session = m;
-    for (const o of ss.options) {
-      if (o.value === state.session) {
-        o.selected = true;
-        break;
-      }
-    }
-    onSourceChange();
-    loadEpisodes();
-    if ($("showMetricsCharts")?.checked) void loadAndDrawMetrics();
+    if (!m) return;
+    state.followNewest = false;
+    setSession(m);
   };
-
-  $("sourceMode").onchange = () => {
-    onSourceChange();
-    if ($("sourceMode").value === "history") loadEpisodes();
+  $("sessionManual").onkeydown = (e) => {
+    if (e.key === "Enter") $("applySession").click();
+  };
+  $("sourceMode").onchange = onSourceChange;
+  $("playButton").onclick = togglePlay;
+  $("timeSlider").onpointerdown = stopPlay; // grabbing it at its current position fires no input event
+  $("timeSlider").oninput = () => {
+    stopPlay();
+    seek(+$("timeSlider").value);
   };
   const metricsCb = $("showMetricsCharts");
   if (metricsCb) {
@@ -772,18 +840,13 @@ async function init() {
     if (state.lastStream) applyStreamToUi(state.lastStream);
   };
   $("pollMs").onchange = startPoll;
-  $("pixelated").onchange = () => {
-    const g = state.currentEpisode;
-    if (g && g.frames) showFrame(g.frames, +$("timeSlider").value, g);
-    else if (state.lastStream && state.lastStream.latest_episode) {
-      const le = state.lastStream.latest_episode;
-      if (le.frames) showFrame(le.frames, +$("timeSlider").value);
-    }
-  };
+  const redraw = () => seek(+$("timeSlider").value);
+  $("pixelated").onchange = redraw;
+  window.addEventListener("resize", redraw);
 
-  if ($("playButton")) $("playButton").onclick = togglePlay;
-  onSourceChange();
-  if ($("sourceMode").value === "history") loadEpisodes();
+  await refreshSessions(); // opens the newest run unless ?session= names one
+  if (qs || !state.session) setSession(state.session);
+  setInterval(refreshSessions, 3000);
 }
 
 document.addEventListener("DOMContentLoaded", init);

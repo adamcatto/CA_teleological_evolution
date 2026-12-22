@@ -8,11 +8,12 @@ with a circuit that is recognisably neural.
 ```bash
 pip install -r requirements-evolve.txt -r requirements-viewer.txt
 python evolve.py                         # first start compiles the simulator (about half a minute)
-uvicorn viewer_server:app --port 8765    # then open the URL that evolve.py printed
+uvicorn viewer_server:app --port 8765    # second terminal, then open http://127.0.0.1:8765
 ```
 
-In the viewer, press **Play** to watch the signals, or switch *Data source* to *History* to step
-through how the network evolved. `python evolve.py --help` lists the options. `--workers 1 --seed N`
+The viewer opens the newest run and follows it while it evolves. Each network plays once; drag the slider
+or press **Play** to see it again, or switch *Data source* to *History* to step through how the network
+evolved. `python evolve.py --help` lists the options. `--workers 1 --seed N`
 reproduces attempt `N` exactly.
 
 Attempts either solve early or stall, so the search restarts with a new seed after 250,000 evaluations.

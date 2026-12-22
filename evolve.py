@@ -47,8 +47,10 @@ def main() -> int:
     os.makedirs(out_dir, exist_ok=True)
     recorder = RunRecorder(out_dir, save_episode_json=False)
     viewer = ViewerLogger(out_dir, session_config=asdict(cfg))
+    url = f"http://127.0.0.1:8765/?session={quote(os.path.abspath(out_dir))}"
     print(f"grid {cfg.grid_size}x{cfg.grid_size}, {cfg.workers} worker(s), "
           f"at least {cfg.min_hidden} necessary hidden neurons -> {out_dir}")
+    print(f"Watch live: run `uvicorn viewer_server:app --port 8765` in a second terminal, then open\n  {url}")
     print("compiling / loading the simulator ...", flush=True)
 
     t0 = time.time()
@@ -108,7 +110,7 @@ def main() -> int:
     print(summarize(net, rep))
     print(f"\nReference simulator: {'verified' if ok else 'MISMATCH - please report this seed'}")
     print(f"Saved {os.path.join(out_dir, 'best.json')}")
-    print(f"Watch: uvicorn viewer_server:app --port 8765  then open http://127.0.0.1:8765/?session={quote(out_dir)}")
+    print(f"Watch: uvicorn viewer_server:app --port 8765  then open {url}")
     return 0 if ok else 2
 
 
