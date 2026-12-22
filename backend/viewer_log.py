@@ -80,10 +80,11 @@ def build_episode_dict(
     }
     # Always attach ``extra`` (older code used ``if extra:`` which **omitted** the key for ``{}``).
     ep["extra"] = extra if extra is not None else {}
-    # Neural runs: resting tissue under the signals, so the viewer can draw neurons and synapses.
+    # Neural runs: resting tissue under the signals and where axons join neurons, for the viewer.
     anatomy = getattr(automaton, "anatomy", None)
     if anatomy is not None:
         ep["anatomy"] = _json_safe_grid(anatomy)
+        ep["links"] = automaton.links
     return ep
 
 

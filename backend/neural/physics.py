@@ -64,6 +64,29 @@ class Network:
                     out.append((y, x))
         return out
 
+    def contacts(self) -> List[Tuple[int, int, int]]:
+        """
+        (y, x, neuron) wherever an axon joins a body: every terminal, i.e. exactly the inputs the neurons
+        count, and one starting point per axon.
+        """
+        out = [(y, x, i) for i in self.names if i > 1 for y, x in self.terminals(i)]
+        for i in self.names:
+            body = np.argwhere(self.body == i)
+            axon = {(int(y), int(x)) for y, x in np.argwhere((self.owner == i) & (self.anatomy == V.SYNAPSE))}
+            while axon:
+                branch, todo = [], [min(axon)]
+                axon.remove(todo[0])
+                while todo:
+                    y, x = todo.pop()
+                    branch.append((y, x))
+                    for c in ((y + 1, x), (y - 1, x), (y, x + 1), (y, x - 1)):
+                        if c in axon:
+                            axon.remove(c)
+                            todo.append(c)
+                y, x = min(sorted(branch), key=lambda c: np.abs(body - c).sum(axis=1).min())
+                out.append((y, x, i))
+        return out
+
 
 def drive(rule: Rule) -> int:
     """Net input a neuron rule stands for: #TRUE - #FALSE."""
@@ -208,7 +231,8 @@ def check(net: Network) -> Report:
 class StackedRun:
     """
     The four cases stacked vertically with boundary rows, in the format `viewer_log` expects from an
-    automaton (``history``, ``rules``) plus ``anatomy`` so the viewer can draw signals *on* the tissue.
+    automaton (``history``, ``rules``) plus ``anatomy`` and ``links`` (axon cell y, x, body centre y, x;
+    same in all cases) so the viewer can draw signals *on* the tissue.
     """
 
     def __init__(self, net: Network):
@@ -217,6 +241,7 @@ class StackedRun:
         self.rules = list(net.rules)
         self.history = [_stack([r.history[min(k, len(r.history) - 1)] for r in runs]) for k in range(t)]
         self.anatomy = _stack([net.anatomy] * len(runs))
+        self.links = [[y, x, *np.argwhere(net.body == i).mean(axis=0).tolist()] for y, x, i in net.contacts()]
 
 
 def _stack(grids: List[np.ndarray]) -> np.ndarray:

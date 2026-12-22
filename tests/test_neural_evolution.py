@@ -70,6 +70,16 @@ def test_axons_of_different_neurons_never_touch():
             assert not others.any()
 
 
+def test_contacts_shown_in_the_viewer_are_the_inputs_the_neurons_count():
+    for g in _evolved_genomes(60, seed=8):
+        net = decode(g, N)
+        contacts = net.contacts()
+        assert len(set(contacts)) == len(contacts)
+        for i in net.names:
+            inputs = [(y, x) for y, x, j in contacts if j == i and net.owner[y, x] != i]
+            assert sorted(inputs) == (sorted(net.terminals(i)) if i > 1 else [])
+
+
 def test_evolution_finds_a_neural_xor_reproducibly():
     cfg = EvolutionConfig(workers=1, polish_evals=4000)
     for seed in range(1, 6):

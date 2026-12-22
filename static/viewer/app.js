@@ -255,10 +255,10 @@ const TOKEN = { EMPTY: 1, TRUE: 2, FALSE: 3, INPUT: 5, SYNAPSE: 10, OUTPUT: 11 }
 const NEURAL_CASES = ["A=T  B=F  \u2192  T", "A=F  B=T  \u2192  T", "A=T  B=T  \u2192  F", "A=F  B=F  \u2192  F"];
 
 /**
- * Neural episodes (`evolve.py`) carry the resting `anatomy` next to the frames. Draw neuron bodies and
+ * Neural episodes (`evolve.py`) carry the resting `anatomy` and axon-body `links` next to the frames. Draw neuron bodies and
  * axons in their tissue colour and fill them with the signal they carry; the 4 cases side by side.
  */
-function drawNeural(canvas, frame, anatomy) {
+function drawNeural(canvas, frame, { anatomy, links }) {
   const w = anatomy[0].length;
   const h = (anatomy.length - 9) / 4;
   const px = Math.max(8, Math.floor(340 / w));
@@ -289,44 +289,26 @@ function drawNeural(canvas, frame, anatomy) {
     ctx.fillStyle = "#141821";
     ctx.fillRect(ox, oy, w * px, h * px);
 
-    // axons: join neighbouring synapse cells, and run into the centre of a body they touch (the body is
-    // painted on top afterwards)
-    const isBody = (t) => t !== TOKEN.EMPTY && t !== TOKEN.SYNAPSE;
-    const bodyCentre = (y, x) => {
-      const t = at(y, x);
-      let y0 = y, x0 = x, y1 = y, x1 = x;
-      while (at(y0 - 1, x) === t) y0--;
-      while (at(y1 + 1, x) === t) y1++;
-      while (at(y, x0 - 1) === t) x0--;
-      while (at(y, x1 + 1) === t) x1++;
-      return [ox + ((x0 + x1 + 1) / 2) * px, oy + ((y0 + y1 + 1) / 2) * px];
-    };
+    // axons: join neighbouring synapse cells, then every contact the simulator reports, up to the centre
+    // of the body (which is painted on top afterwards)
     ctx.lineCap = "round";
     ctx.lineWidth = px * 0.3;
+    const line = (y, x, ty, tx) => {
+      ctx.strokeStyle = signal(frame[r0 + y][x]) || "#8a93a3";
+      ctx.beginPath();
+      ctx.moveTo(ox + (x + 0.5) * px, oy + (y + 0.5) * px);
+      ctx.lineTo(ox + (tx + 0.5) * px, oy + (ty + 0.5) * px);
+      ctx.stroke();
+    };
     for (let y = 0; y < h; y++) {
       for (let x = 0; x < w; x++) {
         if (at(y, x) !== TOKEN.SYNAPSE) continue;
-        const cx = ox + (x + 0.5) * px;
-        const cy = oy + (y + 0.5) * px;
-        ctx.strokeStyle = signal(frame[r0 + y][x]) || "#8a93a3";
-        const lineTo = (tx, ty) => {
-          ctx.beginPath();
-          ctx.moveTo(cx, cy);
-          ctx.lineTo(tx, ty);
-          ctx.stroke();
-        };
-        const sides = [[0, 1], [0, -1], [1, 0], [-1, 0]].filter(([dy, dx]) => at(y + dy, x + dx) !== TOKEN.EMPTY);
-        for (const [dy, dx] of sides) {
-          if (at(y + dy, x + dx) === TOKEN.SYNAPSE) lineTo(cx + dx * px * 0.5, cy + dy * px * 0.5);
+        for (const [dy, dx] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) {
+          if (at(y + dy, x + dx) === TOKEN.SYNAPSE) line(y, x, y + dy / 2, x + dx / 2);
         }
-        const bodies = sides.filter(([dy, dx]) => isBody(at(y + dy, x + dx)));
-        const corners = [[1, 1], [1, -1], [-1, 1], [-1, -1]].filter(
-          ([dy, dx]) => isBody(at(y + dy, x + dx)) && !isBody(at(y, x + dx)) && !isBody(at(y + dy, x))
-        );
-        // a corner contact only counts if the axon ends here
-        for (const [dy, dx] of bodies.length || sides.length > 1 ? bodies : corners) lineTo(...bodyCentre(y + dy, x + dx));
       }
     }
+    for (const [y, x, by, bx] of links) line(y, x, by, bx);
     // bodies: every connected block of one neuron token
     for (let y = 0; y < h; y++) {
       for (let x = 0; x < w; x++) {
@@ -359,10 +341,10 @@ function $pixelSize(w, h) {
   return $maxPx;
 }
 
-function drawGridMain(grid, anatomy) {
+function drawGridMain(grid, episode) {
   const canvas = $("gridCanvas");
-  if (grid && anatomy) {
-    drawNeural(canvas, grid, anatomy);
+  if (grid && episode && episode.anatomy) {
+    drawNeural(canvas, grid, episode);
   } else {
     canvas.style.width = "";
     canvas.style.height = "";
@@ -540,7 +522,7 @@ function togglePlay() {
   }, 250);
 }
 
-function setSlider(frames, anatomy) {
+function setSlider(frames, episode) {
   stopPlay();
   const n = (frames && frames.length) || 0;
   const s = $("timeSlider");
@@ -548,17 +530,17 @@ function setSlider(frames, anatomy) {
   s.max = Math.max(0, n - 1);
   s.value = 0;
   $("timeLabel").textContent = n ? "0 / " + (n - 1) : "0 / 0";
-  if (n) showFrame(frames, 0, anatomy);
+  if (n) showFrame(frames, 0, episode);
   s.oninput = () => {
     const i = +s.value;
     $("timeLabel").textContent = i + " / " + (n - 1);
-    showFrame(frames, i, anatomy);
+    showFrame(frames, i, episode);
   };
 }
 
-function showFrame(frames, i, anatomy) {
+function showFrame(frames, i, episode) {
   if (!frames || !frames[i]) return;
-  drawGridMain(frames[i], anatomy);
+  drawGridMain(frames[i], episode);
 }
 
 async function loadEpisodes() {
@@ -604,7 +586,7 @@ async function loadEpisodes() {
         (ep.extra ? "\n" + JSON.stringify(ep.extra) : "")
     );
     renderRules(ep.rules);
-    setSlider(ep.frames, ep.anatomy);
+    setSlider(ep.frames, ep);
   };
   if (es.options.length) es.dispatchEvent(new Event("change"));
   else setCurriculumStageDisplay(null);
@@ -664,7 +646,7 @@ function applyStreamToUi(data) {
     // Keep the slider where it is while the same episode is polled again.
     if (state.shownNeural !== state.session + "/" + le.file) {
       state.shownNeural = state.session + "/" + le.file;
-      setSlider(full.frames, full.anatomy);
+      setSlider(full.frames, full);
     }
   } else if (grid) {
     setSlider([grid]);
@@ -792,7 +774,7 @@ async function init() {
   $("pollMs").onchange = startPoll;
   $("pixelated").onchange = () => {
     const g = state.currentEpisode;
-    if (g && g.frames) showFrame(g.frames, +$("timeSlider").value, g.anatomy);
+    if (g && g.frames) showFrame(g.frames, +$("timeSlider").value, g);
     else if (state.lastStream && state.lastStream.latest_episode) {
       const le = state.lastStream.latest_episode;
       if (le.frames) showFrame(le.frames, +$("timeSlider").value);
