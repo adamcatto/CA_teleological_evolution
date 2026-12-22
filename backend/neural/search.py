@@ -24,22 +24,22 @@ CHUNK = 2000
 
 @dataclass
 class EvolutionConfig:
-    grid_size: int = 16
-    neuron_size: int = 3            # hidden neurons are solid blocks of at least this many pixels squared
-    min_hidden: int = 2             # hidden neurons that must each be necessary and compute a feature
+    grid_size: int = 24
+    neuron_size: int = 4            # side length of a hidden neuron (from 4 up without the corners)
+    min_hidden: int = 2             # hidden neurons that XOR must depend on
     seed: int = 0
     workers: int = 0                # 0 = all cores but one
-    attempt_evals: int = 120_000    # give up on an attempt after this many evaluations
-    polish_evals: int = 100_000     # after solving: remove useless pixels and rules, straighten the flow
+    attempt_evals: int = 160_000    # give up on an attempt after this many evaluations
+    polish_evals: int = 40_000      # after solving: remove useless pixels and rules
     max_attempts: int = 200
 
     def __post_init__(self):
-        if not 14 <= self.grid_size <= 64:
-            raise ValueError("grid_size must be between 14 and 64")
-        if not 1 <= self.neuron_size <= 4:
-            raise ValueError("neuron_size must be between 1 and 4")
-        if self.min_hidden < 1:
-            raise ValueError("min_hidden must be at least 1")
+        if not 16 <= self.grid_size <= 48:
+            raise ValueError("grid_size must be between 16 and 48")
+        if not 2 <= self.neuron_size <= 6:
+            raise ValueError("neuron_size must be between 2 and 6")
+        if not 1 <= self.min_hidden <= 6:
+            raise ValueError("min_hidden must be between 1 and 6")
         if self.workers <= 0:
             self.workers = max(1, (os.cpu_count() or 2) - 1)
 
@@ -65,15 +65,15 @@ class Result:
 
 def run_attempt(seed: int, cfg: EvolutionConfig, report: Optional[Callable[[Progress], None]] = None) -> Result:
     """One evolutionary run from random grids without any rules."""
-    n, block, need = cfg.grid_size, cfg.neuron_size, cfg.min_hidden
+    n, size, need = cfg.grid_size, cfg.neuron_size, cfg.min_hidden
     engine.seed_rng(seed)
     archive = engine.new_archive(n)
-    best = np.zeros(n * n + engine.RULES * engine.RULE_LEN, dtype=np.int8)
+    best = np.zeros(n * n + engine.RULES * engine.GENE, dtype=np.int8)
     stats = np.array([-9.0, 0.0, 0.0])
-    engine.init_archive(*archive, n, block, need, 500)
+    engine.init_archive(*archive, n, size, need, 300)
     evals, last, polish_from = 0, -9.0, None
     while True:
-        engine.evolve_chunk(*archive, best, stats, n, block, need, CHUNK, 0.6 if polish_from is None else 0.9)
+        engine.evolve_chunk(*archive, best, stats, n, size, need, CHUNK, 0.6 if polish_from is None else 0.9)
         evals += CHUNK
         if stats[0] > last:
             last = stats[0]

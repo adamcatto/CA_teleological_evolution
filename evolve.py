@@ -3,12 +3,13 @@ Evolve the initial pixel grid and the local 3x3 rules of the cellular automaton 
 
   pip install -r requirements-evolve.txt
   python evolve.py                       # writes outs/run_NNNN/
-  python evolve.py --grid-size 20 --min-hidden 3
+  python evolve.py --min-hidden 3 --attempt-evals 240000
   uvicorn viewer_server:app --port 8765  # pip install -r requirements-viewer.txt
 
-The same grid and rules run on the four input cases in parallel. Evolution starts from random grids and
-no rules; the limits on both are listed in `backend/neural/engine.py` (`viable`, `legal_rules`). The first
-start compiles the simulator (about half a minute).
+Each grid starts with two truth values, which travel along axon pixels as particles; the answer is the truth
+value that appears at the output pixel. The same grid and rules run on the four input cases in parallel.
+Evolution starts from random grids and no rules. The limits on both are listed in `backend/neural/engine.py`.
+The first start compiles the simulator (about a minute).
 """
 import argparse
 import json
@@ -30,9 +31,9 @@ def parse_args():
     p = argparse.ArgumentParser(description="Evolve a grid and local rules that compute XOR")
     p.add_argument("--grid-size", type=int, default=d.grid_size)
     p.add_argument("--neuron-size", type=int, default=d.neuron_size,
-                   help="hidden neurons are solid blocks of at least this side length (default 3)")
+                   help="side length of a hidden neuron (default 4)")
     p.add_argument("--min-hidden", type=int, default=d.min_hidden,
-                   help="hidden neurons that must compute a feature XOR depends on (default 2)")
+                   help="hidden neurons that XOR must depend on (default 2)")
     p.add_argument("--seed", type=int, default=d.seed, help="first attempt's seed; later attempts count up")
     p.add_argument("--workers", type=int, default=0, help="parallel attempts (default: all cores but one)")
     p.add_argument("--attempt-evals", type=int, default=d.attempt_evals, help="evaluations before an attempt restarts")
@@ -95,7 +96,7 @@ def main() -> int:
         return 1
 
     grid, rules, rep = log(result.genome, result.fitness, result.seed, result.evals, "final")
-    ok = rep.correct == 4 and len(rep.features) >= cfg.min_hidden and not rep.problems
+    ok = rep.correct == 4 and rep.needed >= cfg.min_hidden and not rep.problems
     with open(os.path.join(out_dir, "best.json"), "w", encoding="utf-8") as f:
         json.dump({
             "config": asdict(cfg), "seed": result.seed, "evals": result.evals, "fitness": result.fitness,

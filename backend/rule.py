@@ -111,3 +111,34 @@ class RuleSet:
         if not self.rules:
             return np.zeros((0, H - 2, W - 2), dtype=bool)
         return np.stack([rule.matches(grid_array) for rule in self.rules])
+
+
+class AtomicRuleSet(RuleSet):
+    """
+    Synchronous update for rules that move things. All rules look at the grid as it was at the start of the
+    step. They get their turn in order, each at its matches in row-major order, and a match is skipped if
+    one of the pixels in its pattern has already been written in this step. So every update happens as a
+    whole or not at all: if no single rule creates particles, no step does.
+
+    ``updates[t]`` lists what turned frame t into frame t + 1 as [rule index, row, column, window], with the
+    centre pixel and its 3x3 window (9 tokens, row by row) at the start of the step.
+    """
+    def __init__(self, rules: Iterable[Rule]):
+        super().__init__(rules)
+        self.updates: List[list] = []
+
+    def apply(self, grid_array: np.ndarray) -> np.ndarray:
+        g = grid_array.copy()
+        written = np.zeros(g.shape, dtype=bool)
+        step = []
+        for k, rule in enumerate(self.rules):
+            for i, j in np.argwhere(rule.matches(grid_array)):
+                i, j = int(i), int(j)
+                claimed = written[i:i + 3, j:j + 3]
+                if (claimed & (rule.input_grid != 0)).any():
+                    continue
+                claimed |= rule.output_grid != 0
+                rule._write(g[i:i + 3, j:j + 3])
+                step.append([k, i + 1, j + 1, grid_array[i:i + 3, j:j + 3].reshape(-1).tolist()])
+        self.updates.append(step)
+        return g

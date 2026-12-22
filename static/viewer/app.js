@@ -6,6 +6,8 @@ const state = {
   apiBase: "",
   session: "",
   tokens: [],
+  /** Tokens of the standard vocabulary; an episode may bring its own */
+  defaultTokens: [],
   colorById: new Map(),
   lastStream: null,
   /** What the grid shows: { frames, episode }; episode is null for a bare grid */
@@ -223,6 +225,15 @@ async function loadAndDrawMetrics() {
   }
 }
 
+/** Use the vocabulary of an episode, or the standard one. Call before drawing anything of the episode. */
+function useTokens(episode) {
+  const tokens = (episode && episode.tokens) || state.defaultTokens;
+  if (tokens === state.tokens) return;
+  state.tokens = tokens;
+  buildColorMap();
+  renderLegend();
+}
+
 function buildColorMap() {
   state.colorById = new Map();
   for (const t of state.tokens) {
@@ -272,9 +283,20 @@ function layoutPanels(canvas, cols, rows, w, h, top, availH) {
   return { ctx, px, origin };
 }
 
+/** Space above each case: a second line with the counts for runs with particles. */
+function titleHeight() {
+  return state.tokens.some((t) => t.name.startsWith("PARTICLE")) ? 41 : 24;
+}
+
 function caseTitle(ctx, x, y, width, c, grid, start, r0, n) {
   const [a, b, want] = CASES[c];
   ctx.font = "13px ui-monospace, Menlo, monospace";
+  const count = carrierCount(grid, r0, n);
+  if (count) {
+    ctx.fillStyle = "#7d8288";
+    ctx.fillText(count, x + 1, y - 7);
+    y -= 17; // the title goes above it
+  }
   ctx.fillStyle = "#c9ced6";
   ctx.fillText(`A=${a} B=${b}`, x + 1, y - 8);
   let value = null;
@@ -288,6 +310,21 @@ function caseTitle(ctx, x, y, width, c, grid, start, r0, n) {
   ctx.fillStyle = !settled ? "#7d8288" : value === want ? "#81c995" : "#f28b82";
   ctx.fillText(settled ? `output ${letter(value)} ${value === want ? "\u2713" : "\u2717"}` : `output \u2013 (want ${letter(want)})`, x + width - 1, y - 8);
   ctx.textAlign = "left";
+}
+
+/** Truth values and particles in one case, for runs with particles: they must never multiply. */
+function carrierCount(grid, r0, n) {
+  const particles = new Set(state.tokens.filter((t) => t.name.startsWith("PARTICLE")).map((t) => t.id));
+  if (!particles.size) return null;
+  let truth = 0;
+  let moving = 0;
+  for (let r = r0; r < r0 + n; r++) {
+    for (const v of grid[r]) {
+      truth += v === TOKEN.TRUE || v === TOKEN.FALSE;
+      moving += particles.has(v);
+    }
+  }
+  return `truth values ${truth}, particles ${moving}`;
 }
 
 /** Pixels that changed in the step that led to frame ``i``: [row, col] in the stacked grid. */
@@ -309,7 +346,7 @@ function drawPixels(canvas, frames, i) {
   const w = grid[0].length;
   const h = cases ? cases.n : grid.length;
   const below = window.innerHeight - (canvas.parentElement.getBoundingClientRect().top + window.scrollY) - 70;
-  const { ctx, px, origin } = layoutPanels(canvas, cases ? 2 : 1, cases ? 2 : 1, w, h, cases ? 24 : 0, below);
+  const { ctx, px, origin } = layoutPanels(canvas, cases ? 2 : 1, cases ? 2 : 1, w, h, cases ? titleHeight() : 0, below);
   const changed = changedPixels(frames, i);
   const panelOf = (row) => (cases ? Math.floor(row / cases.stride) : 0);
   const at = (row, col) => {
@@ -365,9 +402,10 @@ function drawNetwork(canvas, start, grid) {
   const cases = stackedCases(grid);
   if (!cases) return;
   const n = cases.n;
-  const { ctx, px, origin } = layoutPanels(canvas, 2, 2, n, n, 24, window.innerHeight - 120);
+  const { ctx, px, origin } = layoutPanels(canvas, 2, 2, n, n, titleHeight(), window.innerHeight - 120);
   const near = [[-1, -1], [-1, 0], [-1, 1], [0, -1], [0, 1], [1, -1], [1, 0], [1, 1]];
-  const valueColor = (v) => (v === TOKEN.TRUE || v === TOKEN.FALSE ? rgbCss(colorForToken(v)) : "#6b7280");
+  const carries = (v) => v === TOKEN.TRUE || v === TOKEN.FALSE || tokenName(v).startsWith("PARTICLE");
+  const valueColor = (v) => (carries(v) ? rgbCss(colorForToken(v)) : "#6b7280");
   for (let c = 0; c < 4; c++) {
     const r0 = c * cases.stride;
     const [ox, oy] = origin(c);
@@ -464,6 +502,18 @@ function updatesAt(i) {
   return u && i > 0 ? u[i - 1] || [] : [];
 }
 
+/** Pixels a rule writes when it matches around (row, col). */
+function writtenPixels(rule, row, col) {
+  const out = [];
+  rule.output.forEach((line, y) => line.forEach((t, x) => t !== TOKEN.IGNORE && out.push([row + y - 1, col + x - 1])));
+  return out;
+}
+
+/** The 3 x 3 window after the update. */
+function windowAfter(rule, window3) {
+  return rule.output.map((line, y) => line.map((t, x) => (t === TOKEN.IGNORE ? window3[3 * y + x] : t)));
+}
+
 /** Read-out under the grid for the pixel under the mouse. */
 function describePixel(i) {
   const el = $("pixelInfo");
@@ -478,7 +528,7 @@ function describePixel(i) {
   while (t > 0 && frames[t - 1][row][col] === frames[i][row][col]) t--;
   if (t > 0) {
     text += `, was ${tokenName(frames[t - 1][row][col])} until step ${t}`;
-    const u = updatesAt(t).find((x) => x[1] === row && x[2] === col);
+    const u = updatesAt(t).find((x) => writtenPixels(episode.rules[x[0]], x[1], x[2]).some(([r, c]) => r === row && c === col));
     if (u) text += `, changed by rule ${u[0] + 1} (${episode.rules[u[0]].name})`;
   }
   el.textContent = text;
@@ -499,7 +549,7 @@ function renderUpdates(i) {
   if (i === 0) {
     const p = document.createElement("p");
     p.className = "updates-note";
-    p.textContent = "All four grids are the same except for the two input values A and B. Step forward to see which rule changes which pixel.";
+    p.textContent = "All four grids are the same except for the two input values A and B. Each grid starts with just these two truth values. Step forward to see which rule changes which pixel.";
     host.appendChild(p);
   }
   const byRule = new Map();
@@ -521,11 +571,9 @@ function renderUpdates(i) {
     for (const [, r, c, window3] of list) {
       const item = document.createElement("div");
       item.className = "update-item";
-      const pixel = document.createElement("span");
-      pixel.className = "update-pixel";
-      pixel.style.background = rgbCss(colorForToken(rule.output[1][1]));
-      item.append(mini3([window3.slice(0, 3), window3.slice(3, 6), window3.slice(6, 9)]), "\u2192", pixel);
-      item.title = `${pixelName(r, c)}: ${tokenName(window3[4])} \u2192 ${tokenName(rule.output[1][1])}`;
+      const before = [window3.slice(0, 3), window3.slice(3, 6), window3.slice(6, 9)];
+      item.append(mini3(before), "\u2192", mini3(windowAfter(rule, window3)));
+      item.title = pixelName(r, c);
       item.onmouseenter = () => focusPixel([r, c]);
       item.onmouseleave = () => focusPixel(null);
       items.appendChild(item);
@@ -830,6 +878,7 @@ async function loadEpisodes() {
         (ep.n_frames || (ep.frames && ep.frames.length)) +
         (ep.extra ? "\n" + JSON.stringify(ep.extra) : "")
     );
+    useTokens(ep);
     renderRules(ep.rules, !!ep.updates);
     setFrames(ep.frames, ep);
   };
@@ -899,6 +948,7 @@ function applyStreamToUi(data) {
   if (data._episodeError) meta += "\nepisode fetch: " + data._episodeError;
   if (le.extra) meta += "\n" + JSON.stringify(le.extra);
   setMeta(meta);
+  useTokens(full);
   renderRules(full && full.rules ? full.rules : le.rules, !!(full && full.updates));
   if (frames) setFrames(frames, full);
   else if (grid) setFrames([grid]);
@@ -1008,9 +1058,8 @@ async function init() {
   if (qs) state.session = qs;
   state.followNewest = !qs;
   const v = await fetchJson(apiUrl("/api/vocab"));
-  state.tokens = v.tokens || [];
-  buildColorMap();
-  renderLegend();
+  state.defaultTokens = v.tokens || [];
+  useTokens(null);
 
   $("sessionSelect").onchange = () => {
     state.followNewest = false;

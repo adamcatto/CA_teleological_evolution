@@ -28,7 +28,7 @@ P1 = int(V.PARTICLE_1)
 TYPES = 4                   # particle types, and hidden neuron types
 
 # Rule kinds. a, b: what is at the centre and at the neighbour; body: hidden neuron token next to the centre
-EMIT = 1                    # truth value a -> INPUT_NEURON, particle ``out`` on the neighbouring axon pixel
+EMIT = 1                    # truth value a below an INPUT_NEURON -> INPUT_NEURON, particle ``out`` on the neighbouring axon pixel
 MOVE = 2                    # particle a moves to the neighbouring axon pixel
 REACT = 3                   # the same next to a body: the particle becomes ``out`` on the way
 MERGE = 4                   # particles a and b next to a body become one particle ``out``
@@ -55,8 +55,11 @@ KEEP = 24                   # genomes per niche
 
 @njit(cache=True)
 def seed_cells(n):
-    """(row, column of A, column of B): two separate pixels near the upper edge."""
-    return 1, n // 4, n - 1 - n // 4
+    """
+    (row, column of A, column of B): two separate pixels near the upper edge. The pixel above each is an
+    INPUT_NEURON. It tells an input value, which leaves as a particle, from the answer, which stays.
+    """
+    return 2, n // 4, n - 1 - n // 4
 
 
 @njit(cache=True)
@@ -105,14 +108,15 @@ def components(grid, n):
 def viable(grid, n):
     """
     Layout limits on the initial grid.
-      * only EMPTY, SYNAPSE, hidden neuron and one OUTPUT_NEURON pixel; the two input pixels are EMPTY here
+      * only EMPTY, SYNAPSE, hidden neuron and one OUTPUT_NEURON pixel, and INPUT_NEURON above the two input
+        pixels, which are EMPTY here
       * tissue stays one pixel away from the border (border pixels have no full 3x3 window)
       * the output pixel is in the lower quarter
       * axons are thin: no 2 x 2 square of SYNAPSE pixels
     Hidden neurons are only ever painted, moved and erased as a whole (``_stamp``).
     """
     r, ca, cb = seed_cells(n)
-    if grid[r, ca] != EMPTY or grid[r, cb] != EMPTY:
+    if grid[r, ca] != EMPTY or grid[r, cb] != EMPTY or grid[r - 1, ca] != INPUT or grid[r - 1, cb] != INPUT:
         return False
     outs = 0
     for y in range(n):
@@ -156,10 +160,12 @@ def _explicit(genes):
             at = 4 + 3 * DY[d] + DX[d]
             for j in range(8 if kind in (REACT, MERGE, WAIT) else 1):
                 bodily = kind in (REACT, MERGE, WAIT)
-                if bodily and kind != WAIT and j == d:
+                if (bodily and kind != WAIT and j == d) or (kind == EMIT and d == 0):
                     continue
                 src[m] = r
                 pat[m, 4] = a
+                if kind == EMIT:
+                    pat[m, 1] = INPUT
                 if bodily:
                     pat[m, 4 + 3 * DY[j] + DX[j]] = body
                 if kind == WAIT:
@@ -239,6 +245,8 @@ def simulate(grid, genes, n, a, b, max_steps):
                             continue
                         if kind == WAIT:
                             written[y, x] = step
+                            continue
+                        if kind == EMIT and (d == 0 or g[y - 1, x] != INPUT):
                             continue
                         yy, xx = y + DY[d], x + DX[d]
                         if g[yy, xx] != want or written[yy, xx] == step:
@@ -321,10 +329,12 @@ def evaluate(genome, n, min_hidden):
     merged = 0
     key = 0
     fitness = 0.0
+    total = 0
     for c in range(4):
         g, steps, settled, merges, near, goal = simulate(grid, genes, n, CASE_A[c], CASE_B[c], limit)
         correct += _right(g, n, c, oy, ox, settled)
         merged += merges > 0
+        total += steps
         answer = 1 if g[oy, ox] == TRUE else (2 if g[oy, ox] == FALSE else 0)
         key = key * 3 + answer
         # Stepping stones: the particles meet, and one reaches the output
@@ -348,7 +358,8 @@ def evaluate(genome, n, min_hidden):
     for y in range(n):
         for x in range(n):
             axons += grid[y, x] == SYN
-    tidy = 0.002 * axons + 0.004 * _num_rules(genes)        # only a tie-breaker until XOR is solved
+    # Short axons, few rules, no detours. Only a tie-breaker until XOR is solved.
+    tidy = 0.002 * axons + 0.004 * _num_rules(genes) + 0.0005 * total
     fitness -= tidy if correct == 4 else 0.1 * tidy
     return fitness, (key * 5 + merged) * 4 + min(needed if correct == 4 else count, 3), correct, needed
 
@@ -487,11 +498,11 @@ def _stamp(grid, n, size, y0, x0, token):
 
 
 @njit(cache=True)
-def _add_body(grid, n, size):
-    """A new hidden neuron next to an axon."""
+def _add_body(grid, n, size, at):
+    """A new hidden neuron next to pixel ``at``, or next to a random axon pixel if that is -1."""
     token = HID + _ri(TYPES)
     for _ in range(20):
-        c = _pick(grid, n, SYN)
+        c = at if at >= 0 else _pick(grid, n, SYN)
         if c < 0:
             return
         if _stamp(grid, n, size, c // n - size + _ri(size + 2), c % n - size + _ri(size + 2), token):
@@ -523,7 +534,7 @@ def _change_body(grid, n, size):
 
 
 @njit(cache=True)
-def _mutate_grid(grid, n, size):
+def _mutate_grid(grid, genes, n, size):
     u = np.random.random()
     if u < 0.2:
         _random_axon(grid, n)
@@ -554,7 +565,7 @@ def _mutate_grid(grid, n, size):
             grid[c // n, c % n] = SYN if _ri(2) else EMPTY
             grid[y, x] = OUT
     elif u < 0.9:
-        _add_body(grid, n, size)
+        _add_body(grid, n, size, _carrier_at(grid, genes, n)[1] if _ri(2) else -1)
     else:
         _change_body(grid, n, size)
 
@@ -597,16 +608,84 @@ def _random_gene(grid, n):
 
 
 @njit(cache=True)
+def _carrier_at(grid, genes, n):
+    """(grid, y, x) of a truth value or particle at a random moment, or at the end, of a random case."""
+    c = _ri(4)
+    steps = 3 * n if _ri(2) else _ri(2 * n)
+    g, _, _, _, _, _ = simulate(grid, genes, n, CASE_A[c], CASE_B[c], steps)
+    chosen = -1
+    seen = 0
+    for y in range(1, n - 1):
+        for x in range(1, n - 1):
+            if is_particle(g[y, x]) or g[y, x] == TRUE or g[y, x] == FALSE:
+                if grid[y, x] == OUT:
+                    continue
+                seen += 1
+                if _ri(seen) == 0:
+                    chosen = y * n + x
+    return g, chosen
+
+
+@njit(cache=True)
+def _observed_gene(grid, genes, n):
+    """A random rule for a situation that occurs in a run: what a carrier has next to it there."""
+    gene = np.zeros(GENE, dtype=np.int8)
+    g, c = _carrier_at(grid, genes, n)
+    if c < 0:
+        return gene
+    y, x = c // n, c % n
+    body = 0
+    options = np.zeros(8, dtype=np.int64)                   # directions in which something can happen
+    m = 0
+    for d in range(8):
+        t = g[y + DY[d], x + DX[d]]
+        if is_hidden(t):
+            body = t
+        if t == SYN or t == OUT or is_particle(t):
+            options[m] = d
+            m += 1
+    if m == 0:
+        return gene
+    d = options[_ri(m)]
+    t = g[y + DY[d], x + DX[d]]
+    gene[1] = g[y, x]
+    gene[4] = P1 + _ri(TYPES)
+    gene[5] = d + 8 * _ri(2)
+    if not is_particle(g[y, x]):
+        gene[0] = EMIT if t == SYN else 0
+    elif t == OUT:
+        gene[0] = READ
+        gene[4] = TRUE if _ri(2) else FALSE
+    elif is_particle(t):
+        gene[0] = MERGE if body else 0
+        gene[2] = t
+        gene[3] = body
+    elif body and _ri(3):
+        gene[3] = body
+        gene[0] = REACT if _ri(2) else WAIT
+        if gene[0] == WAIT:
+            gene[4] = gene[1]
+            gene[5] = 0
+    else:
+        gene[0] = MOVE
+        gene[4] = gene[1]
+    return gene
+
+
+@njit(cache=True)
 def _mutate_rules(genes, grid, n):
     m = _num_rules(genes)                                   # used slots come first, in order
     u = np.random.random()
-    if u < 0.45 or m == 0:
+    if u < 0.5 or m == 0:
         if m == RULES:
             return
-        pos = _ri(m + 1)
+        gene = _observed_gene(grid, genes, n) if _ri(4) else _random_gene(grid, n)
+        if gene[0] == 0:
+            return
+        pos = 0 if _ri(2) else _ri(m + 1)
         for r in range(m, pos, -1):
             genes[r] = genes[r - 1]
-        genes[pos] = _random_gene(grid, n)
+        genes[pos] = gene
     elif u < 0.65:
         for r in range(_ri(m), RULES - 1):
             genes[r] = genes[r + 1]
@@ -636,11 +715,13 @@ def random_genome(n, size):
         genome = np.zeros(n * n + RULES * GENE, dtype=np.int8)
         genome[:n * n] = EMPTY
         grid, _ = split(genome, n)
+        r, ca, cb = seed_cells(n)
+        grid[r - 1, ca] = grid[r - 1, cb] = INPUT
         grid[n - 2 - _ri(n // 4), 1 + _ri(n - 2)] = OUT
         for _ in range(3 + _ri(4)):
             _random_axon(grid, n)
         for _ in range(_ri(4)):
-            _add_body(grid, n, size)
+            _add_body(grid, n, size, -1)
         if viable(grid, n):
             return genome
 
@@ -714,7 +795,7 @@ def evolve_chunk(archive, fits, counts, best, best_stats, n, size, min_hidden, e
             g[n * n:] = archive[other, _ri(counts[other])][n * n:]
         while True:
             if _ri(2):
-                _mutate_grid(grid, n, size)
+                _mutate_grid(grid, genes, n, size)
             else:
                 _mutate_rules(genes, grid, n)
             if _ri(2):

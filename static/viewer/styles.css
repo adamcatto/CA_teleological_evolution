@@ -275,11 +275,6 @@ button:hover {
 .update-item .mini3 span:nth-child(5) {
   outline: 1px solid #ffffff;
 }
-.update-pixel {
-  width: 0.7rem;
-  height: 0.7rem;
-  outline: 1px solid #ffffff;
-}
 .toolbar {
   display: flex;
   flex-wrap: wrap;

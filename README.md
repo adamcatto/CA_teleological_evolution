@@ -4,58 +4,67 @@ Can we evolve a spatial initial condition (a grid of pixels) and local update ru
 so that the cellular automaton solves XOR spatially? The same grid and rules run on the four input cases in
 parallel, as a 2x2 set of grids. "Neural" is an analogy: the grids resemble small feed-forward nets.
 
+## How a grid computes
+
+1. Each grid starts with exactly two truth values, A and B, near the upper edge.
+2. Each of them turns into one intermediate particle. There are four particle types.
+3. Particles move along the axon (`SYNAPSE`) pixels, one pixel per step, and nowhere else.
+4. Next to a hidden neuron a particle can change its type, wait, or merge with the other particle.
+5. The particle that reaches the output pixel turns it into TRUE or FALSE. A case is right if that value is
+   A xor B and nothing else is left.
+
+Truth values and particles are never copied: no rule leaves more of them than it found.
+
 ## Evolving grid and rules
 
 ```bash
 pip install -r requirements-evolve.txt -r requirements-viewer.txt
-python evolve.py                         # first start compiles the simulator (about half a minute)
+python evolve.py                         # first start compiles the simulator (about a minute)
 uvicorn viewer_server:app --port 8765    # second terminal, then open http://127.0.0.1:8765
 ```
 
-**Viewer.** It shows every pixel of the four grids in its vocabulary colour. At each time step, pixels that
-were just updated have a white frame, and the list on the right holds every local update: the rule, the 3x3
-window it matched and the pixel it wrote. Point at a pixel or an update to find it on the other side. *Also
-show as a network* adds an auxiliary drawing of the same grid as a graph. The page opens the newest run and
-follows it; *Data source: History* steps through how the grid evolved.
+**Viewer.** It shows every pixel of the four grids, and above each grid how many truth values and particles
+it holds. At each time step, pixels that were just updated have a white frame, and the list on the right
+holds every local update: the rule and the 3x3 window before and after. *Data source: History* steps through
+how the grid evolved. *Also show as a network* draws the same grid as a graph.
 
-**What evolves.** Two things, starting from random grids and an empty rule list:
+**What evolves**, starting from random grids and an empty rule list:
 
-- the initial grid, 16x16 tokens, changed pixel by pixel, by strokes of synapse pixels and by blocks of
-  hidden-neuron pixels
-- an ordered list of 3x3 -> 3x3 rules, `LocalRule` in `backend/rule.py`: a `Rule` in which `IGNORE` is a
-  wildcard
+- the initial grid: axon pixels, hidden neurons (place, number and type) and the place of the output pixel
+- an ordered list of rules: which particle a truth value becomes, how each type moves (including which way it
+  turns at a fork), what happens at which type of hidden neuron, and what each type means at the output
 
-**What runs them.** The unchanged `NeuralXORAutomaton`. The search uses a compiled copy of its dynamics that
-the tests compare with it pixel by pixel. Every reported solution is run again in `NeuralXORAutomaton`.
+**What is prescribed** (`engine.py`):
 
-**What is prescribed rather than evolved** (`viable`, `legal_rules` and `evaluate` in `engine.py`):
+- The six kinds of rules behind the steps above. Evolution chooses and orders them and fills in the types.
+- An axon pixel that a particle has just left is `SYNAPSE_RECOVERING` for one step, so particles do not turn
+  back.
+- An `INPUT_NEURON` pixel sits above each input. Without it the answer at the output would be
+  indistinguishable from an input and leave again as a particle.
+- The places of the two inputs, the shape of a hidden neuron, axons one pixel wide, output in the lower quarter.
 
-- Grid: at least 4 `INPUT_NEURON` pixels, all next to the two input values; hidden neurons are solid blocks
-  of at least 3x3; neurons do not touch each other; one `OUTPUT_NEURON` pixel in the right quarter; the
-  outermost pixels stay empty.
-- Rules write one pixel. A truth value only arises next to a truth value, and a pixel that has one keeps
-  it. `INPUT_NEURON` and `SYNAPSE` pixels copy. Rules of a hidden or output token are a threshold function of
-  #TRUE - #FALSE, so no pixel can look XOR up from two wires.
-- Wires conduct: a grid in which signals merge into a new function on a wire is discarded.
-- A rule is stored once and used in all its rotations and reflections. The saved list is explicit and
-  contains only the rules that match somewhere.
-- The answer must be there within as many steps as the grid is wide.
+XOR itself is not prescribed, but it is not hard to express either: the evolved merge rules are a small table
+from two particle types to one.
 
-**Fitness.** Correct cases, tissue reached by signals, a bonus once XOR exists anywhere on the grid, and for
-4/4 grids a bonus per hidden neuron in use, up to `--min-hidden`. In use means that signals combine in it
-into a new function of A and B that is not yet XOR (it does not just pass a value on or invert it), and that
-XOR breaks if all its pixels are frozen at TRUE, and also at FALSE. Among solved grids, fewer pixels, fewer rules and signals running from left to right score better.
+**What runs them.** `NeuralXORAutomaton` with `AtomicRuleSet`: all rules see the grid as it was at the start
+of the step, and an update happens as a whole or not at all. The search uses a compiled copy that the tests
+compare with it pixel by pixel. Every reported solution is run again in `NeuralXORAutomaton`, where
+`solution.py` checks each rule and each frame: at most two truth values per grid, no particle off the axon,
+nothing multiplies.
 
-**How often it works.** Attempts either solve early or stall, so the search restarts with a new seed after
-120,000 evaluations. On 3 cores a run usually takes one to two minutes.
+**Fitness.** Correct cases, with small rewards for particles that meet and that reach the output. For 4/4
+grids a bonus per hidden neuron without which XOR breaks, up to `--min-hidden`. Then fewer pixels, rules and
+steps.
 
-| | attempts solved | seconds per attempt (one core) |
+**How often it works** (18 attempts each, one core; failed attempts restart with a new seed)
+
+| | attempts that succeed | seconds per attempt |
 |---|---|---|
-| default: 16x16, 2 hidden neurons | 6 of 32 | 16 |
-| `--grid-size 20 --min-hidden 3` | 1 of 8 | 19 |
+| default: XOR depends on 2 hidden neurons | 11 | 33 |
+| `--min-hidden 3 --attempt-evals 240000` | 3 | 55 |
 
-All of these solutions were confirmed by `NeuralXORAutomaton`, the default ones with at most 43 rules and
-10 steps. `python evolve.py --help` lists the options; `--workers 1 --seed N` reproduces attempt `N`.
+Most of the other attempts also solve XOR, but with fewer necessary hidden neurons than asked for.
+`python evolve.py --help` lists the options; `--workers 1 --seed N` reproduces attempt `N`.
 
 | | |
 |---|---|

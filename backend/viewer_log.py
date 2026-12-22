@@ -11,15 +11,16 @@ from dataclasses import dataclass
 from typing import Any, Deque, Dict, List, Optional, Sequence, Tuple
 
 from .rule import Rule
-from .vocabulary import NeuralCellularAutomatonVocabulary, VOCABULARY_COLORS
+from .vocabulary import PARTICLE_COLORS, VOCABULARY_COLORS, NeuralCellularAutomatonVocabulary, ParticleVocabulary
 
 _DEFAULT_IGNORE_RGB = (40, 40, 40)
 
 
-def vocabulary_meta() -> List[Dict[str, Any]]:
+def vocabulary_meta(vocabulary=NeuralCellularAutomatonVocabulary) -> List[Dict[str, Any]]:
+    colors = PARTICLE_COLORS if vocabulary is ParticleVocabulary else VOCABULARY_COLORS
     out = []
-    for item in NeuralCellularAutomatonVocabulary:
-        rgb = VOCABULARY_COLORS.get(int(item), _DEFAULT_IGNORE_RGB)
+    for item in vocabulary:
+        rgb = colors.get(int(item), _DEFAULT_IGNORE_RGB)
         out.append({"id": int(item), "name": item.name, "rgb": list(rgb)})
     return out
 
@@ -84,6 +85,9 @@ def build_episode_dict(
     updates = getattr(automaton, "updates", None)
     if updates is not None:
         ep["updates"] = updates
+    # Runs with a vocabulary of their own bring their tokens and colours along.
+    if getattr(automaton, "vocabulary", None) is ParticleVocabulary:
+        ep["tokens"] = vocabulary_meta(ParticleVocabulary)
     return ep
 
 

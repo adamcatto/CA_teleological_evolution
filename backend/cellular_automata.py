@@ -51,6 +51,7 @@ class NeuralXORAutomaton(CellularAutomaton):
         history_length: int = 128,
         base_grid: Optional[np.ndarray] = None,
         num_hidden_neuron_types: int = 1,
+        seed_cells: Optional[Tuple[Tuple[int, int], Tuple[int, int]]] = None,
     ):
         """
         Args:
@@ -67,6 +68,8 @@ class NeuralXORAutomaton(CellularAutomaton):
                 (which always end up holding the seeded values regardless).
             num_hidden_neuron_types: use only `HIDDEN_NEURON_1` (1) or all four hidden
                 classes (4). Affects potential terms and (via the policy) sampling masks.
+            seed_cells: (row, column) of the two input values A and B within a subgrid. Default: two
+                nearly adjacent pixels in column 2, halfway down.
         """
         # `vocabulary` is the Enum *class* (so we can iterate members and look up by name).
         self.vocabulary = vocabulary
@@ -126,13 +129,16 @@ class NeuralXORAutomaton(CellularAutomaton):
             r_lo = max(0, H - 2)
         if r_hi <= r_lo and H >= 2:
             r_hi = min(H - 1, r_lo + 1)
+        if seed_cells is None:
+            seed_cells = ((r_lo, 2), (r_hi, 2))
+        (row_a, col_a), (row_b, col_b) = seed_cells
         for off, (a, b) in zip(offsets, seed_pairs):
-            self.grid.grid[off + r_lo, 2] = a
-            self.grid.grid[off + r_hi, 2] = b
+            self.grid.grid[off + row_a, col_a] = a
+            self.grid.grid[off + row_b, col_b] = b
 
-        # Seeded TRUE/FALSE columns (per subgrid local coords) — for reward distance to input.
-        self.truth_value_seed_col = 2
-        self.truth_value_seed_rows = (r_lo, r_hi)
+        # Seeded TRUE/FALSE cells (per subgrid local coords) — for reward distance to input.
+        self.truth_value_seed_col = col_a
+        self.truth_value_seed_rows = (row_a, row_b)
 
         self._subgrid_row_slices = self._compute_subgrid_row_slices(H)
         self.individual_grids = self._get_individual_grids()

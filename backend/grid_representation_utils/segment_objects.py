@@ -68,9 +68,9 @@ _NEURON_TOKEN_NAMES = {"INPUT_NEURON", "OUTPUT_NEURON"}
 def _segmentation_function_for(token_name: str):
     if token_name.startswith("HIDDEN_NEURON") or token_name in _NEURON_TOKEN_NAMES:
         return segment_neurons
-    if token_name == "SYNAPSE":
+    if token_name.startswith("SYNAPSE"):
         return segment_synapses
-    if token_name in {"TRUE", "FALSE", "INTERMEDIATE_TRUTH_VALUE"}:
+    if token_name in {"TRUE", "FALSE", "INTERMEDIATE_TRUTH_VALUE"} or token_name.startswith("PARTICLE"):
         return segment_truth_value
     if token_name in {"EMPTY", "IGNORE", "VERTICAL_BOUNDARY"}:
         return segment_ignore_empty_vertical_boundary
