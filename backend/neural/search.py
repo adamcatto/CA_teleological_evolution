@@ -26,7 +26,7 @@ CHUNK = 2000
 
 @dataclass
 class EvolutionConfig:
-    grid_size: int = 16
+    grid_size: int = 20             # smaller grids are cramped: at 16 half as many attempts succeed
     min_hidden: int = 2             # hidden neurons that must each be necessary for the answer
     seed: int = 0
     workers: int = 0                # 0 = all cores but one

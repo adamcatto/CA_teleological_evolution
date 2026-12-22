@@ -3,7 +3,7 @@ Evolve a neural circuit that computes XOR inside the cellular automaton.
 
   pip install -r requirements-evolve.txt
   python evolve.py                       # writes outs/run_NNNN/
-  python evolve.py --grid-size 20 --min-hidden 3
+  python evolve.py --grid-size 24 --min-hidden 3
   uvicorn viewer_server:app --port 8765  # pip install -r requirements-viewer.txt
 
 Evolution starts from random neurons, random wiring and no rules. See `backend/neural/physics.py` for
