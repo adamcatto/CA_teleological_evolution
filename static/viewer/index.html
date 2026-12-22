@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>CA XOR — viewer</title>
-  <link rel="stylesheet" href="/assets/styles.css?v=2" />
+  <link rel="stylesheet" href="/assets/styles.css?v=3" />
 </head>
 <body>
   <header class="topbar">
@@ -66,15 +66,25 @@
           <input type="range" id="timeSlider" min="0" max="0" value="0" />
           <span id="timeLabel">0 / 0</span>
         </label>
+        <button type="button" id="prevStep" title="One step back">&#9664;</button>
+        <button type="button" id="nextStep" title="One step forward">&#9654;</button>
         <button type="button" id="playButton">Play</button>
-        <label><input type="checkbox" id="pixelated" checked /> Crisp pixels</label>
+        <label id="networkToggle" hidden><input type="checkbox" id="showNetwork" /> Also show as a network</label>
       </div>
-      <div class="grid-wrap">
-        <canvas id="gridCanvas" width="800" height="600"></canvas>
+      <div class="grid-row">
+        <div class="grid-wrap">
+          <canvas id="gridCanvas" width="800" height="600"></canvas>
+          <div id="pixelInfo" class="pixel-info"></div>
+        </div>
+        <div id="updatesPanel" class="updates" hidden></div>
       </div>
       <div class="legend" id="legend"></div>
+      <div id="networkWrap" hidden>
+        <h2>The same grid as a network</h2>
+        <div class="grid-wrap"><canvas id="networkCanvas"></canvas></div>
+      </div>
     </main>
   </div>
-  <script src="/assets/app.js?v=2"></script>
+  <script src="/assets/app.js?v=3"></script>
 </body>
 </html>

@@ -80,11 +80,10 @@ def build_episode_dict(
     }
     # Always attach ``extra`` (older code used ``if extra:`` which **omitted** the key for ``{}``).
     ep["extra"] = extra if extra is not None else {}
-    # Neural runs: resting tissue under the signals and where axons join neurons, for the viewer.
-    anatomy = getattr(automaton, "anatomy", None)
-    if anatomy is not None:
-        ep["anatomy"] = _json_safe_grid(anatomy)
-        ep["links"] = automaton.links
+    # Runs that record their local updates: which rule changed which pixel in every step.
+    updates = getattr(automaton, "updates", None)
+    if updates is not None:
+        ep["updates"] = updates
     return ep
 
 

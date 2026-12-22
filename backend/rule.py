@@ -25,6 +25,20 @@ class Rule:
         self.output_grid = output_grid
         self.vocabulary = vocabulary
 
+    def matches(self, grid_array: np.ndarray) -> np.ndarray:
+        """(H-2, W-2) bool array: True where the 3x3 window with top-left (i, j) matches the input pattern."""
+        H, W = grid_array.shape
+        shape = (H - 2, W - 2, 3, 3)
+        strides = grid_array.strides + grid_array.strides
+        patches = np.lib.stride_tricks.as_strided(grid_array, shape=shape, strides=strides)
+        return self._matches_patches(patches).reshape(H - 2, W - 2, 9).all(axis=-1)
+
+    def _matches_patches(self, patches: np.ndarray) -> np.ndarray:
+        return patches == self.input_grid
+
+    def _write(self, footprint: np.ndarray) -> None:
+        footprint[:] = self.output_grid
+
     def apply(self, grid_array: np.ndarray) -> np.ndarray:
         """
         Apply the rule to every 3x3 window of `grid_array`. Match positions in row-major order;
@@ -33,17 +47,23 @@ class Rule:
         if grid_array.ndim != 2 or grid_array.shape[0] < 3 or grid_array.shape[1] < 3:
             return grid_array.copy()
 
-        H, W = grid_array.shape
-        shape = (H - 2, W - 2, 3, 3)
-        strides = grid_array.strides + grid_array.strides
-        patches = np.lib.stride_tricks.as_strided(grid_array, shape=shape, strides=strides)
-
-        matches = (patches == self.input_grid).reshape(H - 2, W - 2, 9).all(axis=-1)
-
         new_grid = grid_array.copy()
-        for i, j in np.argwhere(matches):
-            new_grid[i:i + 3, j:j + 3] = self.output_grid
+        for i, j in np.argwhere(self.matches(grid_array)):
+            self._write(new_grid[i:i + 3, j:j + 3])
         return new_grid
+
+
+class LocalRule(Rule):
+    """
+    Rule in which IGNORE (0) is a wildcard: in the input pattern it matches any token, in the output
+    pattern it leaves the cell as it is. A plain `Rule` treats IGNORE as an ordinary token.
+    """
+    def _matches_patches(self, patches: np.ndarray) -> np.ndarray:
+        return (patches == self.input_grid) | (self.input_grid == 0)
+
+    def _write(self, footprint: np.ndarray) -> None:
+        written = self.output_grid != 0
+        footprint[written] = self.output_grid[written]
 
 
 class RuleSet:
@@ -88,9 +108,6 @@ class RuleSet:
         must be sequenced for last-writer-wins semantics.
         """
         H, W = grid_array.shape
-        shape = (H - 2, W - 2, 3, 3)
-        strides = grid_array.strides + grid_array.strides
-        patches = np.lib.stride_tricks.as_strided(grid_array, shape=shape, strides=strides)
-        # patches: (H', W', 3, 3); inputs: (R, 3, 3) -> compare via broadcasting
-        # Result: (R, H', W', 3, 3) -> all over (3, 3)
-        return (patches[None] == self.inputs[:, None, None]).reshape(len(self.rules), H - 2, W - 2, 9).all(axis=-1)
+        if not self.rules:
+            return np.zeros((0, H - 2, W - 2), dtype=bool)
+        return np.stack([rule.matches(grid_array) for rule in self.rules])

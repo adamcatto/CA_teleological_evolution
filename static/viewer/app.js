@@ -10,6 +10,10 @@ const state = {
   lastStream: null,
   /** What the grid shows: { frames, episode }; episode is null for a bare grid */
   view: null,
+  /** Pixel under the mouse, [row, col] in the stacked grid */
+  focus: null,
+  /** Canvas position -> pixel, set when the grid is drawn */
+  pick: () => null,
   /** Live mode: identifies the episode on screen, so polling it again changes nothing */
   shownKey: null,
   /** Switch to a new run when one appears (page opened without ?session= and nothing picked) */
@@ -230,145 +234,329 @@ function colorForToken(id) {
   return state.colorById.get(id) || [50, 50, 50];
 }
 
-function drawTokenCanvas(canvas, grid) {
-  const ctx = canvas.getContext("2d");
-  if (!grid || !grid.length) {
-    return;
-  }
-  const h = grid.length;
-  const w = grid[0].length;
-  const px = $pixelSize(w, h);
-  canvas.width = w * px;
-  canvas.height = h * px;
-  const img = ctx.createImageData(canvas.width, canvas.height);
-  const data = img.data;
-  let p = 0;
-  for (let y = 0; y < h; y++) {
-    for (let yy = 0; yy < px; yy++) {
-      for (let x = 0; x < w; x++) {
-        const c = colorForToken(grid[y][x]);
-        for (let xx = 0; xx < px; xx++) {
-          const i = (p + x * px + xx) * 4;
-          data[i] = c[0];
-          data[i + 1] = c[1];
-          data[i + 2] = c[2];
-          data[i + 3] = 255;
-        }
-      }
-      p += canvas.width;
-    }
-  }
-  ctx.putImageData(img, 0, 0);
-  canvas.style.imageRendering = $("pixelated")?.checked ? "pixelated" : "auto";
+const TOKEN = { IGNORE: 0, EMPTY: 1, TRUE: 2, FALSE: 3, SYNAPSE: 10, OUTPUT: 11 };
+const CASES = [["T", "F", TOKEN.TRUE], ["F", "T", TOKEN.TRUE], ["T", "T", TOKEN.FALSE], ["F", "F", TOKEN.FALSE]];
+
+function tokenName(id) {
+  const t = state.tokens.find((x) => x.id === id);
+  return t ? t.name : String(id);
 }
 
-const TOKEN = { EMPTY: 1, TRUE: 2, FALSE: 3, INPUT: 5, SYNAPSE: 10, OUTPUT: 11 };
-const NEURAL_CASES = ["A=T  B=F  \u2192  T", "A=F  B=T  \u2192  T", "A=T  B=T  \u2192  F", "A=F  B=F  \u2192  F"];
-
 /**
- * Neural episodes (`evolve.py`) carry the resting `anatomy` and axon-body `links` next to the frames. Draw neuron bodies and
- * axons in their tissue colour and fill them with the signal they carry; the 4 cases side by side.
+ * The automaton stacks the four input cases vertically, 3 rows apart. Returns the size of one of them, or
+ * null for any other grid, which is then drawn in one piece.
  */
-function drawNeural(canvas, frame, { anatomy, links }) {
-  const w = anatomy[0].length;
-  const h = (anatomy.length - 9) / 4;
+function stackedCases(grid) {
+  const w = grid[0].length;
+  return grid.length === 4 * w + 9 ? { n: w, stride: w + 3 } : null;
+}
+
+/** Prepare a canvas for ``cols`` x ``rows`` panels of w x h pixels, at most ``availH`` high if possible. */
+function layoutPanels(canvas, cols, rows, w, h, top, availH) {
   const gap = 18;
-  const top = 24;
-  // fit all four cases into the space that is visible without scrolling
   const box = canvas.parentElement;
-  const availW = box.clientWidth - 16;
-  const availH = window.innerHeight - (box.getBoundingClientRect().top + window.scrollY) - 40;
-  const px = Math.max(4, Math.min((availW - gap) / (2 * w), Math.max(8, (availH - 2 * top - gap) / (2 * h)), 28));
+  const availW = box.clientWidth - 18;
+  const fitH = (availH - rows * top - (rows - 1) * gap) / (rows * h);
+  const px = Math.max(3, Math.floor(Math.min((availW - (cols - 1) * gap) / (cols * w), Math.max(8, fitH), 32)));
+  const cssW = cols * w * px + (cols - 1) * gap;
+  const cssH = rows * (h * px + top) + (rows - 1) * gap;
   const dpr = window.devicePixelRatio || 1;
-  const cssW = 2 * w * px + gap;
-  const cssH = 2 * (h * px + top) + gap;
   canvas.width = Math.round(cssW * dpr);
   canvas.height = Math.round(cssH * dpr);
   canvas.style.width = cssW + "px"; // the height follows from the aspect ratio
-  canvas.style.imageRendering = "auto";
   const ctx = canvas.getContext("2d");
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.fillStyle = "#0b0d12";
+  ctx.fillStyle = "#0a0b0d";
   ctx.fillRect(0, 0, cssW, cssH);
-  const signal = (v) => (v === TOKEN.TRUE ? "#3d8bff" : v === TOKEN.FALSE ? "#ff4d4d" : null);
+  const origin = (c) => [(c % cols) * (w * px + gap), Math.floor(c / cols) * (h * px + top + gap) + top];
+  return { ctx, px, origin };
+}
 
-  for (let c = 0; c < 4; c++) {
-    const r0 = c * (h + 3);
-    const ox = (c % 2) * (w * px + gap);
-    const oy = Math.floor(c / 2) * (h * px + top + gap) + top;
-    const at = (y, x) => (y < 0 || x < 0 || y >= h || x >= w ? TOKEN.EMPTY : anatomy[r0 + y][x]);
-    ctx.fillStyle = "#c9ced6";
-    ctx.font = "13px ui-monospace, Menlo, monospace";
-    ctx.fillText(NEURAL_CASES[c], ox + 2, oy - 8);
-    ctx.fillStyle = "#141821";
+function caseTitle(ctx, x, y, width, c, grid, start, r0, n) {
+  const [a, b, want] = CASES[c];
+  ctx.font = "13px ui-monospace, Menlo, monospace";
+  ctx.fillStyle = "#c9ced6";
+  ctx.fillText(`A=${a} B=${b}`, x + 1, y - 8);
+  let value = null;
+  for (let r = 0; r < n; r++) {
+    for (let col = 0; col < n; col++) if (start[r0 + r][col] === TOKEN.OUTPUT) value = grid[r0 + r][col];
+  }
+  if (value === null) return;
+  const settled = value === TOKEN.TRUE || value === TOKEN.FALSE;
+  const letter = (v) => (v === TOKEN.TRUE ? "T" : "F");
+  ctx.textAlign = "right";
+  ctx.fillStyle = !settled ? "#7d8288" : value === want ? "#81c995" : "#f28b82";
+  ctx.fillText(settled ? `output ${letter(value)} ${value === want ? "\u2713" : "\u2717"}` : `output \u2013 (want ${letter(want)})`, x + width - 1, y - 8);
+  ctx.textAlign = "left";
+}
+
+/** Pixels that changed in the step that led to frame ``i``: [row, col] in the stacked grid. */
+function changedPixels(frames, i) {
+  const out = [];
+  if (i > 0) {
+    frames[i].forEach((row, y) => row.forEach((v, x) => v !== frames[i - 1][y][x] && out.push([y, x])));
+  }
+  return out;
+}
+
+/**
+ * Every pixel of the grid in its vocabulary colour, the four input cases as 2 x 2 grids. Pixels updated in
+ * the current step have a white frame; ``state.focus`` = [row, col] also gets its 3 x 3 window outlined.
+ */
+function drawPixels(canvas, frames, i) {
+  const grid = frames[i];
+  const cases = stackedCases(grid);
+  const w = grid[0].length;
+  const h = cases ? cases.n : grid.length;
+  const below = window.innerHeight - (canvas.parentElement.getBoundingClientRect().top + window.scrollY) - 70;
+  const { ctx, px, origin } = layoutPanels(canvas, cases ? 2 : 1, cases ? 2 : 1, w, h, cases ? 24 : 0, below);
+  const changed = changedPixels(frames, i);
+  const panelOf = (row) => (cases ? Math.floor(row / cases.stride) : 0);
+  const at = (row, col) => {
+    const c = panelOf(row);
+    const [ox, oy] = origin(c);
+    return [ox + col * px, oy + (row - (cases ? c * cases.stride : 0)) * px];
+  };
+  const line = px >= 7 ? 1 : 0;
+  for (let c = 0; c < (cases ? 4 : 1); c++) {
+    const r0 = cases ? c * cases.stride : 0;
+    const [ox, oy] = origin(c);
+    if (cases) caseTitle(ctx, ox, oy, w * px, c, grid, frames[0], r0, h);
+    ctx.fillStyle = "#2b303b"; // grid lines
     ctx.fillRect(ox, oy, w * px, h * px);
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        ctx.fillStyle = rgbCss(colorForToken(grid[r0 + y][x]));
+        ctx.fillRect(ox + x * px, oy + y * px, px - line, px - line);
+      }
+    }
+  }
+  const frame = (x, y, size, color, width) => {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width;
+    ctx.strokeRect(x + width / 2, y + width / 2, size - line - width, size - line - width);
+  };
+  const thick = Math.max(1, Math.round(px / 8));
+  for (const [row, col] of changed) {
+    if (cases && row - panelOf(row) * cases.stride >= h) continue;
+    frame(...at(row, col), px, "#ffffff", thick);
+  }
+  if (state.focus) {
+    const [x, y] = at(...state.focus);
+    frame(x - px, y - px, 3 * px, "#ffd54f", thick);
+  }
+  state.pick = (mx, my) => {
+    for (let c = 0; c < (cases ? 4 : 1); c++) {
+      const [ox, oy] = origin(c);
+      const x = Math.floor((mx - ox) / px);
+      const y = Math.floor((my - oy) / px);
+      if (x >= 0 && y >= 0 && x < w && y < h) return [y + (cases ? c * cases.stride : 0), x];
+    }
+    return null;
+  };
+  return changed.length;
+}
 
-    // axons: join neighbouring synapse cells, then every contact the simulator reports, up to the centre
-    // of the body (which is painted on top afterwards)
+/**
+ * Auxiliary view: the same grid as a graph. Blocks of neuron pixels become nodes, synapse pixels edges in
+ * the colour of the value they carry; a node shows the share of its pixels that are TRUE / FALSE.
+ */
+function drawNetwork(canvas, start, grid) {
+  const cases = stackedCases(grid);
+  if (!cases) return;
+  const n = cases.n;
+  const { ctx, px, origin } = layoutPanels(canvas, 2, 2, n, n, 24, window.innerHeight - 120);
+  const near = [[-1, -1], [-1, 0], [-1, 1], [0, -1], [0, 1], [1, -1], [1, 0], [1, 1]];
+  const valueColor = (v) => (v === TOKEN.TRUE || v === TOKEN.FALSE ? rgbCss(colorForToken(v)) : "#6b7280");
+  for (let c = 0; c < 4; c++) {
+    const r0 = c * cases.stride;
+    const [ox, oy] = origin(c);
+    const cell = (y, x) => (y < 0 || x < 0 || y >= n || x >= n ? TOKEN.EMPTY : start[r0 + y][x]);
+    const mid = (y, x) => [ox + (x + 0.5) * px, oy + (y + 0.5) * px];
+    caseTitle(ctx, ox, oy, n * px, c, grid, start, r0, n);
+    ctx.fillStyle = "#141821";
+    ctx.fillRect(ox, oy, n * px, n * px);
+    const nodeAt = new Map();
+    const nodes = [];
+    for (let y = 0; y < n; y++) {
+      for (let x = 0; x < n; x++) {
+        const t = cell(y, x);
+        if (t === TOKEN.EMPTY || t === TOKEN.SYNAPSE || nodeAt.has(y * n + x)) continue;
+        // the two input values belong to the cluster of input pixels around them, each as its own node
+        const single = t === TOKEN.TRUE || t === TOKEN.FALSE;
+        const node = { token: t, cells: [[y, x]] };
+        nodeAt.set(y * n + x, node);
+        for (let k = 0; !single && k < node.cells.length; k++) {
+          for (const [dy, dx] of near) {
+            const [yy, xx] = [node.cells[k][0] + dy, node.cells[k][1] + dx];
+            if (cell(yy, xx) !== t || nodeAt.has(yy * n + xx)) continue;
+            nodeAt.set(yy * n + xx, node);
+            node.cells.push([yy, xx]);
+          }
+        }
+        const mean = (d) => node.cells.reduce((s, p) => s + p[d], 0) / node.cells.length;
+        node.center = mid(mean(0), mean(1));
+        nodes.push(node);
+      }
+    }
     ctx.lineCap = "round";
-    ctx.lineWidth = px * 0.3;
-    const line = (y, x, ty, tx) => {
-      ctx.strokeStyle = signal(frame[r0 + y][x]) || "#8a93a3";
+    ctx.lineWidth = Math.max(2, px * 0.28);
+    const edge = (y, x, to) => {
+      ctx.strokeStyle = valueColor(grid[r0 + y][x]);
       ctx.beginPath();
-      ctx.moveTo(ox + (x + 0.5) * px, oy + (y + 0.5) * px);
-      ctx.lineTo(ox + (tx + 0.5) * px, oy + (ty + 0.5) * px);
+      ctx.moveTo(...mid(y, x));
+      ctx.lineTo(...to);
       ctx.stroke();
     };
-    for (let y = 0; y < h; y++) {
-      for (let x = 0; x < w; x++) {
-        if (at(y, x) !== TOKEN.SYNAPSE) continue;
-        for (const [dy, dx] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) {
-          if (at(y + dy, x + dx) === TOKEN.SYNAPSE) line(y, x, y + dy / 2, x + dx / 2);
+    for (let y = 0; y < n; y++) {
+      for (let x = 0; x < n; x++) {
+        if (cell(y, x) !== TOKEN.SYNAPSE) continue;
+        const touched = new Set();
+        for (const [dy, dx] of near) {
+          const node = nodeAt.get((y + dy) * n + x + dx);
+          if (cell(y + dy, x + dx) !== TOKEN.EMPTY && node) touched.add(node);
+          if (cell(y + dy, x + dx) !== TOKEN.SYNAPSE) continue;
+          const corner = dy && dx && (cell(y + dy, x) === TOKEN.SYNAPSE || cell(y, x + dx) === TOKEN.SYNAPSE);
+          if (!corner) edge(y, x, mid(y + dy / 2, x + dx / 2));
         }
+        for (const node of touched) edge(y, x, node.center);
       }
     }
-    for (const [y, x, by, bx] of links) line(y, x, by, bx);
-    // bodies: every connected block of one neuron token
-    for (let y = 0; y < h; y++) {
-      for (let x = 0; x < w; x++) {
-        const t = at(y, x);
-        if (t === TOKEN.EMPTY || t === TOKEN.SYNAPSE || at(y - 1, x) === t || at(y, x - 1) === t) continue;
-        let size = 1;
-        while (at(y, x + size) === t) size++;
-        const r = (size * px) / 2;
-        const cx = ox + x * px + r;
-        const cy = oy + y * px + r;
-        const ring = Math.max(3, px * 0.28);
+    for (const node of nodes) {
+      const single = node.token === TOKEN.TRUE || node.token === TOKEN.FALSE;
+      const r = Math.max(0.55 * px, 0.62 * px * Math.sqrt(node.cells.length));
+      const [cx, cy] = node.center;
+      const values = node.cells.map(([y, x]) => grid[r0 + y][x]);
+      let angle = -Math.PI / 2;
+      ctx.fillStyle = "#0a0b0d";
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, 2 * Math.PI);
+      ctx.fill();
+      for (const v of [TOKEN.TRUE, TOKEN.FALSE]) {
+        const part = (2 * Math.PI * values.filter((u) => u === v).length) / values.length;
+        ctx.fillStyle = valueColor(v);
         ctx.beginPath();
-        ctx.arc(cx, cy, Math.max(r, px * 0.8) - ring / 2, 0, 2 * Math.PI);
-        ctx.fillStyle = signal(frame[r0 + y][x]) || "#0b0d12";
+        ctx.moveTo(cx, cy);
+        ctx.arc(cx, cy, r, angle, angle + part);
         ctx.fill();
-        ctx.strokeStyle = rgbCss(colorForToken(t));
-        ctx.lineWidth = ring;
-        ctx.stroke();
+        angle += part;
       }
+      ctx.strokeStyle = single ? "#c9ced6" : rgbCss(colorForToken(node.token));
+      ctx.lineWidth = single ? 1 : Math.max(3, px * 0.25);
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, 2 * Math.PI);
+      ctx.stroke();
     }
   }
 }
 
-let $maxPx = 6;
-function $pixelSize(w, h) {
-  const maxDim = Math.max(w, h);
-  if (maxDim > 256) return 2;
-  if (maxDim > 128) return 3;
-  if (maxDim > 64) return 4;
-  return $maxPx;
+/** Position of a pixel of the stacked grid in words: its case, and row and column within the case. */
+function pixelName(row, col) {
+  const cases = stackedCases(state.view.frames[0]);
+  if (!cases) return `row ${row}, column ${col}`;
+  const c = Math.floor(row / cases.stride);
+  return `A=${CASES[c][0]} B=${CASES[c][1]}, row ${row - c * cases.stride}, column ${col}`;
 }
 
-function drawGridMain(grid, episode) {
-  const canvas = $("gridCanvas");
-  const neural = !!(grid && episode && episode.anatomy);
-  $("pixelated").closest("label").hidden = neural;
-  if (neural) {
-    drawNeural(canvas, grid, episode);
-  } else {
-    canvas.style.width = "";
-    drawTokenCanvas(canvas, grid);
+/** What rule k does, for runs that recorded their updates: [rule, row, col, window] per update. */
+function updatesAt(i) {
+  const u = state.view.episode && state.view.episode.updates;
+  return u && i > 0 ? u[i - 1] || [] : [];
+}
+
+/** Read-out under the grid for the pixel under the mouse. */
+function describePixel(i) {
+  const el = $("pixelInfo");
+  if (!state.focus) {
+    el.textContent = "White frame: updated in this step. Point at a pixel to see its 3\u00d73 window.";
+    return;
   }
-  const el = $("gridTitle");
-  if (neural) el.textContent = `— 4 cases, ${grid[0].length}×${grid[0].length}`;
-  else if (grid && grid[0]) el.textContent = `— ${grid.length}×${grid[0].length}`;
-  else el.textContent = "";
+  const { frames, episode } = state.view;
+  const [row, col] = state.focus;
+  let text = `${pixelName(row, col)}: ${tokenName(frames[i][row][col])}`;
+  let t = i;
+  while (t > 0 && frames[t - 1][row][col] === frames[i][row][col]) t--;
+  if (t > 0) {
+    text += `, was ${tokenName(frames[t - 1][row][col])} until step ${t}`;
+    const u = updatesAt(t).find((x) => x[1] === row && x[2] === col);
+    if (u) text += `, changed by rule ${u[0] + 1} (${episode.rules[u[0]].name})`;
+  }
+  el.textContent = text;
+}
+
+/** All local updates of the step that led to frame ``i``, grouped by the rule that made them. */
+function renderUpdates(i) {
+  const host = $("updatesPanel");
+  const { frames, episode } = state.view;
+  host.hidden = !(episode && episode.updates);
+  if (host.hidden) return;
+  host.innerHTML = "";
+  const head = document.createElement("div");
+  head.className = "updates-head";
+  const updates = updatesAt(i);
+  head.textContent = i === 0 ? "Step 0: the evolved initial grid" : `Step ${i}: ${updates.length} local update${updates.length === 1 ? "" : "s"}`;
+  host.appendChild(head);
+  if (i === 0) {
+    const p = document.createElement("p");
+    p.className = "updates-note";
+    p.textContent = "All four grids are the same except for the two input values A and B. Step forward to see which rule changes which pixel.";
+    host.appendChild(p);
+  }
+  const byRule = new Map();
+  for (const u of updates) byRule.set(u[0], [...(byRule.get(u[0]) || []), u]);
+  for (const [k, list] of byRule) {
+    const rule = episode.rules[k];
+    const block = document.createElement("div");
+    block.className = "rule-block";
+    const name = document.createElement("div");
+    name.className = "name";
+    name.textContent = `Rule ${k + 1}: ${rule.name}`;
+    block.appendChild(name);
+    const row = document.createElement("div");
+    row.className = "rule-row";
+    row.append(mini3(rule.input, true), "\u2192", mini3(rule.output, true));
+    block.appendChild(row);
+    const items = document.createElement("div");
+    items.className = "update-items";
+    for (const [, r, c, window3] of list) {
+      const item = document.createElement("div");
+      item.className = "update-item";
+      const pixel = document.createElement("span");
+      pixel.className = "update-pixel";
+      pixel.style.background = rgbCss(colorForToken(rule.output[1][1]));
+      item.append(mini3([window3.slice(0, 3), window3.slice(3, 6), window3.slice(6, 9)]), "\u2192", pixel);
+      item.title = `${pixelName(r, c)}: ${tokenName(window3[4])} \u2192 ${tokenName(rule.output[1][1])}`;
+      item.onmouseenter = () => focusPixel([r, c]);
+      item.onmouseleave = () => focusPixel(null);
+      items.appendChild(item);
+    }
+    block.appendChild(items);
+    host.appendChild(block);
+  }
+}
+
+function focusPixel(pixel) {
+  if (String(pixel) === String(state.focus) || !state.view) return;
+  state.focus = pixel;
+  const i = +$("timeSlider").value;
+  drawPixels($("gridCanvas"), state.view.frames, i);
+  describePixel(i);
+}
+
+function drawView(i) {
+  const { frames } = state.view;
+  const grid = frames[i];
+  if (!grid || !grid.length) return;
+  renderUpdates(i); // first, because the panel takes space from the canvas
+  const changed = drawPixels($("gridCanvas"), frames, i);
+  describePixel(i);
+  const cases = stackedCases(grid);
+  $("gridTitle").textContent =
+    (cases ? `\u2014 4 cases in parallel, ${cases.n}\u00d7${cases.n} pixels each` : `\u2014 ${grid.length}\u00d7${grid[0].length} pixels`) +
+    (frames.length > 1 ? `, ${changed} updated in this step` : "");
+  $("networkToggle").hidden = !cases;
+  $("networkWrap").hidden = !cases || !$("showNetwork").checked;
+  if (!$("networkWrap").hidden) drawNetwork($("networkCanvas"), frames[0], grid);
   renderCellCounts(grid);
 }
 
@@ -463,7 +651,7 @@ function setCurriculumStageFromStreamData(data) {
   setCurriculumStageDisplay(s);
 }
 
-function renderRules(rules) {
+function renderRules(rules, wildcards = false) {
   const host = $("rulesList");
   host.innerHTML = "";
   if (!rules || !rules.length) {
@@ -484,9 +672,9 @@ function renderRules(rules) {
     block.appendChild(name);
     const row = document.createElement("div");
     row.className = "rule-row";
-    row.appendChild(mini3(r.input));
+    row.appendChild(mini3(r.input, wildcards));
     row.appendChild(document.createTextNode("→"));
-    row.appendChild(mini3(r.output));
+    row.appendChild(mini3(r.output, wildcards));
     block.appendChild(row);
     host.appendChild(block);
   }
@@ -498,15 +686,21 @@ function renderRules(rules) {
   }
 }
 
-function mini3(cells) {
+/** 3 x 3 pixels. With ``wildcards``, IGNORE is drawn as "any token" / "unchanged". */
+function mini3(cells, wildcards = false) {
   const w = document.createElement("div");
   w.className = "mini3";
   for (let y = 0; y < 3; y++) {
     for (let x = 0; x < 3; x++) {
       const s = document.createElement("span");
       const id = cells[y][x];
-      s.style.background = rgbCss(colorForToken(id));
-      s.title = String(id);
+      if (wildcards && id === TOKEN.IGNORE) {
+        s.className = "any";
+        s.title = "any / unchanged";
+      } else {
+        s.style.background = rgbCss(colorForToken(id));
+        s.title = tokenName(id);
+      }
       w.appendChild(s);
     }
   }
@@ -525,7 +719,7 @@ function startPlay() {
     const s = $("timeSlider");
     if (+s.value < +s.max) seek(+s.value + 1);
     if (+s.value >= +s.max) stopPlay();
-  }, 200);
+  }, 400);
 }
 
 /** Play from the slider position to the end (from the start if it is already there). */
@@ -543,10 +737,17 @@ function togglePlay() {
 /** Show time step ``i`` of the current view. */
 function seek(i) {
   if (!state.view) return;
-  const { frames, episode } = state.view;
+  const last = state.view.frames.length - 1;
+  i = Math.max(0, Math.min(last, i));
   $("timeSlider").value = i;
-  $("timeLabel").textContent = i + " / " + (frames.length - 1);
-  drawGridMain(frames[i], episode);
+  $("timeLabel").textContent = i + " / " + last;
+  drawView(i);
+}
+
+/** One step back or forward by hand. */
+function stepBy(d) {
+  stopPlay();
+  seek(+$("timeSlider").value + d);
 }
 
 /** Put frames on screen; more than one frame plays once. */
@@ -554,6 +755,7 @@ function setFrames(frames, episode = null) {
   stopPlay();
   if (!frames || !frames.length) return;
   state.view = { frames, episode };
+  state.focus = null;
   $("timeSlider").max = frames.length - 1;
   seek(0);
   if (frames.length > 1) startPlay();
@@ -569,6 +771,9 @@ function clearView() {
   $("timeSlider").max = 0;
   $("timeLabel").textContent = "0 / 0";
   $("gridTitle").textContent = "";
+  $("pixelInfo").textContent = "";
+  $("updatesPanel").hidden = true;
+  $("networkWrap").hidden = true;
   $("cellCounts").textContent = "";
   $("rulesList").innerHTML = "";
   $("episodeSelect").innerHTML = "";
@@ -625,7 +830,7 @@ async function loadEpisodes() {
         (ep.n_frames || (ep.frames && ep.frames.length)) +
         (ep.extra ? "\n" + JSON.stringify(ep.extra) : "")
     );
-    renderRules(ep.rules);
+    renderRules(ep.rules, !!ep.updates);
     setFrames(ep.frames, ep);
   };
   if (es.options.length) es.dispatchEvent(new Event("change"));
@@ -694,7 +899,7 @@ function applyStreamToUi(data) {
   if (data._episodeError) meta += "\nepisode fetch: " + data._episodeError;
   if (le.extra) meta += "\n" + JSON.stringify(le.extra);
   setMeta(meta);
-  renderRules(full && full.rules ? full.rules : le.rules);
+  renderRules(full && full.rules ? full.rules : le.rules, !!(full && full.updates));
   if (frames) setFrames(frames, full);
   else if (grid) setFrames([grid]);
 }
@@ -841,8 +1046,18 @@ async function init() {
   };
   $("pollMs").onchange = startPoll;
   const redraw = () => seek(+$("timeSlider").value);
-  $("pixelated").onchange = redraw;
+  $("showNetwork").onchange = redraw;
   window.addEventListener("resize", redraw);
+  $("prevStep").onclick = () => stepBy(-1);
+  $("nextStep").onclick = () => stepBy(1);
+  const canvas = $("gridCanvas");
+  canvas.onmousemove = (e) => {
+    if (!state.view) return;
+    const r = canvas.getBoundingClientRect();
+    const zoom = parseFloat(canvas.style.width) / r.width; // the canvas shrinks with its box
+    focusPixel(state.pick((e.clientX - r.left) * zoom, (e.clientY - r.top) * zoom));
+  };
+  canvas.onmouseleave = () => focusPixel(null);
 
   await refreshSessions(); // opens the newest run unless ?session= names one
   if (qs || !state.session) setSession(state.session);
