@@ -72,7 +72,8 @@ def _segmentation_function_for(token_name: str):
         return segment_synapses
     if token_name in {"TRUE", "FALSE", "INTERMEDIATE_TRUTH_VALUE"} or token_name.startswith("PARTICLE"):
         return segment_truth_value
-    if token_name in {"EMPTY", "IGNORE", "VERTICAL_BOUNDARY"}:
+    if token_name in {"EMPTY", "IGNORE", "VERTICAL_BOUNDARY"} \
+            or token_name.startswith(("NUCLEUS", "EXCITING", "INHIBITING", "HILLOCK")):
         return segment_ignore_empty_vertical_boundary
     raise ValueError(f"Unrecognized token name: {token_name}")
 

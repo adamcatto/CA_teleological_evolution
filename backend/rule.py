@@ -150,3 +150,27 @@ class AtomicRuleSet(RuleSet):
                 step.append([k, i + 1, j + 1, grid_array[i:i + 3, j:j + 3].reshape(-1).tolist()])
         self.updates.append(step)
         return g
+
+
+class SynchronousRuleSet(RuleSet):
+    """
+    Classical cellular automaton: in every step each pixel looks at its 3x3 window at the start of the step, and
+    the first rule that matches gives its next state. Only the centre of a rule's output is used, so pixels
+    never compete. ``updates`` as in ``AtomicRuleSet``.
+    """
+    def __init__(self, rules: Iterable[Rule]):
+        super().__init__(rules)
+        self.updates: List[list] = []
+
+    def apply(self, grid_array: np.ndarray) -> np.ndarray:
+        g = grid_array.copy()
+        done = np.zeros(g.shape, dtype=bool)
+        step = []
+        for k, rule in enumerate(self.rules):
+            for i, j in AtomicRuleSet._matches(rule, grid_array):
+                if not done[i + 1, j + 1]:
+                    done[i + 1, j + 1] = True
+                    g[i + 1, j + 1] = rule.output_grid[1, 1]
+                    step.append([k, i + 1, j + 1, grid_array[i:i + 3, j:j + 3].reshape(-1).tolist()])
+        self.updates.append(step)
+        return g

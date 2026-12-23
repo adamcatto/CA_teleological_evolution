@@ -602,8 +602,10 @@ function drawView(i) {
   $("gridTitle").textContent =
     (cases ? `\u2014 4 cases in parallel, ${cases.n}\u00d7${cases.n} pixels each` : `\u2014 ${grid.length}\u00d7${grid[0].length} pixels`) +
     (frames.length > 1 ? `, ${changed} updated in this step` : "");
-  $("networkToggle").hidden = !cases;
-  $("networkWrap").hidden = !cases || !$("showNetwork").checked;
+  // Neurons with a nucleus and synapses are not single-colour blocks, which is what drawNetwork looks for
+  const drawable = cases && !state.tokens.some((t) => t.name === "NUCLEUS");
+  $("networkToggle").hidden = !drawable;
+  $("networkWrap").hidden = !drawable || !$("showNetwork").checked;
   if (!$("networkWrap").hidden) drawNetwork($("networkCanvas"), frames[0], grid);
   renderCellCounts(grid);
 }
