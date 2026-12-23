@@ -7,7 +7,50 @@ parallel, as a 2x2 set of grids. "Neural" is an analogy: the grids resemble smal
 **Website:** https://adamcatto.github.io/CA_teleological_evolution/ shows it running in the browser (GitHub Pages, from
 `docs/`). The paper draft is [`paper/paper.pdf`](paper/paper.pdf).
 
+## A network paints the whole beginning
+
+The newest version, and the one closest to "from nothing". The grid is blank except for three fixed pixels: the two inputs
+and the output. An untrained network paints everything else, pixel by pixel, and chooses the laws. The same grid and laws
+then run on all four input cases.
+
+![First row: the first four grids of an untrained network. Second row: four learned grids](docs/images/painter-steps.png)
+
+First row: the first four grids that an untrained network paints. Second row: learned grids that compute XOR. Inputs blue,
+output yellow, axons dark green, neurons red with a dark nucleus. Light green pixels on a neuron are exciting synapses,
+orange ones inhibiting, and pink is where its axon leaves. *These four grids come from one line of training whose rewards
+were adjusted on the way, so they look alike. Separate runs from a blank start are in progress.*
+
+![A painted grid running on the four input cases](docs/images/painter.gif)
+
+One of them at work. White is an excited particle, cyan a quiet one. The answers may arrive at different steps.
+
+```bash
+pip install -r requirements-evolve.txt
+python paint.py                          # saves every grid that is painted on the way
+```
+
+**How it paints.** The network has a pen and 300 moves. In each move it paints the pixel under the pen with any of ten
+kinds of pixel, or leaves it, and then moves the pen to a neighbouring pixel or makes it jump. No neuron is ever stamped
+and no axon is routed for it.
+
+**What is still given:**
+
+- The physics of the [spatial perceptron](#a-spatial-multilayer-perceptron): what a nucleus, a synapse or an axon does to
+  the pixels next to it. A nucleus with a ring works as a neuron wherever it was painted.
+- The rewards, and they contain much of the design. After each pixel the network is paid for getting closer to: five
+  neurons with a complete ring and some distance between them, thin axons, neurons that hear two different things, two of
+  them from which XOR can be made, a third that hears both, and the right answer at the output. The full list is
+  `Rewards` in `backend/neural/painter.py`.
+- What the network sees: the pixels around the pen, where the nuclei are, and the way to the nearest synapse that still
+  waits for a signal.
+
+The rewards read the wiring off the grid, which is fast. Finished solutions also run in `NeuralXORAutomaton` with explicit
+3x3 rules (`painter_solution.py`).
+
 ## How a grid computes
+
+This and the next two sections are about the first, simpler system.
+
 
 1. Each grid starts with exactly two truth values, A and B, near the upper edge.
 2. Each of them turns into one intermediate particle. There are four particle types.
@@ -85,6 +128,7 @@ Most of the other attempts also solve XOR, but with fewer necessary hidden neuro
 | `backend/neural/run_log.py` | run folder: metrics, viewer episodes, `best.json` |
 | `learn.py`, `backend/neural/rl.py` | the same by reinforcement learning, see below |
 | `perceptron.py`, `backend/neural/perceptron.py`, `perceptron_solution.py`, `ppo.py` | a multilayer perceptron, see below |
+| `paint.py`, `backend/neural/painter.py`, `painter_net.py`, `painter_solution.py` | the network that paints the whole grid, see above |
 | `tests/` | `python -m pytest tests` |
 
 ## Learning grid and rules from nothing

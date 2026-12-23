@@ -69,7 +69,7 @@ def compiled_frames(grid: np.ndarray, laws: np.ndarray, limit: int) -> List[np.n
     frames = [g]
     while len(frames) <= limit:
         new = g.copy()
-        for c, y, x in np.argwhere(g != P.EMPTY):
+        for c, y, x in np.argwhere(g[:, 1:-1, 1:-1] != P.EMPTY) + (0, 1, 1):    # nothing happens at the edge
             new[c, y, x] = P.next_state(g[c, y - 1:y + 2, x - 1:x + 2].copy().reshape(-1), laws)
         if (new == g).all():
             break

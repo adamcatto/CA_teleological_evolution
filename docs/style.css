@@ -7,7 +7,7 @@ h1,h2,button,.key,output,figcaption,.now p,.case p,.by,.stages p{font-family:"Fa
 h1{font-size:clamp(2.7rem,9.2vw,6rem);line-height:.95;letter-spacing:-.035em;margin:0 0 1.6rem;font-weight:700;text-wrap:balance}
 h2{font-size:clamp(1.6rem,4vw,2.2rem);line-height:1.1;letter-spacing:-.02em;margin:0 0 1rem;font-weight:700}
 p{margin:0 0 1.05rem;max-width:64ch}.lede{font-size:1.24rem;line-height:1.52}
-section{margin-top:clamp(3.5rem,8vw,5.5rem)}#watch{margin-top:2.6rem}#watchnet{margin:1.8rem 0}
+section{margin-top:clamp(3.5rem,8vw,5.5rem)}#painted{margin-top:2.6rem}#watchnet{margin:1.8rem 0}
 a{color:var(--accent);text-underline-offset:.18em}
 .bar{display:flex;flex-wrap:wrap;gap:.7rem;align-items:center;margin-bottom:.9rem}
 button{font-size:1rem;font-weight:500;color:var(--ink);background:none;border:1px solid var(--line);border-radius:3px;padding:.45rem .9rem;min-height:40px;cursor:pointer}
@@ -21,7 +21,7 @@ output{color:var(--soft);font-variant-numeric:tabular-nums;min-width:7.2rem;text
 .case p{display:flex;justify-content:space-between;gap:.5rem;margin:0 0 .3rem;font-size:.98rem;max-width:none}.case .want{color:var(--soft)}.case .ok{color:var(--accent);font-weight:700}
 canvas{display:block;width:100%}.cases canvas,.stages canvas,.gallery canvas,.now canvas{aspect-ratio:1;image-rendering:pixelated}
 .key{list-style:none;display:flex;flex-wrap:wrap;gap:.35rem 1.2rem;padding:0;margin:.9rem 0;font-size:.95rem;color:var(--soft)}.key i{display:inline-block;width:.85em;height:.85em;margin-right:.45em;vertical-align:-.06em;border:1px solid var(--line)}
-.cap,figcaption{color:var(--soft);font-size:1rem;line-height:1.45}figure{margin:1.8rem 0}figcaption{margin-top:.7rem;max-width:70ch}
+.cap,figcaption{color:var(--soft);font-size:1rem;line-height:1.45}figure{margin:1.8rem 0}figure img{display:block;max-width:100%;height:auto}figcaption{margin-top:.7rem;max-width:70ch}
 .gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(76px,1fr));gap:6px}.gallery canvas{transition:opacity .2s}.gallery .dim{opacity:.16}
 .link{min-height:0;padding:.15rem .55rem;font-size:.95rem;margin:.2rem .3rem .2rem 0}
 .learn{display:grid;grid-template-columns:minmax(0,1.9fr) minmax(0,1fr);gap:18px;align-items:start}.now p{margin:.5rem 0 0;font-size:1rem;line-height:1.35;font-variant-numeric:tabular-nums}

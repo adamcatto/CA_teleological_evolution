@@ -17,7 +17,16 @@
   <p class="lede">A cellular automaton normally starts from a grid and rules, and you watch what follows. Here only the ending is fixed: one pixel must finish as <b>A xor B</b>. Evolution, and separately reinforcement learning, had to find a starting grid and local rules that get there.</p>
 </header>
 
+<section id="painted">
+  <h2>From a blank grid, pixel by pixel</h2>
+  <p>In our newest version only three pixels are fixed: the two inputs and the output. An untrained neural network paints everything else with a pen, one pixel at a time, and chooses the laws. After training, what it paints is a working circuit of five neurons that computes XOR.</p>
+  <figure><img src="images/painter-steps.png" width="1272" height="668" alt="Eight grids. Top row: random pixels. Bottom row: five neurons joined by axons from the inputs to the output."><figcaption>Top row: the first four grids that an untrained network paints. Bottom row: learned grids that compute XOR. These four come from one line of training whose rewards were adjusted on the way, so they look alike. Separate runs from a blank start are in progress.</figcaption></figure>
+  <figure><img src="images/painter.gif" width="594" height="632" loading="lazy" alt="Animation of a painted grid on the four input cases. The output is true, true, false, false."><figcaption>One of them running on all four input cases, with the same grid and the same laws. White is an excited particle, light blue a quiet one. The answers may arrive at different times.</figcaption></figure>
+  <p>What each kind of pixel does to its neighbours is given, and so are the rewards on the way. These describe what such a circuit looks like: complete neurons, thin axons, neurons that hear two different things. The network is never handed a finished neuron or an axon.</p>
+</section>
+
 <section id="watch" aria-label="Animation of two solutions">
+  <h2>Where it started: a simpler world</h2>
   <div class="bar">
     <div class="seg" role="group" aria-label="Which solution"><button data-run="evolved" aria-pressed="true">Evolved</button><button data-run="learned" aria-pressed="false">Learned</button></div>
     <button class="play">Pause</button>
