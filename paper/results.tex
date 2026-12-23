@@ -1,0 +1,73 @@
+\section{Results}
+\subsection{Evolution Reaches the Fixed End}\label{sec:success}
+Of 64 attempts, \nSolved{} (\pSolved) produced a solution with two necessary hidden neurons within the budget, and \nAnyfour{} (\pAnyfour) solved XOR in all four cases at some point (Figure~\ref{fig:search}b). \nUnsolvedOne{} of the \nUnsolved{} unsuccessful attempts ended with a correct grid in which only one neuron was necessary; the others were stuck at three cases out of four. The median successful attempt reached its goal after \medEvals{} evaluations. An attempt took about \secAtt{}~s on one core. With three necessary neurons requested, \nThree{} of 32 attempts succeeded (\pThree). None of \rndN{} random grids with random rules was right in more than two cases.
+
+The reference implementation confirmed all \nSolved{} solutions: four correct cases, exactly one merge per case, exactly one bit remaining at the end, and no violation of the conservation properties. In two of them it found only one necessary neuron where the search had counted two. The reason is that reported solutions omit rules that never act in an intact run, and in these two cases such a rule had been what made the grid fail once the neuron was gone.
+
+Figure~\ref{fig:lineage} shows the ancestry of the end in one attempt. The first grids to score at all are tangles in which something happens to arrive. Correct answers accumulate one case at a time, with a long plateau at two out of four, where a constant answer or a copy of one input is as good as a partial solution. Once the last case is solved, tidying removes what is not needed.
+
+\begin{figure}[!htbp]\centering\includegraphics[width=\linewidth]{lineage}
+\caption{How the running example (seed 211) evolved. Top: the best grid so far whenever the number of correct cases first increased, and the final grid, with the number of evaluations above. Bottom: best fitness. The jump at the fourth case includes the bonus for two necessary neurons.}\label{fig:lineage}\end{figure}
+
+\subsection{What the Search Depends On}\label{sec:ablate}
+\begin{table}[!htbp]\caption{Attempts that solve XOR within $160{,}000$ evaluations, on the same 40 seeds. ``Two necessary'' is the criterion of success used elsewhere in this paper; ``any'' counts all grids that are right in four cases.}\label{tab:ablate}\small
+\begin{tabularx}{\linewidth}{@{}Lrr@{}}\toprule
+\textbf{Search}&\textbf{Two necessary}&\textbf{Any}\\\midrule
+\ablateRows
+\bottomrule\end{tabularx}\end{table}
+
+Table~\ref{tab:ablate} and Figure~\ref{fig:search}a compare the full search with variants on the same 40 seeds. Two components matter. Without the small rewards for particles that approach each other, merge and approach the output, 11 of 40 attempts succeed instead of 26 (Fisher's exact test, $p=0.002$). Without the archive that shelters differently behaving grids from one another, only 2 do ($p<10^{-7}$), and all 38 failures end with a grid that gives the same answer in all four cases. A single population settles on a constant, which is right half of the time, and does not get away from it. This is what one expects of a deceptive problem.
+
+One component does not matter. Proposing rules only blindly, and never from situations observed in a run, did no harm (32 of 40; $p=0.21$ against the full search). The informed proposals are thus an unnecessary piece of scaffolding, and the results do not rest on them.
+
+There is a well-known precedent. In the digital organisms of Lenski and colleagues the most demanding rewarded function was EQU, which is true when two bits are equal and is thus the negation of XOR. It evolved in 23 of 50 populations when simpler functions were rewarded as well, and in none of 50 when it alone was \cite{lenski}. Our search does not fail completely without stepping stones, but the lesson is similar. A distant end exerts little pull. What guides the search is a landscape of partial successes, and some of that landscape was put there by us.
+
+The final row of the table concerns the look of the solutions. When one necessary neuron was requested instead of two, \mhOneSolved{} of 40 attempts succeeded, but only \mhOneTwo{} of these solutions had two or more necessary neurons. A second intermediate station is therefore mostly a product of the bonus and not something that XOR calls for in this physics.
+
+\begin{figure}[!htbp]\centering\includegraphics[width=\linewidth]{search}
+\caption{Reaching the fixed end. (\textbf{a}) Share of attempts that have found a solution with two necessary neurons, as a function of evaluations. (\textbf{b}) Best fitness in each of the 64 default attempts. The plateaus near 1 and 1.2 correspond to two and three correct cases.}\label{fig:search}\end{figure}
+
+\subsection{Many Beginnings, One End}
+The \nSolved{} solutions are all different (Figure~\ref{fig:gallery}). They use between \axMin{} and \axMax{} axon pixels (median \axMed), \geneMin{} to \geneMax{} evolved rules (median \geneMed), and need between \stMin{} and \stMax{} steps (median \stMed). Some bring the two particles together early and carry the result a long way; others keep them apart almost until the output. Dead ends, loops and small detours are common, and as the next section shows they are often not waste.
+
+\begin{figure}[!htbp]\centering\includegraphics[width=\linewidth]{gallery}
+\caption{All \nSolved{} solutions from the 64 default attempts, labelled by seed and by the kind of mechanism (Section~\ref{sec:mech}). Inputs in blue, output in yellow, axons in green, hidden neurons in muted colours by type.}\label{fig:gallery}\end{figure}
+
+\subsection{Two Ways to Carry the Answer}\label{sec:mech}
+By Proposition~\ref{p:merge} each case contains one merge, the moment at which the two inputs become one thing. We asked what distinguishes this event between the four cases. Two quite different answers occur, with nothing in between.
+
+\emph{Content.} In \nContent{} of \nSolved{} solutions (\pContent) the type of the merged particle determines the answer: what comes out of the merge in the two cases with $Y=\mathrm{T}$ never comes out of it in the two cases with $Y=\mathrm{F}$. In 22 of them T and F leave the inputs as particles of different types, and the evolved merge rules form a small table over pairs of types. This is the mechanism one would write by hand. In the remaining one (seed 1028) T and F leave as the same type. A particle then changes type only when the inputs differ, so that a relation first expressed by position is written into the types before the merge.
+
+\emph{Place.} In the other \nPlace{} (\pPlace) the merge is the \emph{same event} in all four cases as far as types are concerned. The same two types meet and the same type results. Nothing about $A$ or $B$ can be read from it. The answer lies in where the particles meet, in \nPlacePos{} solutions, and in when they meet, in the remaining one. There are two routes to this uniformity. In nine place solutions T and F leave the inputs as different types, and rules that change types erase the difference before the merge. In the other five they leave as the \emph{same} type from the beginning, and differ only in the direction in which they set out. In those five no particle type ever stands for an input value.
+
+The running example is of the second kind, and Figures~\ref{fig:film} and \ref{fig:world}a show how it works. T leaves the inputs as particle~1 and F as particle~3. Near the two neurons, every particle~1 becomes a particle~3. From then on the two particles are of the same type in all four cases, and only their spacing differs. If the inputs are equal, the second particle reaches the pixel before the end of the axon three steps after the first. If they differ, it would arrive four steps after the first.
+
+\begin{figure}[!htbp]\centering\includegraphics[width=\linewidth]{film}
+\caption{The running example (seed 211) in the four cases. Rows are cases, columns are steps. At step 15 all particles are of type 3. At step 17 the cases with unequal inputs (top two rows) and equal inputs (bottom two rows) differ in where the two particles meet. The output is T in the top two rows and F in the bottom two.}\label{fig:film}\end{figure}
+
+\begin{figure}[!htbp]\centering\includegraphics[width=\linewidth]{world}
+\caption{World lines of the particles. Height is the distance to the output along the axon; the solid line is the particle from $A$, the dashed line the one from $B$, and coinciding lines are drawn slightly apart. (\textbf{a}) Seed 211. All merges are ``3 + 3 gives 2'', but they occur at two different places. (\textbf{b}) Seed 1012. All merges occur at the same step and distance, but their results differ.}\label{fig:world}\end{figure}
+
+The equality of the inputs has become a difference of one step. The two routes to it are not alike. When both inputs are T, both particles are late by one step, and the common delay cancels. When only $A$ is T, its particle is late by one step because it changes type at the upper neuron. When only $B$ is T, the particle from $B$ is late, and the pixel it has just left is still recovering when the particle from $A$ wants to enter it; that particle is deflected into the junction and loses two steps. The refractory period, which we had introduced only to stop particles from turning back, is here part of the computation.
+
+The spacing is then converted into place. The first particle reaches the last axon pixel, for which there is no read-out rule for type~3, stays for two steps, and moves back once the axon behind it is free. If the second particle is already next to it, they merge on the last pixel, and the result, particle~2, is read out as F. If the second particle is one step later, the first one has moved back and they merge one pixel earlier. There particle~2 is still beside the lower neuron, becomes particle~1 as it moves on, and is read out as T. The identical product of an identical collision means F at one pixel and T at its neighbour.
+
+\subsection{Where the Information Is}\label{sec:info}
+Figure~\ref{fig:info} follows the information in one solution of each kind. As Proposition~\ref{p:bit} requires, the grid as a whole knows the answer from the first step to the last. What changes is its form. At the start no single pixel carries any information about $Y$: the answer exists only as a relation between two distant pixels, which is the pure synergy of XOR. At the end, one pixel holds all of it and nothing holds anything else.
+
+\begin{figure}[!htbp]\centering\includegraphics[width=\linewidth]{infoflow}
+\caption{Information in a place solution (\textbf{a}, seed 211) and a content solution (\textbf{b}, seed 1012). Left: information kept by the whole grid, and the largest information about the answer in any single pixel. Ticks on the axis mark merges. Right: for each pixel, the largest information about $A$, $B$ and $A\oplus B$ that it holds at any step. Neurons (grey) never change.}\label{fig:info}\end{figure}
+
+In the content solution the answer becomes locally readable at a stroke, at the merge. In the place solution it seeps in. From step 11, well before the particles meet, some pixels are occupied in some cases and not in others, and this alone is partial information about the relation of $A$ to $B$. Across solutions, a pixel with the full bit first appears no earlier than the first merge in all \nContent{} content solutions, but \emph{before} any merge in \nBefore{} of the \nPlace{} place solutions. In those, the joint movement of two particles that have not yet touched has already put the answer into the occupancy of one pixel.
+
+The other bit, about which of two equivalent inputs was given, usually survives as timing until the very end. In \nLate{} of \nSolved{} solutions the histories that share an answer do not become identical until the final step. They arrive at the same configuration at different times, and only the end of the run erases the difference.
+
+\subsection{Individuals Are Brittle, Lineages Are Not}\label{sec:damage}
+Goal-directed systems are often said to reach their goals in spite of disturbance. We tested this at two levels (Figure~\ref{fig:damage}).
+
+\emph{Individuals.} Erasing a single axon pixel leaves all four cases correct for only \pAxOK{} of the \nAxTot{} axon pixels in the \nSolved{} solutions. For \pAxZero{} it leaves none correct. Of the 363 evolved rules, only one can be erased without harm. Nothing in a run detects or compensates a loss.
+
+\emph{Lineages.} When selection resumes from a damaged grid, the function returns in \recAxOK{} of \recAxN{} trials after an axon was cut, after a median of \recAxMed{} evaluations, and in \recNeOK{} of \recNeN{} trials after a necessary neuron was erased, after a median of \recNeMed{} (Figure~\ref{fig:damage}c). A cut axon is thus harder to replace than a whole neuron. From scratch, the median among all 64 attempts, counting failures as longer than the budget, was \scrMed. The damaged grid still holds most of what its ancestors had acquired, and the search has to replace only what was lost.
+
+\begin{figure}[!htbp]\centering\includegraphics[width=\linewidth]{damage}
+\caption{Damage. (\textbf{a}) Running example: each axon pixel coloured by the number of cases still correct when it alone is erased, from none (dark) to all four (grey). (\textbf{b}) The same for all axon pixels of the \nSolved{} solutions. (\textbf{c}) Resumed evolution after damage, compared with the 64 attempts from scratch: share of trials in which XOR is solved with two necessary neurons.}\label{fig:damage}\end{figure}

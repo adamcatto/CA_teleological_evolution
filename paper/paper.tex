@@ -1,0 +1,142 @@
+\documentclass[10pt,a4paper]{article}
+\usepackage[T1]{fontenc}\usepackage[utf8]{inputenc}
+\usepackage{mathpazo}\usepackage[scaled=.92]{helvet}\linespread{1.06}
+\usepackage[a4paper,left=27mm,right=27mm,top=24mm,bottom=25mm]{geometry}
+\usepackage{amsmath,amssymb,amsthm,graphicx,booktabs,array,tabularx,xcolor,microtype,caption,enumitem,titlesec,fancyhdr,lineno,url}
+\usepackage[hidelinks]{hyperref}
+\graphicspath{{figs/}}
+\captionsetup{font=small,labelfont=bf,labelsep=period,justification=justified,singlelinecheck=false}
+\titleformat{\section}{\large\bfseries}{\thesection.}{.5em}{}
+\titleformat{\subsection}{\normalsize\itshape}{\thesubsection.}{.5em}{}
+\newtheorem{proposition}{Proposition}
+\setlist{itemsep=2pt,topsep=4pt,parsep=0pt}
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+% ---- Draft marks. \draftfalse removes the numbered marks and the notes page for submission. ----
+\newif\ifdraft\drafttrue
+\definecolor{markc}{HTML}{B4470C}
+\newcommand{\cl}[1]{\ifdraft\textsuperscript{\textcolor{markc}{\textsf{\bfseries[C#1]}}}\fi}
+\renewcommand{\topfraction}{.9}\renewcommand{\textfraction}{.08}\renewcommand{\floatpagefraction}{.75}\renewcommand{\bottomfraction}{.6}
+\newcommand{\todo}[1]{\textcolor{markc}{[#1]}}
+\input{numbers}
+\pagestyle{fancy}\fancyhf{}\renewcommand{\headrulewidth}{0pt}\fancyfoot[C]{\small\thepage}
+\ifdraft\fancyhead[R]{\footnotesize\textcolor{markc}{Draft, 23 December 2026}}\fi
+\begin{document}
+\ifdraft\linenumbers\fi
+\noindent{\small\itshape Article}\\[4pt]
+{\LARGE\bfseries\raggedright Fixing the End and Evolving the Beginning: Teleological Selection of Initial Conditions and Local Rules in a Cellular Automaton That Computes XOR\par}
+\vspace{8pt}\noindent{\bfseries Adam Catto}\\[2pt]
+{\small \todo{affiliation, correspondence address and ORCID to be added}}
+
+\vspace{8pt}\noindent\textbf{Abstract:} \input{abstract}
+
+\vspace{5pt}\noindent\textbf{Keywords:} cellular automata; teleology; goal-directedness; evolutionary computation; quality diversity; exclusive or; information dynamics; synergy; logical irreversibility; artificial life
+
+\vspace{4pt}\hrule
+\section{Introduction}
+A cellular automaton is usually read forwards. One fixes a local rule and an initial configuration and asks what follows. This paper reads one backwards. We fix what must be true at the end of a run, and ask whether a search can find a beginning, meaning both a spatial initial condition and the local dynamics that act on it, from which that end follows by ordinary local causation.
+
+The end we fix is small and exact. Four copies of the same grid run in parallel, one for each assignment of two truth values $A$ and $B$, and in every copy one designated output pixel must finish as $A\oplus B$. Everything between the two inputs and that pixel is left open: where conducting tissue lies, where processing sites lie, which particles carry the truth values, how they move, what happens when they meet. Because the vocabulary of pixels includes inputs, axons, hidden neurons and an output, the evolved grids resemble small feed-forward networks. The resemblance is an analogy. There are no weights, no units that sum their inputs and no global clocked layers. There are only pixels, and each pixel changes only according to what is in its $3\times3$ neighbourhood.
+
+\begin{figure}[!htbp]\centering\includegraphics[width=.93\linewidth]{concept}
+\caption{The arrangement studied here. The end is fixed, the beginning is free. Within a run, causation is local and runs forwards. The end has an influence only across generations, through which beginnings are kept.}\label{fig:concept}\end{figure}
+
+Exclusive or is a natural choice for three reasons. It is the classic function that no single linear threshold unit can compute \cite{minsky}, so it forces some intermediate structure, and it has served as a first test for methods that evolve network topology \cite{neat}. It is also the cleanest example of synergy: neither input alone carries any information about the answer, while both together determine it completely \cite{williamsbeer,bertschinger}. A system that computes XOR must therefore bring two separated pieces of information together somewhere, and in a spatial medium \emph{somewhere} is a literal question. Finally, XOR is deceptive for a search, because a constant answer is already right in half of the cases.
+
+The motivation is philosophical as much as technical. Goal-directed language is indispensable in biology and suspect in physics. A heart is for pumping; nothing in the equations of motion of its atoms is for anything. The standard modern reconciliation is that the goal-directedness of a trait is inherited from a history of selection \cite{wright,millikan,mayr74}. A cellular automaton evolved towards a fixed end is a model organism for that idea, small enough that every relevant fact can be written down\cl{1}. The local physics contains no goal. The goal is in the evaluator, together with a few hints towards it that we list. We can then ask what exactly the goal explains, where it leaves traces in the evolved system, and what it fails to bring with it.
+
+We make four contributions.
+\begin{enumerate}
+\item A model in which a pixel grid and an ordered list of local rules evolve together from random grids and an empty rule list, under a physics in which truth values and the particles that carry them can never multiply (Section~\ref{sec:methods}).
+\item A measurement of how reliably evolution reaches the fixed end, and of which parts of the search it depends on (Sections~\ref{sec:success} and \ref{sec:ablate}).
+\item An analysis of the solutions. They fall into two families. In one, the answer is written in the \emph{type} of a particle. In the other, the particles that meet are of the same types whatever the inputs were, and the answer is carried by \emph{where} and \emph{when} they meet (Section~\ref{sec:mech}). We follow the information through both (Section~\ref{sec:info}).
+\item A discussion of what this does and does not show about teleology, supported by an experiment that separates the robustness of an individual grid from the robustness of its lineage (Sections~\ref{sec:damage} and \ref{sec:disc}).
+\end{enumerate}
+
+\section{Background}
+\subsection{Ends in Nature}
+Aristotle held that a complete explanation may cite that for the sake of which something happens, and argued in \textit{Physics}~II.8 that regular, beneficial outcomes in nature are not coincidences \cite{aristotle}. Kant gave the idea its critical form. In a \emph{natural purpose} the parts are possible only through their relation to the whole, and, unlike the parts of a watch, they are also reciprocally cause and effect of one another \cite[\S\S64--65]{kant}. The first condition is met by artefacts; the second is what he thought marked organisms.
+
+Twentieth-century accounts looked for respectable substitutes. Rosenblueth, Wiener and Bigelow identified purposive behaviour with negative feedback, control by the margin of error between a system's state and its goal \cite{rwb}. Pittendrigh introduced \emph{teleonomy} to describe end-directedness without commitment to final causes \cite{pittendrigh}, and Mayr tied it to the operation of a program \cite{mayr74}; for a critical history, see \cite{dresow}. Nagel analysed goal-directedness as a property of a system's organisation \cite{nagel}. A second line of work concerns functions rather than behaviour. On etiological accounts a trait's function is the effect for which it was selected \cite{wright,millikan}, while on Cummins's account it is the contribution the trait makes to a capacity of the containing system, whatever its history \cite{cummins}.
+
+More recent proposals stress plasticity and persistence. McShea describes goal-directed entities as guided by larger structures in which they are nested \cite{mcshea}. Levin treats goals as a matter of degree, measured by what a system can still achieve under perturbation \cite{levin}. Heylighen analyses goals through attractors and the compensation of disturbances \cite{heylighen}. Mossio and Bich ground teleology in self-maintaining organisation, in which the effects of a system contribute to its own conditions of existence \cite{mossio}. In information-theoretic terms, Kolchinsky and Wolpert call semantic that part of the information a system has about its environment which is causally necessary for the system to keep existing \cite{kolchinsky}. We return to these positions in Section~\ref{sec:disc}, because our system satisfies some of them and clearly fails others.
+
+\subsection{Computation in Cellular Automata}
+That simple local rules can compute has been known since von Neumann \cite{vonneumann}, and it holds even in one dimension \cite{cook}. Two traditions are close to ours. The first evolves the rules. Mitchell, Crutchfield and colleagues used genetic algorithms to find one-dimensional rules that classify density, and explained the good ones by the particles that carry information through them and the collisions in which it is processed \cite{mch,cm,cmd}. Lizier and colleagues turned that picture into measures: particles are the main carriers of information transfer, and collisions are where information is modified \cite{lizier08,lizier10}. The second tradition designs configurations in which moving signals implement gates, from the conservative logic of colliding balls \cite{fredkin} and glider collisions \cite{martinez} to Wireworld, in which electrons run along wires \cite{dewdney}; evolutionary search has been used here too, to find automata that support gates \cite{sapin}.
+
+A third, recent, line trains the rule by gradient descent. Neural cellular automata learn to grow and repair patterns \cite{nca}, differentiable logic gates make the learned rule discrete \cite{miotti}, and neural cellular automata have been trained to perform exact digital logic up to 8-bit adders \cite{ncpu}. Those systems are far more capable than ours. Our aim differs in that the layout and the rules are \emph{both} unknown, the rules are few and readable, signals cannot be copied, and every event in a run can be listed. We know of no earlier work that evolves the initial configuration and an explicit local rule list together under such a constraint, though we have not made a systematic review.
+
+Evolving circuits towards a truth table is itself well established \cite{miller}, as is the lesson that evolved hardware may exploit its medium in ways a designer would not \cite{thompson}. We will meet that lesson again.
+
+\section{Materials and Methods}\label{sec:methods}
+\subsection{Grid, Cases and the Fixed End}
+A configuration is an $n\times n$ array of tokens, with $n=24$ throughout. The tokens are \textsc{empty}; the truth values \textsc{true} (T) and \textsc{false} (F); four particle types; an input marker; four types of hidden neuron; \textsc{axon}; \textsc{recovering axon}; and \textsc{output}. Two pixels near the upper edge hold $A$ and $B$. Four copies of the grid, one per input case, run side by side under the same rules, separated by boundary rows that no rule matches.
+
+A case is \emph{correct} if the run settles, meaning that a step changes nothing, within $3n=72$ steps, the output pixel holds $A\oplus B$, and no other truth value or particle remains anywhere. A grid with its rules \emph{solves XOR} if all four cases are correct. This is the fixed end. Nothing about the route is part of it.
+
+\subsection{Local Physics}
+A rule maps a $3\times3$ window to a $3\times3$ window. Unspecified entries match anything and are left unchanged. All rules read the configuration as it was at the start of the step. They are applied in list order, and an application is skipped if any pixel it reads has already been written in the same step, so that each update happens as a whole or not at all. Evolution can use six kinds of rule (Figure~\ref{fig:rules}):
+
+\begin{enumerate}
+\item \emph{Leave}: a truth value under an input marker becomes a particle on an adjacent axon pixel.
+\item \emph{Move}: a particle moves to an adjacent axon pixel.
+\item \emph{Change}: next to a hidden neuron of a given type, a particle changes type while moving.
+\item \emph{Merge}: next to a hidden neuron, two adjacent particles become one.
+\item \emph{Wait}: next to a hidden neuron, a particle stays where it is.
+\item \emph{Read out}: a particle next to the output pixel turns it into T or F.
+\end{enumerate}
+A seventh rule is always present. An axon pixel that a particle has just left is \emph{recovering} for one step and cannot be entered. This refractory period stops particles from turning straight back.
+
+\begin{figure}[!htbp]\centering\includegraphics[width=\linewidth]{rules}
+\caption{The kinds of local rule, each shown as one example of a window before and after. A rule in the evolved list fixes the particle and neuron types and an order in which the eight directions are tried; it stands for all of its rotated versions.}\label{fig:rules}\end{figure}
+
+The physics has a conservation property that was a design requirement. Call truth values and particles \emph{carriers}. No rule leaves more carriers than it found, particles exist only on axon pixels, truth values arise only at the output, and types change only beside a hidden neuron. Since updates are atomic, what holds for each rule holds for each run. Two consequences are used below.
+
+\begin{proposition}\label{p:merge} Every correct run contains exactly one merge, and that merge takes place next to a hidden neuron.\end{proposition}
+\begin{proof} A run starts with two carriers and, if correct, ends with one. Merging is the only rule that changes the number of carriers. It lowers it by one and requires an adjacent hidden neuron.\end{proof}
+
+\begin{proposition}\label{p:bit} Let $(A,B)$ be uniform on the four cases, let $S_t$ be the whole configuration at step $t$ and let $Y=A\oplus B$. For every solution, $H(S_0)=2$ bits, $H(S_t)$ never increases, $H(S_{\mathrm{end}})=1$ bit, and $I(S_t;Y)=1$ bit at every step.\end{proposition}
+\begin{proof} The initial configurations are distinct, and the dynamics is deterministic, so distinct histories can fuse but not split. In a settled correct run both inputs have left and every axon pixel has recovered, so the configuration equals the initial tissue with $Y$ written at the output, and depends on the case only through $Y$. As $Y$ is a function of $S_{\mathrm{end}}$, which is a function of $S_t$, $S_t$ determines $Y$ throughout.\end{proof}
+
+So every solution loses exactly one bit, and it is always the same bit: which of the two inputs with a given parity it was. What evolution can choose is when and where that bit is lost, and in what physical form the other one is carried.
+
+\subsection{Search}
+A genome is the initial grid followed by up to 24 ordered rule slots. Search starts from 300 random grids, each with an output pixel in the lower quarter, a few random axons, up to three hidden neurons and \emph{no rules}, so that at first nothing moves. No solved or hand-drawn grid is supplied.
+
+Variation acts on pixels (drawing, erasing and re-routing axons, moving single axon pixels and the output, adding, moving, recolouring and erasing hidden neurons) and on rules (insertion, deletion, reordering, changes of type and direction, and transplantation of a rule list from one grid to another). Three quarters of inserted rules are proposed from a situation that actually occurs in a run of the parent. Selection uses a quality-diversity archive in the style of MAP-Elites \cite{mapelites}: genomes compete only with others of the same behaviour, defined by the answer given in each case, the number of cases in which particles merge and the number of hidden neurons. Behaviours that are not yet useful are thereby protected, which is the recommended remedy when an objective is deceptive \cite{lehman}.
+
+Fitness is the fraction of correct cases, plus small rewards for particles that approach each other, merge and approach the output, which act as stepping stones. For genomes that already solve all four cases there is a bonus of $0.25$ for each \emph{necessary} hidden neuron, up to a requested number (two by default), and a small penalty for each unnecessary one. A neuron is necessary if erasing it breaks at least one case. Fewer pixels, rules and steps break ties. An attempt stops after $160{,}000$ evaluations without a solution that has the requested number of necessary neurons; otherwise it gets a further $40{,}000$ evaluations of tidying. Attempts are independent and determined by their seed.
+
+\subsection{What Is Prescribed and What Evolves}
+Table~\ref{tab:scaffold} separates the two, because claims about emergence are only as good as this list. In particular, Proposition~\ref{p:merge} means that \emph{one} hidden neuron is forced by the physics, and the preference for a \emph{second} is put in by the fitness function.
+
+\begin{table}[!htbp]\caption{Division of labour between design and evolution.}\label{tab:scaffold}\small
+\begin{tabularx}{\linewidth}{@{}LL@{}}\toprule
+\textbf{Prescribed}&\textbf{Evolved}\\\midrule
+Token vocabulary; the six kinds of rule; the recovering axon&Which rules exist, their order, types and turning directions\\
+Places of the two inputs and the markers above them&Place of the output within the lower quarter\\
+Axons one pixel wide; random axons drawn as shortest paths&Course, branching and dead ends of the axons\\
+Shape of a hidden neuron (12 pixels)&Number, place and type of the hidden neurons\\
+Fixed end: XOR in all four cases, nothing left over&Particle code of T and F, place, time and outcome of the merge\\
+Stepping-stone rewards; bonus for necessary neurons&Whether an answer is carried by particle type or by position\\\bottomrule
+\end{tabularx}\end{table}
+
+\subsection{Experiments and Verification}
+We ran 64 attempts with the default settings and new consecutive seeds (1000--1063), without selecting among them. With the same seeds, 1000--1039, we ran four variants of the search: without stepping-stone rewards, without the diversity archive (one population of 2000 genomes with the same tournament selection), with only blind rule proposals, and requesting one necessary neuron instead of two. A further 32 attempts requested three necessary neurons with a budget of $240{,}000$ evaluations. As a baseline without selection we drew \rndN{} random grids with random rules. Proportions are given with 95\% Wilson intervals.
+
+The search uses a compiled simulator. Every solution reported here was run again in a separate, uncompiled implementation of the automaton, which also checked every rule and every frame for the conservation properties. One solution, from seed 211, serves as a running example because it is the one documented in the public repository; it is not part of any count.
+
+\emph{Information.} With four equiprobable cases and deterministic dynamics, all entropies are exact and need no estimation. We computed $H(S_t)$ and the mutual information of $S_t$ with $A$, $B$ and $Y$, and, for each pixel $p$, $I(S_t^p;Y)$. The largest of these over pixels says how much an observer who sees one pixel at one moment can know of the answer.
+
+\emph{Damage and recovery.} In each solution we erased every axon pixel in turn, every hidden neuron in turn, and every rule in turn, and counted the cases still correct. We then damaged each solution, either by erasing one necessary neuron or by erasing a fatal axon pixel with its adjacent axon pixels, three times each, placed only the damaged genome in an empty archive and resumed evolution until XOR was again solved with two necessary neurons.
+
+\subsection{Development of the Model}\label{sec:history}
+The physics above is the fourth attempt at a formulation, and the earlier ones are informative (Figure~\ref{fig:versions}). The first was a reinforcement-learning system: two networks generated a layout and up to 64 rules, trained with REINFORCE \cite{reinforce}, a seven-stage curriculum and a shaped reward modelled on potential-based shaping \cite{ng}. Its rules demanded an exact match of all nine pixels over a vocabulary of thirteen tokens, so a uniformly random rule matches a given window with probability $13^{-9}\approx10^{-10}$. In the one joint-training run examined during development (298 episodes) no rule changed any pixel, so the rules received no learning signal. Rewards for a network-like appearance also outweighed the reward for being right.
+
+The second formulation was evolutionary and solved XOR, but neurons fired as units and an axon carried an identity that was not on the grid, so its updates were not local. The third had honest $3\times3$ updates, but truth values were copied from pixel to pixel until they covered the tissue. The task then becomes one of painting a region, and it is unclear what is being transported. The present version forbids copying. The number of truth values goes $2\to0\to1$, and what lies between the input and the answer has to be carried by something that moves.
+
+\begin{figure}[!htbp]\centering\includegraphics[width=\linewidth]{versions}
+\caption{Why copying was ruled out. (\textbf{a}) A solution of the previous formulation, at the end of a run with $A=\mathrm{T}$, $B=\mathrm{F}$: truth values have spread over all of the tissue. (\textbf{b}) The present formulation during a run of the same case: two particles in transit. (\textbf{c}) Number of truth values on the grid in each of the four cases, for the same two solutions.}\label{fig:versions}\end{figure}
+
+\input{results}
+\input{discussion}
+\end{document}
