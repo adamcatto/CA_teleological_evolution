@@ -477,8 +477,8 @@ def _erase_axon(grid, n):
 
 
 @njit(cache=True)
-def _stamp(grid, n, size, y0, x0, token):
-    """Paint a hidden neuron, if it is clear of the border, the inputs, the output, axons and by 2 of others."""
+def _fits(grid, n, size, y0, x0):
+    """A hidden neuron here would be clear of the border, the inputs, the output, axons and by 2 of others."""
     r, ca, cb = seed_cells(n)
     if y0 < r + 2 or x0 < 1 or y0 + size > n - 1 or x0 + size > n - 1:
         return False
@@ -490,6 +490,14 @@ def _stamp(grid, n, size, y0, x0, token):
         for x in range(size):
             if _in_stamp(y, x, size) and grid[y0 + y, x0 + x] != EMPTY:
                 return False
+    return True
+
+
+@njit(cache=True)
+def _stamp(grid, n, size, y0, x0, token):
+    """Paint a hidden neuron, if it fits."""
+    if not _fits(grid, n, size, y0, x0):
+        return False
     for y in range(size):
         for x in range(size):
             if _in_stamp(y, x, size):
