@@ -81,6 +81,7 @@ Most of the other attempts also solve XOR, but with fewer necessary hidden neuro
 | `backend/neural/search.py` | parallel attempts with restarts |
 | `backend/neural/run_log.py` | run folder: metrics, viewer episodes, `best.json` |
 | `learn.py`, `backend/neural/rl.py` | the same by reinforcement learning, see below |
+| `perceptron.py`, `backend/neural/perceptron.py`, `perceptron_solution.py`, `ppo.py` | a multilayer perceptron, see below |
 | `tests/` | `python -m pytest tests` |
 
 ## Learning grid and rules from nothing
@@ -140,6 +141,70 @@ grid and rules that `NeuralXORAutomaton` confirms.
 - Solutions usually need only one hidden neuron, where the two particles merge; others are often drawn without
   being used, as nothing speaks for or against them. XOR depended on two hidden
   neurons in 3 of the 20 runs at 24x24, while `evolve.py` selects for that.
+
+## A spatial multilayer perceptron
+
+In the two systems above a single neuron can do all the work, because a merge rule is a small table from two
+particles to one. `perceptron.py` asks for what a single layer cannot do: neurons that only add up and compare with
+a threshold, so that XOR needs a hidden layer. You specify the end: how many neurons there are, what they look
+like, and that the output is A xor B. An untrained network has to find the beginning (a grid) and the laws.
+
+```bash
+pip install -r requirements-evolve.txt
+python perceptron.py                     # 4 hidden neurons and an output neuron; a few minutes on 4 cores
+```
+
+![A learned perceptron running on the four input cases](docs/images/perceptron.gif)
+
+The learned solution of seed 0. Inputs at the top, axons green, neurons red with a dark nucleus, output yellow.
+Orange pixels are inhibiting synapses, light green ones exciting synapses. White is an excited particle, cyan a
+quiet one.
+
+**Physics** (`next_state` in `backend/neural/perceptron.py`). Every pixel takes its next state from its own 3x3
+window, all at the same time.
+
+- The two truth values turn into particles, excited or quiet. Particles move along axons and nowhere else.
+- Where an axon forks, each branch gets one copy. Particles multiply in no other way, and truth values never do:
+  two at the start, one at the end.
+- A neuron is a 3x3 body around a nucleus. It holds what arrives at its synapses until none of them is waiting.
+  Then it fires: excited if at least *threshold* exciting synapses hold an excited particle and no inhibiting one
+  does, otherwise quiet. This is a McCulloch-Pitts unit, and one of them cannot compute XOR.
+
+**The game.** On a blank grid the network places the neurons, then grows an axon from each input and each neuron,
+pixel by pixel, with branches. Where an axon touches a neuron it makes a synapse, exciting or inhibiting. Last come
+the laws: which particle TRUE and FALSE become, the threshold of each type of neuron, and how the output is read.
+
+**What is specified:** the number of neurons (`--hidden`) and their shape, the physics above, the input places, the
+output pixel in the lower quarter, and that inputs do not connect to the output neuron directly. **What is learned:**
+where neurons sit, how axons run and branch, what connects to what, the sign of each synapse, and the laws.
+
+**Reward:** 20% for neurons that have an input and an output, 50% for hidden neurons that tell different things, 30%
+for right answers. Two right cases earn nothing, as a constant answer gets them. A quarter counts for three, which is
+the most a single layer can do. The network also learns again from its best past episodes (`Memory`), because the
+first XOR is a rare event.
+
+![Share of episodes with three and four right cases](docs/images/perceptron-learning.png)
+
+Seed 0. Three right cases is the ceiling for AND, OR and their relatives; XOR takes off after the first success.
+
+![Four learned grids](docs/images/perceptron-grids.png)
+
+**How often it works** (24x24, 4 hidden neurons, one core per attempt, at most 200,000 episodes): 4 of 12 attempts,
+after 98,000 to 165,000 episodes and 2 to 3 minutes. The others settle on three right cases. `perceptron.py` runs four attempts at a
+time and goes on until one succeeds. Success means that 80% of the sampled episodes solve XOR with every neuron
+connected, and that the most probable choices do so in `NeuralXORAutomaton`, from explicit 3x3 rules.
+
+In all four solutions XOR depends on each of the five neurons: it breaks if one of them always sends the same.
+One part of the net tells "A and B", another "A or B" (or their opposites), and the output neuron combines them. The nets are
+feed-forward, but not in strict layers: hidden neurons also feed other hidden neurons.
+
+**How finely tuned are beginnings and laws?** (`paper/analysis/perceptron_tuning.py`)
+
+- Chance: 0 of 1,003,520 episodes of untrained networks solve XOR, 181 get three cases right, and 0.6% connect
+  every neuron.
+- Laws: on a learned grid, 2 of the 144 combinations of laws give XOR, in each of the four solutions.
+- Beginnings: XOR survives erasing one pixel in 110 of 435 cases, and painting one extra axon pixel next to the
+  tissue in 773 of 789.
 
 ## REINFORCE trainer
 

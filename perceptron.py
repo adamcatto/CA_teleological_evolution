@@ -35,7 +35,7 @@ def parse_args():
 
 
 def work(cfgs, queue):
-    """One attempt after the other."""
+    """Attempts one after the other, until one succeeds."""
     from backend.neural.perceptron import train
     for cfg in cfgs:
         ok, episodes, network, solution = train(cfg, lambda u: queue.put((cfg.seed, "update", u)))
