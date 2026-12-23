@@ -214,6 +214,26 @@ def f_versions():
         ax.plot(np.isin(fr[:,c],(2,3)).sum((1,2)),color=ORG,lw=1.6,alpha=.8,label='copying' if c==0 else None); ax.plot(np.isin(a['fr'][:,c],(2,3)).sum((1,2)),color=BLUE,lw=1.6,alpha=.8,label='carriers only' if c==0 else None)
     ax.set_xlabel('step',labelpad=1); ax.set_ylabel('truth values on the grid'); ax.set_title('(c) Truth values, 4 cases'); ax.grid(axis='y',color='#eee',lw=.5); ax.legend(fontsize=6.8,loc='center right')
     f.savefig(O+'versions.pdf',bbox_inches='tight',pad_inches=.03); plt.close(f)
+def f_learning():
+    L=load('example')['log']; x=np.array([q[0] for q in L])/1000; T_=np.array([q[1] for q in L]); n=T_.sum(1)
+    f,ax=plt.subplots(figsize=(6.6,2.7),gridspec_kw=dict(left=.07,right=.985,top=.90,bottom=.145))
+    ax.plot(x,100*T_@np.arange(5)/4/n,color=BLUE,lw=1.9,label='Correct cases, average (the reward)'); ax.plot(x,100*T_[:,4]/n,color=ORG,lw=1.9,label='Episodes that solve all four cases')
+    ax.set_ylim(0,102); ax.set_xlim(0,x[-1]*1.01); ax.yaxis.set_major_formatter(lambda v,_:f'{v:.0f}%'); ax.set_xlabel('episodes played (thousands)',labelpad=1); ax.grid(axis='y',color='#eee',lw=.5); ax.legend(loc='upper left',fontsize=6.8)
+    ax.set_title('Learning XOR from an untrained network, a blank grid and no rules'); f.savefig(O+'learning.pdf',bbox_inches='tight',pad_inches=.03); plt.close(f)
+def f_stages():
+    d=load('example'); L=d['log']; m=len(L); P=[(f'step {e}',c,g) for e,c,g in d['first']]+[(f'step {q[0]/1000:.0f}k',q[2],q[3]) for q in (L[0],L[m//3],L[2*m//3],L[-1])]
+    f,axs=plt.subplots(2,4,figsize=(6.6,3.75),gridspec_kw=dict(wspace=.05,hspace=.24,left=0,right=1,top=.925,bottom=0))
+    for ax,(t,c,g) in zip(axs.ravel(),P):
+        draw(ax,np.array(g).reshape(N,N),txt=False); [ax.add_patch(Rectangle((x-.5,1.5),1,1,fc=BLUE,ec='w',lw=.35)) for x in (6,17)]
+        ax.set_title(f'{t}: {c}/4 correct',fontsize=7.2,loc='center',pad=3,fontweight='normal')
+    f.savefig(O+'stages.pdf',bbox_inches='tight',pad_inches=.03); plt.close(f)
+def f_build():
+    """grid damaged after it is finished, and one decision changed while it is built"""
+    R=[r for r in load('learning')['runs'] if r['solved']]; ax_=np.concatenate([r['ax'] for r in R]); ch=[q for r in R for q in r['changed']]
+    f,axs=plt.subplots(1,3,figsize=(6.6,2.35),sharey=True,gridspec_kw=dict(wspace=.09,left=.075,right=1,top=.87,bottom=.17))
+    for ax,(t,v) in zip(axs,(('(a) Finished: pixel erased',ax_),('(b) Building: grid choice',[q[2] for q in ch if q[1]<2]),('(c) Building: rule choice',[q[2] for q in ch if q[1]>=2]))):
+        fr=100*np.bincount(v,minlength=5)/len(v); ax.bar(range(5),fr,color=['#c9c9c5']*4+[BLUE],width=.72); [ax.text(k,y+1.5,f'{y:.0f}',ha='center',fontsize=7,color='#333') for k,y in enumerate(fr)]; ax.set_title(t,fontsize=7.4); ax.set_xlabel('cases correct at the end',labelpad=1); ax.set_ylim(0,110); ax.set_yticks(range(0,101,25)); print(t,len(v),fr.round(1))
+    axs[0].set_ylabel('trials (%)'); f.savefig(O+'build.pdf',bbox_inches='tight',pad_inches=.03); plt.close(f)
 if __name__=='__main__':
     C=('default',1012)
-    f_concept(); f_rules(); f_versions(); f_film(); f_world(C); f_info(C); f_gallery(); f_lineage(); f_search(); f_damage()
+    f_concept(); f_rules(); f_versions(); f_film(); f_world(C); f_info(C); f_gallery(); f_lineage(); f_search(); f_damage(); f_learning(); f_stages(); f_build()

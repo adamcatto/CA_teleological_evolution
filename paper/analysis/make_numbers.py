@@ -46,4 +46,24 @@ A=np.concatenate([x['ax'][x['ax']>=0] for x in D]); P['nAxTot']=f"{len(A):,}"; P
 for k,t in (('axon','recAx'),('neuron','recNe')):
     q=[z for x in D for z in x['rec'] if z[0]==k]; v=[z[3] if z[3] else 1e9 for z in q]; P[t+'OK']=sum(z[3] is not None for z in q); P[t+'N']=len(q); P[t+'Med']=f"{int(np.median(v)):,}"; print(k,sorted(v)[:5],np.percentile(v,[25,50,75,90]),Counter(z[1] for z in q))
 v=[tsolve(r,2) or 1e9 for r in d]; P['scrMed']=f"{int(np.median(v)):,}"
+M1=[r for r in load('mh1') if r['solved']]
+with Pool() as p: P['mhOnePlace']=sum(classify(x)['kind']=='place' for x in p.map(analyse,[r['genome'] for r in M1]))
+# learning from nothing (learning.py)
+Q=load('learning'); LR=Q['runs']; assert len(LR)==64; LS=[r for r in LR if r['solved']]; m=len(LS); P['lSolved']=m; P['lN']=64; P['lCI']=f"{100*wilson(m,64)[0]:.0f}--{100*wilson(m,64)[1]:.0f}\\%"
+ep=[r['episodes'] for r in LS]; P['lEpMin'],P['lEpMax'],P['lEpMed']=(f"{round(v,-3):,.0f}" for v in (min(ep),max(ep),float(np.median(ep)))); P['lSec']=round(np.mean([r['sec'] for r in LR]))
+P['lEx']=f"{load('example')['episodes']:,}"
+with Pool() as p: LA=p.map(analyse,[r['genome'] for r in LS]); LC=Counter(classify(a)['kind'] for a in LA)
+assert all(a['rep'].correct==4 and not a['rep'].problems and all(x['n']==1 for x in a['mer']) for a in LA); print('learned kinds',LC,'codes equal',sum(codes(a)[0]==codes(a)[1] for a in LA))
+P['lContent'],P['lPlace']=LC['content'],LC['place']; P['lMixed']=LC['mixed']
+nd=Counter(a['rep'].needed for a in LA); print('learned needed',nd,'drawn',Counter(len(a['rep'].hidden) for a in LA)); P['lOne']=nd[1]; P['lTwo']=sum(v for k,v in nd.items() if k>=2); P['lDrawn']=f"{np.mean([len(a['rep'].hidden) for a in LA]):.1f}"
+ax_=np.concatenate([r['ax'] for r in LS]); P['lAxTot']=f"{len(ax_):,}"; P['lAxOK']=w(int((ax_==4).sum())); assert set(ax_)=={0,4}
+ch=[(r['seed'],)+q for r in LS for q in r['changed']]; gr=[q for q in ch if q[2]<2]; ru=[q for q in ch if q[2]>=2]
+for k,q in (('G',gr),('R',ru)): P['lCh'+k+'N']=f"{len(q):,}"; P['lCh'+k+'OK']=pc(sum(x[3]==4 for x in q),len(q)); P['lCh'+k+'Any']=pc(sum(x[3]>0 for x in q),len(q))
+print('changed grid decisions that change the final grid',np.mean([x[4] for x in gr]),'solved among those',np.mean([x[3]==4 for x in gr if x[4]]),'heads',{h:(sum(x[2]==h for x in ch),round(np.mean([x[3]==4 for x in ch if x[2]==h]),3)) for h in range(8) if any(x[2]==h for x in ch)})
+pn=[np.mean([x[3]==4 for x in gr if x[0]==r['seed']]) for r in LS]; print('per network',np.percentile(pn,[0,25,50,75,100])); P['lChGLo'],P['lChGHi']=(f"{100*v:.0f}\\%" for v in np.percentile(pn,[25,75]))
+sm=[r['sampled'] for r in LS]; print('sampled (solved, genomes, grids) of 500',np.median(sm,axis=0)); P['lSamp']=int(np.median([q[0] for q in sm])); assert all(q[0]==q[2] for q in sm)
+fs=[next((e for e,t in r['log'] if t[4]),None) for r in LS]; print('first solution',np.median(fs)); P['lFirst']=f"{round(float(np.median(fs)),-3):,.0f}"
+if 'win' in Q:
+    P['lWinN']=len(Q['win']); assert not any(r['solved'] for r in Q['win']); W_=sum(r['tally'] for r in Q['win']); print('win',W_); assert W_[4]==1; P['lWinEp']=f"{W_.sum()/1e6:.0f}"
+    U=Q['untrained']; print('untrained',U); P['lUnN']=f"{U.sum()/1e6:.1f}"; assert U[4]==0; P['lUnRate']=f"{round(U.sum()/U[1:].sum(),-1):,.0f}"
 open(os.path.join(PAPER,'numbers.tex'),'w').write('\n'.join(f'\\newcommand{{\\{k}}}{{{v}}}' for k,v in P.items())+'\n'); print({k:v for k,v in P.items() if k!='ablateRows'})
