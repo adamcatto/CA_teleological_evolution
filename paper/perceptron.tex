@@ -1,0 +1,46 @@
+\section{A Spatial Multilayer Perceptron}\label{sec:mlp}
+So far the resemblance to a neural network has been an analogy, and a loose one. A particle cannot reach two neurons, one merge does all the work, and a merge rule is a table that yields XOR as easily as any other function. The classic lesson of XOR, that one layer of threshold units is not enough \cite{minsky}, has no force there. This section takes the lesson literally. We change the physics so that neurons are threshold units and signals can fan out, and we fix more of the end: besides the answer, the number of neurons and their shape. Reinforcement learning again has to find the beginning, from a blank grid.
+
+\subsection{Physics and Specification}\label{sec:mlpphysics}
+Each pixel now takes its next state from its own $3\times3$ window, and all pixels do so at once. A truth value becomes a particle, which is \emph{excited} or \emph{quiet}. An axon pixel next to a particle takes it over and afterwards recovers for one step, as in models of excitable media \cite{greenberg} and in Wireworld \cite{dewdney}. Where an axon forks, each branch therefore receives one copy. This relaxes the ban on copying, but only there: the number of truth values still goes $2\to0\to1$.
+
+A neuron is a $3\times3$ body around a nucleus. An axon that touches it ends in a \emph{synapse}, which is exciting or inhibiting, and its own axon leaves at a \emph{hillock}. A synapse holds what arrives until the nucleus sees no waiting synapse. Then the nucleus fires, and the hillock sends one particle: excited if at least $\theta$ exciting synapses hold an excited particle and no inhibiting one does, and quiet otherwise. This is the unit of McCulloch and Pitts \cite{mcculloch}. Because a neuron waits for all of its inputs, the lengths of the axons do not matter, and computing by place or time, which evolution discovered in the first physics, is excluded.
+
+\begin{proposition}\label{p:layer} In this physics no net computes XOR with a single hidden neuron, if the inputs do not connect to the output neuron directly.\end{proposition}
+\begin{proof} The response of a threshold unit with vetoes is a linearly separable function of its inputs, since a veto acts as a sufficiently large negative weight. The output neuron hears only the hidden neuron, so the output is constant, or equal to the hidden neuron's response or its negation. All of these are linearly separable in $A$ and $B$, and XOR is not.\end{proof}
+
+The specification asks for four hidden neurons and one output neuron, all of the same shape. In an episode the network places the five bodies and then grows an axon from each input and each neuron, pixel by pixel, with branches where it chooses. It decides whether a synapse excites or inhibits, and finally the laws: which particle T and F become, the threshold ($0$, $1$ or $2$) of each of three types of neuron, and how the output is read. Inputs may not connect to the output neuron directly. We study two versions.
+
+\emph{Relaxed.} Hidden neurons may also feed each other, in any order.
+
+\emph{Strict layers.} Every axon leads to the next layer: from the inputs to two neurons, from these to two more, and from these to the output neuron. A single layer of four does not fit. We checked all placements of synapses around a body and found room for at most three beside its own axon, so the output neuron could not hear four.
+
+The reward has three parts: for neurons that have an input and an output, for hidden neurons that respond differently from each other, and for right answers. Two right cases earn nothing, since a constant answer achieves that, and three earn a small part of what four do. The weights are 0.2, 0.5 and 0.3 in the first version we tried. With these, runs with strict layers settled on three right cases with one neuron left unconnected, so there we use 0.5, 0.3 and 0.2, and we ran the relaxed version with both. The best episodes are remembered, and some are learned from again with each batch, because the first success is a rare event. A run succeeds if 80\% of the episodes in a batch solve XOR with all neurons connected, within $200{,}000$ episodes, and if the most probable choices do so in the reference implementation. We ran \mN{} new seeds (1000--1019) for each setting. The settings had been chosen on seeds below 12. The examples in the figures come from those seeds and are not part of any count.
+
+\subsection{What Is Learned}\label{sec:mlpresults}
+With strict layers all \mS{} runs succeeded (95\% interval \mCIS), after \mMinS{} to \mMaxS{} episodes (median \mEpS). Figure~\ref{fig:psteps} shows what the untrained network draws and what four trained ones do, and Figure~\ref{fig:pfilm} shows one of the learned nets at work. The relaxed version succeeded in \mR{} of \mN{} runs with its first reward (\mCIR) and in \mQ{} of \mN{} with the reward used for strict layers (\mCIQ; Figures~\ref{fig:prelaxed} and \ref{fig:plearn}). No run that failed ever came across a solution. Those with the first reward had settled on three right cases, and those with the other mostly on two. Some relaxed runs succeeded only at the very end of the budget, so more episodes would probably raise both numbers. With the same reward and budget, though, the narrower specification was the easier one to meet.
+
+Untrained networks played \mUnS{} episodes with strict layers and \mUnR{} without. They connected all neurons in \mUnCS{} and \mUnCR{} of them and got three cases right in \mUnTS{} and \mUnTR{} episodes. None solved XOR. So even the way to the end is rarer at first when layers are strict, and yet learning gets there more often.
+
+In the strict nets the two layers do what a textbook would have them do, although nobody assigned these roles. The first layer passes on $A$ and $B$, in \mNeg{} of \mS{} nets negated. In all \mS{} the second layer computes ``$A$ and not $B$'' and ``$B$ and not $A$'', each with one exciting and one inhibiting synapse, and the output neuron reports if either is excited. This is not the only way. One neuron could tell ``$A$ or $B$'' and another ``$A$ and $B$'', and the output neuron could let the second veto the first. Some relaxed nets work like that. They are more varied: \mVarR{} different sets of hidden responses occur in the \mR{} solutions with the first reward. In \mHidX{} of these a hidden neuron already computes XOR, and the output neuron only passes it on.
+
+We tested necessity by fixing the output of one neuron at one value, excited or quiet, and running the pixels again. In \mAllNeeded{} of the \mAll{} solutions of all three settings every neuron is necessary in this sense, although the reward never asked for it.
+
+\begin{figure}[!htbp]\centering\includegraphics[width=\linewidth]{psteps_strict}
+\caption{Strict layers. Top: the first four episodes of the untrained network (seed 0; a step is one episode). Bottom: what four trained networks draw, the first four successful seeds from 0. Inputs in blue, output in yellow, axons in green, neurons in red with a dark nucleus. Exciting synapses are dark green, inhibiting ones orange.}\label{fig:psteps}\end{figure}
+
+\begin{figure}[!htbp]\centering\includegraphics[width=\linewidth]{psteps_relaxed}
+\caption{The same for the relaxed version, in which hidden neurons may feed each other.}\label{fig:prelaxed}\end{figure}
+
+\begin{figure}[!htbp]\centering\includegraphics[width=\linewidth]{pfilm}
+\caption{The first strict solution of Figure~\ref{fig:psteps} in the four cases. Excited particles are black and quiet ones green. T is blue and F red; truth values are present only at the first and the last step.}\label{fig:pfilm}\end{figure}
+
+\begin{figure}[!htbp]\centering\includegraphics[width=\linewidth]{plearn}
+\caption{Learning the perceptron. (\textbf{a}) Share of episodes with three and four right cases in the run with strict layers and seed 0. (\textbf{b}) Share of the \mN{} runs in each setting that have succeeded, by episodes played.}\label{fig:plearn}\end{figure}
+
+\subsection{How Finely Tuned?}\label{sec:mlptuning}
+How much does a finished net tolerate? We erased every single pixel of axon and neuron, painted every single empty pixel beside them as axon, and tried every combination of laws on the same grid, for all \mAll{} solutions.
+
+Erasing a pixel left XOR intact in \mEr{} of \mErN{} cases (\mErP), and adding one in \mPa{} of \mPaN{} (\mPaP). The nets are less brittle than the grids of Section~\ref{sec:build}. Added tissue is mostly a dead end. Many pixels of a body carry nothing, and because neurons wait for their inputs, an axon that becomes longer or shorter does no harm.
+
+The laws are different. On every one of the \mAll{} grids exactly two sets of laws work, out of 48 to 432 that differ on it. These two are the same solution under two names. Since $\neg A\oplus\neg B=A\oplus B$, one may always exchange the particles that stand for T and F. Apart from this symmetry the laws are determined completely by the grid, and changing any single one of them destroys XOR. The solutions also agree with each other. Up to the symmetry, \mLawSame{} of the \mAll{} have the same laws, with every threshold at 1 and an excited particle read as T, although no two of their grids are equal. The remaining one works with a threshold of 0 and the opposite reading.

@@ -1,62 +1,70 @@
-// Tokens as in backend/vocabulary.py (ParticleVocabulary)
+// Tokens as in backend/vocabulary.py: ParticleVocabulary, and PerceptronVocabulary from 18 on
 const COLOR = ['#1b1e18', '#111', '#4060ff', '#ff3c3c', '#111', '#465482', '#962424', '#804218', '#7a265e', '#58388c',
   '#3e7d23', '#fff028', '#808080', '#fff', '#00e1ff', '#ffa500', '#ff82e1', '#224416'];
 COLOR[0] = '#8d97b8';                                       // input place without a value
+COLOR.push('#5c1010', '#fff', '#00e1ff', '#78d250', '#ebffe1', '#5ae1cd', '#ff8c28', '#ffebd2', '#82bed7', '#d76969', '#fff0f0', '#5acdeb');
+const NEURON = {6: '#b02626', 7: '#961e3e', 8: '#a84216'};   // bodies of the perceptron's neurons
 const N = DATA.n, OUT = 11, $ = s => document.querySelector(s);
 const token = (g, i) => g.charCodeAt(i) - 97;
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-function paint(canvas, grid, before) {
+function paint(canvas, grid, before, net) {
   const s = 12, c = canvas.getContext('2d');
   if (canvas.width !== N * s) canvas.width = canvas.height = N * s;
   c.fillStyle = '#262a22'; c.fillRect(0, 0, N * s, N * s);
   for (let i = 0; i < N * N; i++) {
     const x = i % N * s, y = Math.floor(i / N) * s;
-    c.fillStyle = COLOR[token(grid, i)]; c.fillRect(x + 1, y + 1, s - 1, s - 1);
-    if (before && before[i] !== grid[i] && token(grid, i) >= 13 && token(grid, i) <= 16) {
+    const v = token(grid, i);
+    c.fillStyle = net && NEURON[v] || COLOR[v]; c.fillRect(x + 1, y + 1, s - 1, s - 1);
+    if (before && before[i] !== grid[i] && v >= 13 && v <= 16) {
       c.strokeStyle = '#fff'; c.lineWidth = 1; c.strokeRect(x + .5, y + .5, s, s);
     }
   }
 }
 function make(parent, tag, cls) { const e = document.createElement(tag); if (cls) e.className = cls; parent.append(e); return e; }
 
-// ---- the two solutions
+// ---- players: a set of solutions, each run on the four input cases
 const CASES = [['true', 'false', 2], ['false', 'true', 2], ['true', 'true', 3], ['false', 'false', 3]];
-const boxes = CASES.map(([a, b, want]) => {
-  const box = make($('#cases'), 'div', 'case'), p = make(box, 'p');
-  make(p, 'span').textContent = `A ${a}, B ${b}`;
-  const canvas = document.createElement('canvas');
-  canvas.setAttribute('role', 'img'); canvas.setAttribute('aria-label', `Grid for A ${a}, B ${b}`);
-  const result = make(p, 'span'); box.append(canvas);
-  return {canvas, result, want};
-});
-let run = 'evolved', t = 0, playing = !still, timer;
-function show() {
-  const frames = DATA[run], out = [...frames[0][0]].findIndex((_, i) => token(frames[0][0], i) === OUT);
-  boxes.forEach((b, c) => {
-    paint(b.canvas, frames[t][c], t ? frames[t - 1][c] : null);
-    const v = token(frames[t][c], out), name = b.want === 2 ? 'true' : 'false', done = v === b.want;
-    b.result.textContent = done ? `${name} ✓` : `should be ${name}`;
-    b.result.className = done ? 'ok' : 'want';
+function player(root, net) {
+  const get = s => root.querySelector(s), buttons = root.querySelectorAll('[data-run]');
+  const boxes = CASES.map(([a, b, want]) => {
+    const box = make(get('.cases'), 'div', 'case'), p = make(box, 'p');
+    make(p, 'span').textContent = `A ${a}, B ${b}`;
+    const canvas = document.createElement('canvas');
+    canvas.setAttribute('role', 'img'); canvas.setAttribute('aria-label', `Grid for A ${a}, B ${b}`);
+    const result = make(p, 'span'); box.append(canvas);
+    return {canvas, result, want};
   });
-  $('#step').max = frames.length - 1; $('#step').value = t;
-  $('#stepno').textContent = `step ${t} of ${frames.length - 1}`;
-  $('#play').textContent = playing ? 'Pause' : 'Play';
-}
-function tick() {
-  clearTimeout(timer);
-  if (!playing) return;
-  const last = DATA[run].length - 1;
-  timer = setTimeout(() => { t = t === last ? 0 : t + 1; show(); tick(); }, t === last ? 2600 : t === 0 ? 900 : 240);
-}
-document.querySelectorAll('[data-run]').forEach(b => b.onclick = () => {
-  run = b.dataset.run; t = 0;
-  document.querySelectorAll('[data-run]').forEach(o => o.setAttribute('aria-pressed', o === b));
+  let run = buttons[0].dataset.run, t = 0, playing = !still, seen = true, timer;
+  function show() {
+    const frames = DATA[run], out = [...frames[0][0]].findIndex((_, i) => token(frames[0][0], i) === OUT);
+    boxes.forEach((b, c) => {
+      paint(b.canvas, frames[t][c], t ? frames[t - 1][c] : null, net);
+      const v = token(frames[t][c], out), name = b.want === 2 ? 'true' : 'false', done = v === b.want;
+      b.result.textContent = done ? `${name} ✓` : `should be ${name}`;
+      b.result.className = done ? 'ok' : 'want';
+    });
+    get('.scrub input').max = frames.length - 1; get('.scrub input').value = t;
+    get('output').textContent = `step ${t} of ${frames.length - 1}`;
+    get('.play').textContent = playing ? 'Pause' : 'Play';
+  }
+  function tick() {
+    clearTimeout(timer);
+    if (!playing || !seen) return;
+    const last = DATA[run].length - 1;
+    timer = setTimeout(() => { t = t === last ? 0 : t + 1; show(); tick(); }, t === last ? 2600 : t === 0 ? 900 : net ? 160 : 240);
+  }
+  buttons.forEach(b => b.onclick = () => {
+    run = b.dataset.run; t = 0;
+    buttons.forEach(o => o.setAttribute('aria-pressed', o === b));
+    show(); tick();
+  });
+  get('.play').onclick = () => { playing = !playing; if (playing && t === DATA[run].length - 1) t = 0; show(); tick(); };
+  get('.scrub input').oninput = e => { playing = false; t = +e.target.value; show(); tick(); };
+  new IntersectionObserver(e => { seen = e.at(-1).isIntersecting; tick(); }).observe(root);   // runs only while visible
   show(); tick();
-});
-$('#play').onclick = () => { playing = !playing; if (playing && t === DATA[run].length - 1) t = 0; show(); tick(); };
-$('#step').oninput = e => { playing = false; t = +e.target.value; show(); tick(); };
-show(); tick();
+}
+player($('#watch'), false); player($('#watchnet'), true);
 
 // ---- evolved solutions
 const KIND = {content: 'the answer is in what the merged particle is', place: 'the answer is in where or when the particles meet'};
@@ -112,13 +120,19 @@ svg.addEventListener('keydown', e => {
 });
 point(at);
 
-// ---- first episodes and later ones
-const third = Math.floor(LOG.length / 3), late = Math.floor(2 * LOG.length / 3);
-[...DATA.first, LOG[0], LOG[third], LOG[late], LOG.at(-1)].forEach((d, i) => {
-  const box = make($('#stages'), 'div'), p = make(box, 'p');
-  p.append(i < 4 ? `Step ${d.e}` : `Step ${Math.round(d.e / 1000)}k`); make(p, 'br'); make(p, 'span').textContent = `${d.c} of 4 right`;
-  const c = make(box, 'canvas'); paint(c, d.g); c.setAttribute('role', 'img'); c.setAttribute('aria-label', p.textContent);
-});
+// ---- two rows of four grids: first episodes, and what comes later
+function stage(root, title, right, grid, net) {
+  const box = make(root, 'div'), p = make(box, 'p');
+  p.append(title); make(p, 'br'); make(p, 'span').textContent = `${right} of 4 right`;
+  const c = make(box, 'canvas'); paint(c, grid, null, net); c.setAttribute('role', 'img'); c.setAttribute('aria-label', p.textContent);
+}
+const third = Math.floor(LOG.length / 3), late = Math.floor(2 * LOG.length / 3), k = e => `${Math.round(e / 1000)}k`;
+[...DATA.first, LOG[0], LOG[third], LOG[late], LOG.at(-1)].forEach((d, i) =>
+  stage($('#stages'), `Step ${i < 4 ? d.e : k(d.e)}`, d.c, d.g));
+for (const name of ['strict', 'relaxed']) {
+  DATA.net[name].first.forEach(d => stage($(`#${name}`), `Step ${d.e}`, d.c, d.g, true));
+  DATA.net[name].runs.forEach(d => stage($(`#${name}`), `Run ${d.s}, step ${k(d.e)}`, 4, d.g, true));
+}
 
 // ---- the page as a run: a particle goes down the axon as you scroll, and the output is read at the end
 const axon = $('#axon');
