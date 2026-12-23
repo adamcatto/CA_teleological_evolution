@@ -34,6 +34,10 @@ class RunLog:
             rep = check(grid, rules)
         else:
             rep = Report(correct_cases(ca, grid), len(ca.history) - 1, [], run_problems(ca, grid))
+        self.record(ca, rules, rep, score, step, phase, **extra)
+        return grid, rules, rep
+
+    def record(self, ca, rules, rep: Report, score: float, step: int, phase: str, **extra) -> None:
         self.steps += 1
         solved = rep.correct == 4
         info = {"automaton": ca, "reward": score, "solved": solved, "loss": 4 - rep.correct,
@@ -41,7 +45,6 @@ class RunLog:
         self.recorder.log_step(global_step=self.steps, step_in_phase=step, phase=phase, info=info)
         self.viewer.log_episode(global_step=self.steps, phase=phase, automaton=ca, reward=score, solved=solved,
                                 extra={**extra, "cases_correct": rep.correct, "hidden_neurons": rep.hidden})
-        return grid, rules, rep
 
     def save(self, grid, rules, rep: Report, verified: bool, **extra) -> str:
         path = os.path.join(self.out_dir, "best.json")
