@@ -5,7 +5,8 @@ FastAPI server for the CA training visualizer.
   uvicorn viewer_server:app --reload --port 8765
 
 Environment:
-  VIEWER_ROOTS  pathsep-separated list of roots to discover sessions (default: .)
+  VIEWER_ROOTS  pathsep-separated list of roots to discover sessions (default: .),
+                searched two levels deep, so outs/run_NNNN is found
 """
 from __future__ import annotations
 
@@ -69,52 +70,26 @@ def _viewer_dir(session: str) -> Path:
 
 
 def discover_sessions() -> List[Dict[str, Any]]:
-    found: List[Dict[str, Any]] = []
+    """Runs in a root, in its folders, or one level further down (``outs/run_0001``), newest first."""
+    found: Dict[str, Dict[str, Any]] = {}
     for root in _allowed_roots():
-        if not root.is_dir():
-            continue
-        s_self = root / "viewer" / "stream.json"
-        if s_self.is_file():
+        for pattern in ("viewer/stream.json", "*/viewer/stream.json", "*/*/viewer/stream.json"):
             try:
-                rel = str(root.resolve().relative_to(Path.cwd()))
-            except ValueError:
-                rel = str(root)
-            found.append(
-                {
-                    "session": rel.replace(os.sep, "/"),
-                    "path": str(root.resolve()),
-                    "mtime": s_self.stat().st_mtime,
-                }
-            )
-        try:
-            for child in root.iterdir():
-                if not child.is_dir() or child.name == "viewer":
+                streams = list(root.glob(pattern))
+            except OSError:
+                continue
+            for stream in streams:
+                run = stream.parent.parent.resolve()
+                try:
+                    name = str(run.relative_to(Path.cwd()))
+                except ValueError:
+                    name = str(run)
+                try:
+                    mtime = stream.stat().st_mtime
+                except OSError:
                     continue
-                stream = child / "viewer" / "stream.json"
-                if stream.is_file():
-                    try:
-                        rel = str(child.resolve().relative_to(Path.cwd()))
-                    except ValueError:
-                        rel = str(child.resolve())
-                    found.append(
-                        {
-                            "session": rel.replace(os.sep, "/"),
-                            "path": str(child.resolve()),
-                            "mtime": stream.stat().st_mtime,
-                        }
-                    )
-        except OSError:
-            continue
-    seen: set = set()
-    out = []
-    for f in found:
-        key = f["path"]
-        if key in seen:
-            continue
-        seen.add(key)
-        out.append(f)
-    out.sort(key=lambda x: -x["mtime"])
-    return out
+                found[str(run)] = {"session": name.replace(os.sep, "/"), "path": str(run), "mtime": mtime}
+    return sorted(found.values(), key=lambda x: -x["mtime"])
 
 
 app = FastAPI(title="CA Teleological Viewer", version="0.1")
@@ -125,6 +100,15 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+@app.middleware("http")
+async def revalidate(request, call_next):
+    """Without this, browsers keep running a cached app.js after the viewer was updated."""
+    response = await call_next(request)
+    response.headers["Cache-Control"] = "no-cache"
+    return response
+
 
 if STATIC_DIR.is_dir():
     app.mount("/assets", StaticFiles(directory=str(STATIC_DIR)), name="assets")
