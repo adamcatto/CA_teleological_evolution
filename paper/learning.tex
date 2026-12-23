@@ -1,0 +1,24 @@
+\subsection{An Untrained Network Learns to Reach the End}\label{sec:learned}
+All \lSolved{} of \lN{} learning runs succeeded (95\% interval \lCI), after \lEpMin{} to \lEpMax{} episodes (median \lEpMed) and about \lSec~s each on one core. In every run the network's most probable choices gave a grid and rules that the reference implementation confirmed. Without learning there was nothing to be had: \lUnN{} million episodes of untrained networks contained no solution.
+
+Figure~\ref{fig:learning} shows one run and Figure~\ref{fig:stages} what the network drew in the course of it. The first episodes are tangles that end nowhere. Most never connect the inputs to an output, and about one in \lUnRate{} gets any case right. That is where learning starts. The share of correct cases rises first, through grids that are right in two cases, and complete solutions become common only late.
+
+\begin{figure}[!htbp]\centering\includegraphics[width=\linewidth]{learning}
+\caption{Learning from an untrained network, a blank grid and no rules, in one run (seed 0). Each point is a batch of 4096 episodes. The run ended after \lEx{} episodes, when 95\% of the episodes in a batch solved XOR.}\label{fig:learning}\end{figure}
+
+\begin{figure}[!htbp]\centering\includegraphics[width=\linewidth]{stages}
+\caption{Grids drawn during the run of Figure~\ref{fig:learning}. A step is one episode. Top: the first four episodes played by the untrained network. Bottom: ordinary episodes, not the best ones, from the batches that end at the step given. The network changes for the first time after 4096 episodes, so the grid at step 4k is still the work of an untrained network.}\label{fig:stages}\end{figure}
+
+The end was nevertheless out of reach when it alone was rewarded. With a reward for four correct cases and nothing for fewer, none of \lWinN{} runs succeeded in a million episodes each. A complete solution turned up once in all \lWinEp{} million of them, and that was not enough to learn from. The credit for single cases is weaker help than the stepping stones of the evolutionary search, since it says nothing about particles that approach or merge, but it is help.
+
+The learned solutions are more alike than the evolved ones. In all \lContent{} the answer is carried by content: T and F leave the inputs as different types, and the merge rules are a table. The place mechanism, found in \nPlace{} of \nSolved{} evolved solutions, does not occur. It is not explained by the demand for a second neuron, as \mhOnePlace{} of the \mhOneSolved{} solutions evolved with a request for only one also compute by place. Only one hidden neuron is necessary in \lOne{} of the \lSolved{} solutions and two are in the other \lTwo, although the network drew \lDrawn{} on average. Nothing speaks for or against the others, and they remain as ornament.
+
+\subsection{Building Is Robust, What Is Built Is Not}\label{sec:build}
+A finished learned grid is even more brittle than an evolved one. Of the \lAxTot{} axon pixels in the \lSolved{} solutions, only \lAxOK{} can be erased without harm, and erasing any other leaves no case correct (Figure~\ref{fig:build}a). These grids are single paths without redundancy.
+
+We then disturbed the network while it was building. In the episode in which it always takes its most probable choice, we replaced one decision by a random other one and let it carry on, without any further learning or reward. When the changed decision was about the grid, a pixel of axon or a neuron, the episode still ended with a complete solution in \lChGOK{} of \lChGN{} trials (Figure~\ref{fig:build}b). In nearly all of them the final grid was a different one. The network went on from where it had been put and found another way. When the changed decision was a rule, it succeeded in \lChROK{} of \lChRN{} trials (Figure~\ref{fig:build}c). A rule cannot be taken back, and some, such as a particle type that never moves, leave nothing to be done.
+
+Nor does a trained network repeat itself. Of 500 episodes played with its usual randomness, a median of \lSamp{} solved XOR, and in no run did two of them have the same grid.
+
+\begin{figure}[!htbp]\centering\includegraphics[width=\linewidth]{build}
+\caption{Disturbing a learned solution after and during its construction: cases correct at the end, over all \lSolved{} runs. (\textbf{a}) One axon pixel of the finished grid erased. (\textbf{b}) One decision about the grid replaced by a random other one while the network builds. (\textbf{c}) The same for one decision about a rule.}\label{fig:build}\end{figure}

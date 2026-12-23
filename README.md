@@ -4,6 +4,8 @@ Can we evolve a spatial initial condition (a grid of pixels) and local update ru
 so that the cellular automaton solves XOR spatially? The same grid and rules run on the four input cases in
 parallel, as a 2x2 set of grids. "Neural" is an analogy: the grids resemble small feed-forward nets.
 
+The website in `docs/` shows it running; the paper draft is in `paper/`.
+
 ## How a grid computes
 
 1. Each grid starts with exactly two truth values, A and B, near the upper edge.
