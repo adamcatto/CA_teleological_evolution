@@ -12,18 +12,13 @@ Evolution starts from random grids and no rules. The limits on both are listed i
 The first start compiles the simulator (about a minute).
 """
 import argparse
-import json
-import os
 import sys
 import time
-from dataclasses import asdict
-from urllib.parse import quote
 
+from backend.neural.run_log import RunLog
 from backend.neural.search import EvolutionConfig, evolve
-from backend.neural.solution import check, decode, run, summarize
+from backend.neural.solution import summarize
 from backend.run_paths import next_run_index_dir
-from backend.run_recorder import RunRecorder
-from backend.viewer_log import ViewerLogger
 
 
 def parse_args():
@@ -47,38 +42,21 @@ def main() -> int:
     args = vars(parse_args())
     out_dir = args.pop("out_dir") or next_run_index_dir("outs")
     cfg = EvolutionConfig(**args)
-    os.makedirs(out_dir, exist_ok=True)
-    recorder = RunRecorder(out_dir, save_episode_json=False)
-    viewer = ViewerLogger(out_dir, session_config=asdict(cfg))
-    url = f"http://127.0.0.1:8765/?session={quote(os.path.abspath(out_dir))}"
+    run_log = RunLog(out_dir, cfg)
     print(f"grid {cfg.grid_size}x{cfg.grid_size}, {cfg.workers} worker(s), "
           f"at least {cfg.min_hidden} hidden neurons -> {out_dir}")
-    print(f"Watch live: run `uvicorn viewer_server:app --port 8765` in a second terminal, then open\n  {url}")
+    print(f"Watch live: run `uvicorn viewer_server:app --port 8765` in a second terminal, then open\n  {run_log.url}")
     print("compiling / loading the simulator ...", flush=True)
 
     t0 = time.time()
-    state = {"best": float("-inf"), "step": 0}
-
-    def log(genome, fitness, seed, evals, phase):
-        """One viewer episode + metrics row. ``loss`` = cases still wrong, so the existing chart works."""
-        grid, rules = decode(genome, cfg.grid_size)
-        rep = check(grid, rules)
-        ca = run(grid, rules)
-        state["step"] += 1
-        solved = rep.correct == 4
-        extra = {"seed": seed, "evals": evals, "cases_correct": rep.correct, "hidden_neurons": rep.hidden}
-        info = {"automaton": ca, "reward": fitness, "solved": solved, "loss": 4 - rep.correct,
-                "n_rules_total": len(rules), "n_rules_active": len(rules)}
-        recorder.log_step(global_step=state["step"], step_in_phase=evals, phase=phase, info=info)
-        viewer.log_episode(global_step=state["step"], phase=phase, automaton=ca, reward=fitness,
-                           solved=solved, extra=extra)
-        return grid, rules, rep
+    best = float("-inf")
 
     def on_progress(p):
-        if p.fitness <= state["best"]:
+        nonlocal best
+        if p.fitness <= best:
             return
-        state["best"] = p.fitness
-        log(p.genome, p.fitness, p.seed, p.evals, "evolve")
+        best = p.fitness
+        run_log.log(p.genome, p.fitness, p.evals, "evolve", seed=p.seed, evals=p.evals)
         print(f"[{time.time() - t0:6.1f}s] seed {p.seed:<4d} evals {p.evals:>7d}  fitness {p.fitness:.3f}  "
               f"correct {p.correct}/4  hidden neurons in use {p.needed}", flush=True)
 
@@ -95,20 +73,15 @@ def main() -> int:
         print("No solution. Raise --max-attempts or --attempt-evals, or lower --min-hidden.")
         return 1
 
-    grid, rules, rep = log(result.genome, result.fitness, result.seed, result.evals, "final")
+    grid, rules, rep = run_log.log(result.genome, result.fitness, result.evals, "final",
+                                   seed=result.seed, evals=result.evals)
     ok = rep.correct == 4 and rep.needed >= cfg.min_hidden and not rep.problems
-    with open(os.path.join(out_dir, "best.json"), "w", encoding="utf-8") as f:
-        json.dump({
-            "config": asdict(cfg), "seed": result.seed, "evals": result.evals, "fitness": result.fitness,
-            "verified": ok, "correct": rep.correct, "steps": rep.steps, "hidden_neurons": rep.hidden,
-            "problems": rep.problems, "grid": grid.tolist(),
-            "rules": [{"name": r.name, "input": r.input_grid.tolist(), "output": r.output_grid.tolist()} for r in rules],
-        }, f)
+    path = run_log.save(grid, rules, rep, ok, seed=result.seed, evals=result.evals, fitness=result.fitness)
     print(f"\nSolved by seed {result.seed} after {result.evals} evaluations ({time.time() - t0:.1f}s)\n")
     print(summarize(grid, rules, rep))
     print(f"\nNeuralXORAutomaton: {'verified' if ok else 'MISMATCH - please report this seed'}")
-    print(f"Saved {os.path.join(out_dir, 'best.json')}")
-    print(f"Watch: uvicorn viewer_server:app --port 8765  then open {url}")
+    print(f"Saved {path}")
+    print(f"Watch: uvicorn viewer_server:app --port 8765  then open {run_log.url}")
     return 0 if ok else 2
 
 
