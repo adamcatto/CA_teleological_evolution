@@ -1,4 +1,4 @@
-from typing import Iterable, List
+from typing import Iterable, List, Tuple
 
 import numpy as np
 
@@ -127,13 +127,21 @@ class AtomicRuleSet(RuleSet):
         super().__init__(rules)
         self.updates: List[list] = []
 
+    @staticmethod
+    def _matches(rule: Rule, grid_array: np.ndarray) -> List[Tuple[int, int]]:
+        """Like ``rule.matches``, as a list. Looks only where the centre pixel fits: few pixels hold a particle."""
+        centre = rule.input_grid[1, 1]
+        if centre == 0:
+            return [(int(i), int(j)) for i, j in np.argwhere(rule.matches(grid_array))]
+        return [(int(i), int(j)) for i, j in np.argwhere(grid_array[1:-1, 1:-1] == centre)
+                if rule._matches_patches(grid_array[i:i + 3, j:j + 3]).all()]
+
     def apply(self, grid_array: np.ndarray) -> np.ndarray:
         g = grid_array.copy()
         written = np.zeros(g.shape, dtype=bool)
         step = []
         for k, rule in enumerate(self.rules):
-            for i, j in np.argwhere(rule.matches(grid_array)):
-                i, j = int(i), int(j)
+            for i, j in self._matches(rule, grid_array):
                 claimed = written[i:i + 3, j:j + 3]
                 if (claimed & (rule.input_grid != 0)).any():
                     continue
