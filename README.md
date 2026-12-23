@@ -87,7 +87,7 @@ Most of the other attempts also solve XOR, but with fewer necessary hidden neuro
 
 `learn.py` finds the same kind of solution with reinforcement learning instead of evolution. It starts from an
 untrained network, a grid that is blank except for the two inputs, and no rules. In the end nearly every
-episode the network plays solves XOR, so what it has learned is a way to build solutions, not one solution.
+episode the network plays solves XOR.
 
 ```bash
 pip install -r requirements-evolve.txt
@@ -136,7 +136,7 @@ grid and rules that `NeuralXORAutomaton` confirms.
 - Without learning, 4.0 million episodes of untrained networks (24x24) contain no solution. About 1 in 1,400 gets at least one
   case right, and that is what learning starts from.
 - `--reward win` pays only if all four cases are right. That never happened in 6 runs of 1 million episodes (24x24), so
-  there was nothing to learn from. The partial credit for single cases is needed.
+  there was nothing to learn from. Credit for single cases is what gets it started.
 - Solutions usually need only one hidden neuron, where the two particles merge; others are often drawn without
   being used, as nothing speaks for or against them. XOR depended on two hidden
   neurons in 3 of the 20 runs at 24x24, while `evolve.py` selects for that.
