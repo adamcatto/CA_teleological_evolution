@@ -83,10 +83,9 @@ def rows(example, path, px=12, gap=24, top=34):
     im.save(path)
 
 
-def animation(solution, path, px=11, gap=22, top=30):
+def animation(ca, grid, path, px=11, gap=22, top=30):
     from PIL import Image, ImageDraw
-    ca, _, _ = check(solution, 4)
-    side, images, out = N * px, [], tuple(np.argwhere(solution[0] == P.OUT)[0])
+    side, images, out = N * px, [], tuple(np.argwhere(grid == P.OUT)[0])
     frames = [cases_of(f, N) for f in ca.history]
     letter = {P.TRUE: "T", P.FALSE: "F"}
     for t, f in enumerate(frames):
@@ -136,5 +135,6 @@ if __name__ == "__main__":
         data = pickle.load(f)
     for name, suffix in (("relaxed", ""), ("strict", "-strict")):
         rows(data[name], os.path.join(IMAGES, f"perceptron{suffix}-steps.png"))
-        animation(data[name]["runs"][0]["solution"], os.path.join(IMAGES, f"perceptron{suffix}.gif"))
+        solution = data[name]["runs"][0]["solution"]
+        animation(check(solution, 4)[0], solution[0], os.path.join(IMAGES, f"perceptron{suffix}.gif"))
     curve(data["relaxed"]["runs"][0]["log"], os.path.join(IMAGES, "perceptron-learning.png"))
