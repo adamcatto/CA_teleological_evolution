@@ -2,7 +2,7 @@
 How finely tuned are the beginnings and the laws that lead to XOR? For the spatial perceptron
 (``backend/neural/perceptron.py``):
 
-  python paper/analysis/perceptron_tuning.py chance [episodes]   # untrained networks: how often does it just happen
+  python paper/analysis/perceptron_tuning.py chance [episodes] [strict]   # untrained networks: how often does it just happen
   python paper/analysis/perceptron_tuning.py near outs/run_0001/best.json ...   # around learned solutions
 
 ``near`` changes one thing at a time in a solution and runs the pixels again: every single pixel of the grid, and
@@ -87,7 +87,7 @@ def near(paths):
           f"laws {laws_right}/{laws_tried}")
 
 
-def chance(episodes):
+def chance(episodes, strict):
     """Random choices, i.e. untrained networks: episodes with 0..4 right answers, by whether all is connected."""
     n, hidden, sizes = 24, 4, P.head_sizes(24)
     buf, sample = new_buffer(1024 * 260, P.ACTIVE), P.blank(n)
@@ -97,14 +97,14 @@ def chance(episodes):
         theta = new_network(P.num_features(n), sizes, seed)
         for _ in range(20):
             seed += 1
-            tally += P.play_batch(theta, n, hidden, sizes, buf, 1024, 2000, sample, 0.2, 0.5, 0.25, seed)[0]
+            tally += P.play_batch(theta, n, hidden, strict, sizes, buf, 1024, 2000, sample, 0.2, 0.5, 0.25, seed)[0]
     print(f"{tally.sum()} episodes. Right answers 0..4: {tally.sum(axis=0).tolist()}, "
           f"of these with all neurons connected: {tally[1].tolist()}")
 
 
 if __name__ == "__main__":
     if len(sys.argv) > 1 and sys.argv[1] == "chance":
-        chance(int(sys.argv[2]) if len(sys.argv) > 2 else 1_000_000)
+        chance(int(sys.argv[2]) if len(sys.argv) > 2 else 1_000_000, "strict" in sys.argv)
     elif len(sys.argv) > 2 and sys.argv[1] == "near":
         near(sys.argv[2:])
     else:

@@ -255,13 +255,18 @@ def _landing(grid, tree, body, y, x):
 
 
 @njit(cache=True)
-def _may_connect(s, j, wires, hidden):
-    """An input reaches the output neuron only through hidden neurons, and no axon reaches a neuron twice."""
+def _may_connect(s, j, wires, hidden, strict):
+    """
+    An input reaches the output neuron only through hidden neurons, and no axon reaches a neuron twice. With
+    ``strict`` layers hidden neurons do not reach each other either.
+    """
+    if strict and s >= 2 and j != hidden:
+        return False
     return s != 2 + j and s != 2 + hidden and wires[s, j] == 0 and not (s < 2 and j == hidden)
 
 
 @njit(cache=True)
-def _cone_options(grid, tree, body, wires, n, s, y, x, fork, hidden, buds, length):
+def _cone_options(grid, tree, body, wires, n, s, y, x, fork, hidden, strict, buds, length):
     """Allowed CONE choices as bits."""
     r, ca, cb = seed_cells(n)
     mask = 0
@@ -282,7 +287,7 @@ def _cone_options(grid, tree, body, wires, n, s, y, x, fork, hidden, buds, lengt
         if not ok:
             continue
         j = _landing(grid, tree, body, yy, xx)[0]
-        if j == -1 or (j >= 0 and _may_connect(s, j, wires, hidden)):
+        if j == -1 or (j >= 0 and _may_connect(s, j, wires, hidden, strict)):
             mask |= 1 << d
     if s < 2 + hidden and buds < BRANCHES - 1 and length > 0 and not fork:
         mask |= 1 << BUD
@@ -370,7 +375,7 @@ def _see(buf, n, head, grid, tree, body, centres, placed, types, wires, laws, s,
 
 
 @njit(cache=True)
-def _axon(net, buf, grid, tree, body, centres, types, wires, laws, n, s, hidden, greedy, h, p):
+def _axon(net, buf, grid, tree, body, centres, types, wires, laws, n, s, hidden, strict, greedy, h, p):
     """Grow the axon of source s with its branches. True if the output pixel was made."""
     placed = hidden + 1
     r, ca, cb = seed_cells(n)
@@ -403,7 +408,7 @@ def _axon(net, buf, grid, tree, body, centres, types, wires, laws, n, s, hidden,
     while True:
         fork, last, length = branch > 0, 8, 0
         while length < 2 * n:
-            mask = _cone_options(grid, tree, body, wires, n, s, y, x, fork, hidden, count, length)
+            mask = _cone_options(grid, tree, body, wires, n, s, y, x, fork, hidden, strict, count, length)
             if branch and length and mask >> BUD & 1 and count >= BRANCHES - 1:
                 mask &= ~(1 << BUD)
             if mask == 0 or mask == 1 << BUD:
@@ -460,7 +465,7 @@ def _axon(net, buf, grid, tree, body, centres, types, wires, laws, n, s, hidden,
 
 
 @njit(cache=True)
-def play(theta, n, hidden, sizes, buf, grid, laws, types, wires, greedy, anatomy, variety, three):
+def play(theta, n, hidden, strict, sizes, buf, grid, laws, types, wires, greedy, anatomy, variety, three):
     """
     One episode; adds its decisions to ``buf`` and leaves the initial grid, the laws and the wiring in the other
     arrays. Returns (right answers, share of the anatomy that is there). ``anatomy`` = its weight in the reward.
@@ -508,7 +513,7 @@ def play(theta, n, hidden, sizes, buf, grid, laws, types, wires, greedy, anatomy
     if placed == hidden + 1:
         finished = False
         for s in range(3 + hidden):
-            finished = _axon(net, buf, grid, tree, body, centres, types, wires, laws, n, s, hidden, greedy, h, p)
+            finished = _axon(net, buf, grid, tree, body, centres, types, wires, laws, n, s, hidden, strict, greedy, h, p)
         for i in range(LAWS):
             head = EMIT_AS if i < L_THRESHOLD else (THRESHOLD if i < L_READ else READ_AS)
             _see(buf, n, head, grid, tree, body, centres, placed, types, wires, laws, -1, i, -1, 8, 0, -1)
@@ -538,7 +543,7 @@ def _place_features(buf, n, centre):
 
 
 @njit(cache=True, parallel=True)
-def play_batch(theta, n, hidden, sizes, buf, episodes, longest, keep, anatomy, variety, three, seed):
+def play_batch(theta, n, hidden, strict, sizes, buf, episodes, longest, keep, anatomy, variety, three, seed):
     """
     Refills ``buf`` with sampled episodes. Returns how many had 0..4 right answers, by whether the anatomy was
     complete, the mean share of the anatomy, and (first row, end, reward) of the best episode of each chunk.
@@ -558,7 +563,7 @@ def play_batch(theta, n, hidden, sizes, buf, episodes, longest, keep, anatomy, v
             if mine[7][0] + longest > len(mine[1]):
                 break
             first = mine[7][0]
-            correct, share = play(theta, n, hidden, sizes, mine, grid, laws, types, wires, False, anatomy, variety, three)
+            correct, share = play(theta, n, hidden, strict, sizes, mine, grid, laws, types, wires, False, anatomy, variety, three)
             tally[c, int(share > 0.999), correct] += 1
             shares[c] += share
             if mine[6][first] > rewards[c]:
@@ -615,6 +620,7 @@ def blank(n):
 class PerceptronConfig:
     grid_size: int = 24
     hidden: int = 4                 # hidden neurons; the output neuron comes on top
+    strict: bool = False            # strict layers: hidden neurons feed only the output neuron
     seed: int = 0
     anatomy: float = 0.2            # weight of the anatomy in the reward; the rest is for right answers
     variety: float = 0.5            # weight of the hidden neurons telling different things
@@ -670,7 +676,7 @@ def train(cfg: PerceptronConfig, report: Optional[Callable[[Update], None]] = No
     episodes = 0
     seeds = np.random.default_rng(cfg.seed)
     while True:
-        tally, share, best, rewards = play_batch(theta, n, cfg.hidden, sizes, buf, cfg.batch, longest, sample, cfg.anatomy,
+        tally, share, best, rewards = play_batch(theta, n, cfg.hidden, cfg.strict, sizes, buf, cfg.batch, longest, sample, cfg.anatomy,
                                   cfg.variety, cfg.three, seeds.integers(1 << 24))
         episodes += int(tally.sum())
         update = Update(episodes, tally, share, tuple(a.copy() for a in sample))
@@ -690,5 +696,5 @@ def most_probable(theta, cfg):
     """(grid, laws, types, wires) of the network's most probable choices, or None if they miss the specification."""
     n, sizes = cfg.grid_size, head_sizes(cfg.grid_size)
     out = blank(n)
-    correct, share = play(theta, n, cfg.hidden, sizes, part(new_buffer(8 * 4000, ACTIVE), 0), *out, True, cfg.anatomy, cfg.variety, cfg.three)
+    correct, share = play(theta, n, cfg.hidden, cfg.strict, sizes, part(new_buffer(8 * 4000, ACTIVE), 0), *out, True, cfg.anatomy, cfg.variety, cfg.three)
     return out if correct == 4 and share > 0.999 else None

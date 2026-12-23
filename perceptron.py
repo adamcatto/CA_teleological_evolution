@@ -4,6 +4,7 @@ Learn, from a blank grid, a multilayer perceptron that computes XOR as a cellula
   pip install -r requirements-evolve.txt
   python perceptron.py                   # writes outs/run_NNNN/
   python perceptron.py --hidden 3        # another number of hidden neurons
+  python perceptron.py --strict          # hidden neurons do not feed each other
   uvicorn viewer_server:app --port 8765  # pip install -r requirements-viewer.txt
 
 You specify the end: how many neurons there are, what they look like, and that the output is A xor B. An untrained
@@ -25,6 +26,8 @@ def parse_args():
     p = argparse.ArgumentParser(description="Learn a cellular automaton that is a multilayer perceptron for XOR")
     p.add_argument("--grid-size", type=int, default=d.grid_size)
     p.add_argument("--hidden", type=int, default=d.hidden, help="hidden neurons, besides the output neuron (default 4)")
+    p.add_argument("--strict", action="store_true",
+                   help="strict layers: hidden neurons feed only the output neuron, not each other")
     p.add_argument("--seed", type=int, default=d.seed, help="seed of the first attempt; the others count up from it")
     p.add_argument("--attempts", type=int, default=16, help="attempts before giving up (default 16)")
     p.add_argument("--workers", type=int, default=min(4, os.cpu_count() or 1),
@@ -53,7 +56,7 @@ def main() -> int:
     from backend.neural.run_log import RunLog
     from backend.run_paths import next_run_index_dir
 
-    cfgs = [PerceptronConfig(grid_size=args.grid_size, hidden=args.hidden, seed=args.seed + i,
+    cfgs = [PerceptronConfig(grid_size=args.grid_size, hidden=args.hidden, strict=args.strict, seed=args.seed + i,
                              max_episodes=args.max_episodes) for i in range(max(1, args.attempts))]
     out_dir = args.out or next_run_index_dir("outs")
     log = RunLog(out_dir, cfgs[0])

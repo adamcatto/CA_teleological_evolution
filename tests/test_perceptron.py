@@ -10,7 +10,7 @@ from backend.neural.ppo import gradient, new_buffer, new_network, part
 N = 24
 
 
-def episodes(hidden, seed, count):
+def episodes(hidden, seed, count, strict=False):
     """Grids, laws and wirings made by an untrained network, those with some wiring."""
     sizes = P.head_sizes(N)
     theta = new_network(P.num_features(N), sizes, seed)
@@ -19,7 +19,7 @@ def episodes(hidden, seed, count):
     while made < count:
         buf[7][0] = 0
         out = P.blank(N)
-        correct, share = P.play(theta, N, hidden, sizes, buf, *out, False, 0.2, 0.5, 0.25)
+        correct, share = P.play(theta, N, hidden, strict, sizes, buf, *out, False, 0.2, 0.5, 0.25)
         if share > 0:
             made += 1
             yield correct, out
@@ -63,6 +63,13 @@ def test_anatomy():
         assert (wires[:2, 4] == 0).all()
 
 
+def test_strict_layers():
+    """Hidden neurons then feed the output neuron only; without that they also feed each other."""
+    linked = {strict: sum((wires[2:6, :4] != 0).any() for _, (_, _, _, wires) in episodes(4, 5, 60, strict))
+              for strict in (True, False)}
+    assert linked[True] == 0 and linked[False] > 0
+
+
 def test_one_layer_is_not_enough():
     """No choice of synapses, thresholds and laws computes XOR with one hidden neuron, but some do with two."""
     found = {1: 0, 2: 0}
@@ -85,7 +92,7 @@ def test_gradient():
     f = P.num_features(N)
     theta = new_network(f, sizes, 0)
     buf = part(new_buffer(8 * 4000, P.ACTIVE), 0)
-    P.play(theta, N, 4, sizes, buf, *P.blank(N), False, 0.2, 0.5, 0.25)
+    P.play(theta, N, 4, False, sizes, buf, *P.blank(N), False, 0.2, 0.5, 0.25)
     rows = np.arange(buf[7][0])
     buf[6][rows] = np.linspace(0, 1, len(rows))
     entropy = np.linspace(0.01, 0.1, len(sizes))
