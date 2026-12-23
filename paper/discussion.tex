@@ -1,0 +1,98 @@
+\section{Discussion}\label{sec:disc}
+\subsection{What the Goal Explains}
+Take the axon pixel that sends particles into the dead end beside the upper neuron of Figure~\ref{fig:film}. Why is it there? One answer is complete at the level of a run: it is there because it was in the initial configuration. Another answer cites the evolutionary history: without that pixel the grid fails (Figure~\ref{fig:damage}a), and grids that failed were discarded in favour of grids that came nearer to the end. The second answer mentions the goal, and does so without any backward causation. What acts on the beginning is not the future end of the same run but the past ends of its ancestors' runs. This is the etiological reading of teleology \cite{wright,millikan}, here with a history that is short, complete and repeatable from a seed\cl{2}.
+
+The model also shows the limit of such explanations. The goal explains \emph{that} the grids compute XOR. It does not explain \emph{how}, since the same end was reached by \nSolved{} different layouts and by two different principles. The end constrains the beginning without determining it. In this respect our fixed end resembles a boundary condition in physics more than a blueprint: it selects, from all beginnings, those whose trajectories pass through it, and is silent about which of these is realised\cl{3}. Which one is found depends on the path of the search, that is, on the kind of historical contingency that experiments with digital organisms have also emphasised \cite{lenski}.
+
+\subsection{Meaning Moved from Tokens to Places}
+We gave evolution a vocabulary and expected it to be used as one. The four particle types invite the reading that a particle \emph{is} a truth value in transit, and that computation happens when a table is consulted at a collision. In \nContent{} of the \nSolved{} solutions this is right, with one partial exception. In the other \nPlace{} it is wrong at the decisive moment: the merge is the same event in all four cases, the merged particle is always of the same type, and an observer who recorded only which particles met and what they became would learn nothing about the inputs. The answer lies in the geometry of the event. In five of these solutions the types are not used for the inputs at any point.
+
+We did not design this and did not notice it until the solutions were analysed for this paper; the project's own documentation had described the evolved merge rules simply as a small table. It is a small instance of a general lesson from evolved hardware \cite{thompson}: selection does not respect the level of description at which the designer thinks. It also bears on what a \emph{representation} is. The type of a particle was introduced as the bearer of content, but nothing in the fixed end refers to types. Selection reached whatever physical difference made a difference to the output, and position and delay served as well as type\cl{4}. For the study of information in distributed computation, the consequence is practical. A measure that looks only at the states of colliding particles would call these collisions trivial. One has to include when and where they occur, as spatiotemporally local measures do \cite{lizier08,lizier10}.
+
+\subsection{Relevance Is Conferred by the End}
+By Proposition~\ref{p:bit}, each solution carries two bits in and one bit out. That some bit is lost follows from the physics, which allows fewer carriers at the end than at the beginning. That \emph{this} bit is lost, and that the parity is kept, is not a fact about the physics. The same kinds of rule can preserve a different function of the inputs, or none. Before the end was fixed neither bit was signal or noise. The end divides the initial information into a part that must survive and a part that may be forgotten\cl{5}.
+
+This is close to, but weaker than, the notion of semantic information in \cite{kolchinsky}, where information is meaningful if the system's own continued existence depends on it. The kept bit matters to whether a \emph{lineage} continues in the archive. It does not matter to the grid during its run, because nothing a grid does affects how long it lasts. The analogy is therefore with the information carried by a genome under selection, not with an organism's information about its surroundings.
+
+There is a thermodynamic reading, which we state only as a bound. If such an automaton were built as a physical device operating on random inputs, the fusion of histories would make it logically irreversible, and discarding one bit costs at least $kT\ln2$ of heat on average \cite{landauer,bennett}. The end fixes this minimum. A mechanism that kept a record of the discarded bit could avoid it, as conservative logic does \cite{fredkin}, but our end forbids that by requiring that nothing else be left over.
+
+\subsection{Functions with Two Justifications}
+For the hidden neurons, two notions of function that usually have to be argued for separately can both be tested directly. The erasure test asks what the neuron contributes to the capacity of the whole, which is function in Cummins's sense \cite{cummins}. The fitness bonus makes the lineage's success depend on the outcome of that same test, so that the neurons are also there \emph{because} they are necessary, which is function in the etiological sense. The two coincide here by construction\cl{6}. This also disposes of a tempting overstatement. The network-like look of the grids, with two intermediate stations between input and output, is not an emergent necessity of computing XOR. When we stopped asking for the second neuron, grids with two became the exception (Section~\ref{sec:ablate}). One is what the physics requires, and the second is there because it was wanted.
+
+\subsection{What Is Missing}
+A finished grid is brittle. Most of its axon pixels are indispensable, and it has no means of noticing or repairing a loss. By the standards of persistence and plasticity \cite{nagel,mcshea,levin,heylighen} an individual grid is not goal-directed at all: it does not vary its means to hold its end constant. It merely \emph{is} one of the means. The process that does vary means to reach a constant end is the lineage under selection, which restores the function after damage, and does so in most trials much faster than it was first found. If goal-directedness is a matter of degree and of level, then in this system it belongs to the lineage together with its evaluator, and not to the individual\cl{7}.
+
+Kant's two conditions locate the gap from another side \cite{kant}. In an evolved grid the parts are intelligible only through the whole: a dead-end axon has no point except through its place in the whole route. The first condition is met. The second is not, because no part produces or maintains any other. The tissue is given at the start and never changes. By Kant's criterion we have evolved a watch, and accounts of biological teleology based on self-maintenance would agree \cite{mossio}. The teleology here is real but borrowed. The end is ours, imposed from outside through the evaluator\cl{8}.
+
+This suggests what a less borrowed version would need. The conditions for a grid's persistence would have to arise in its own dynamics, for instance if tissue decayed unless particles arrived, so that computing the function and continuing to exist became the same achievement. Growing and self-repairing cellular automata show that maintenance of a pattern can be learned \cite{nca}. Combining maintenance with a computation on which it depends is an open problem that this small system may be suited to.
+
+\subsection{Limitations}
+The scaffold in Table~\ref{tab:scaffold} is substantial. The input positions are fixed, axons are laid as shortest paths, neurons are stamped as whole blocks, and the rule kinds already contain the idea of merging at a neuron. The rules make XOR expressible, though they do not supply it. The stepping-stone rewards tell the search that particles should meet, which is a hint about means as well as about the end, and Section~\ref{sec:ablate} shows how much depends on it. A stricter experiment would reward the end alone.
+
+Everything reported concerns one function of two bits on one grid size. We have not shown that the approach scales, and the lower success rate with three necessary neurons gives reason for caution. Success rates depend on budgets and mutation rates that were set during development and not optimised systematically. The classification into content and place describes the merge event, not every use of position in a solution. Removing rules that never act in an intact run changed the outcome of the necessity test in two solutions, a reminder that necessity is always relative to a specified alternative. Finally, the earlier formulations in Section~\ref{sec:history} were not compared under controlled conditions, and we draw no quantitative conclusion about reinforcement learning from them.
+
+\section{Conclusions}
+We fixed an end, the exclusive or of two truth values at one pixel in four parallel cases, and let evolution find beginnings from which local rules reach it. It found them in \nSolved{} of 64 attempts with two necessary intermediate stations, starting from random grids with no rules, under a physics in which nothing can be copied. The solutions agree in what they achieve and differ in how. Most compute by what particles are. A substantial minority compute by where and when the same types of particle meet, a possibility that we had not anticipated.
+
+For the philosophy of teleology, the system is a worked example with all of its parts visible. A goal can explain the beginning of a process without acting backwards, provided there is a history of selection. It decides which information counts. It leaves the means open. And it does not by itself make the resulting individual goal-directed: that remains a property of the lineage, until the end becomes something on which the individual's own persistence depends.
+
+\vspace{8pt}\hrule\vspace{6pt}
+{\small\setlength{\parskip}{4pt}\setlength{\parindent}{0pt}
+\textbf{Supplementary Materials:} An animation of the running example, and the analysis scripts and data behind every number and figure, accompany this manuscript.
+
+\textbf{Author Contributions:} \todo{to be confirmed by the author} Conceptualization, A.C.; the author has read and agreed to the published version of the manuscript.
+
+\textbf{Funding:} \todo{to be completed by the author; if none: ``This research received no external funding.''}
+
+\textbf{Data Availability Statement:} The code is available at \url{https://github.com/adamcatto/CA_teleological_evolution}. Every attempt can be reproduced from its seed. \todo{deposit the analysis scripts and data with the code, or in an archive with a DOI, before submission}
+
+\textbf{Acknowledgments and Use of Generative AI:} The author conceived the project, wrote the initial automaton, reinforcement-learning trainer and viewer, and specified the particle formulation. Claude (Anthropic) was used to implement the evolutionary search and the verification code, to design and run the experiments and analyses in this paper, to draw the figures and to draft the text. \todo{the author to review, edit as needed and confirm responsibility for the content, as MDPI requires}
+
+\textbf{Conflicts of Interest:} \todo{to be confirmed by the author; if none: ``The author declares no conflicts of interest.''}
+\par}
+
+\begin{thebibliography}{99}\small\setlength{\itemsep}{1.5pt}
+\bibitem{minsky} Minsky, M.; Papert, S. \textit{Perceptrons}; MIT Press: Cambridge, MA, USA, 1969.
+\bibitem{neat} Stanley, K.O.; Miikkulainen, R. Evolving neural networks through augmenting topologies. \textit{Evol. Comput.} \textbf{2002}, \textit{10}, 99--127.
+\bibitem{williamsbeer} Williams, P.L.; Beer, R.D. Nonnegative decomposition of multivariate information. \textit{arXiv} \textbf{2010}, arXiv:1004.2515.
+\bibitem{bertschinger} Bertschinger, N.; Rauh, J.; Olbrich, E.; Jost, J.; Ay, N. Quantifying unique information. \textit{Entropy} \textbf{2014}, \textit{16}, 2161--2183.
+\bibitem{wright} Wright, L. Functions. \textit{Philos. Rev.} \textbf{1973}, \textit{82}, 139--168.
+\bibitem{millikan} Millikan, R.G. In defense of proper functions. \textit{Philos. Sci.} \textbf{1989}, \textit{56}, 288--302.
+\bibitem{mayr74} Mayr, E. Teleological and teleonomic: A new analysis. In \textit{Methodological and Historical Essays in the Natural and Social Sciences}; Cohen, R.S., Wartofsky, M.W., Eds.; Reidel: Dordrecht, The Netherlands, 1974; pp. 91--117.
+\bibitem{aristotle} Aristotle. Physics. In \textit{The Complete Works of Aristotle: The Revised Oxford Translation}; Barnes, J., Ed.; Princeton University Press: Princeton, NJ, USA, 1984; Volume 1.
+\bibitem{kant} Kant, I. \textit{Critique of the Power of Judgment}; Guyer, P., Ed.; Guyer, P., Matthews, E., Translators; Cambridge University Press: Cambridge, UK, 2000 (first published 1790).
+\bibitem{rwb} Rosenblueth, A.; Wiener, N.; Bigelow, J. Behavior, purpose and teleology. \textit{Philos. Sci.} \textbf{1943}, \textit{10}, 18--24.
+\bibitem{pittendrigh} Pittendrigh, C.S. Adaptation, natural selection, and behavior. In \textit{Behavior and Evolution}; Roe, A., Simpson, G.G., Eds.; Yale University Press: New Haven, CT, USA, 1958; pp. 390--416.
+\bibitem{dresow} Dresow, M.; Love, A.C. Teleonomy: Revisiting a proposed conceptual replacement for teleology. \textit{Biol. Theory} \textbf{2023}, \textit{18}, 101--113.
+\bibitem{nagel} Nagel, E. \textit{Teleology Revisited and Other Essays in the Philosophy and History of Science}; Columbia University Press: New York, NY, USA, 1979.
+\bibitem{cummins} Cummins, R. Functional analysis. \textit{J. Philos.} \textbf{1975}, \textit{72}, 741--765.
+\bibitem{mcshea} McShea, D.W. Upper-directed systems: A new approach to teleology in biology. \textit{Biol. Philos.} \textbf{2012}, \textit{27}, 663--684.
+\bibitem{levin} Levin, M. Technological approach to mind everywhere: An experimentally-grounded framework for understanding diverse bodies and minds. \textit{Front. Syst. Neurosci.} \textbf{2022}, \textit{16}, 768201.
+\bibitem{heylighen} Heylighen, F. The meaning and origin of goal-directedness: A dynamical systems perspective. \textit{Biol. J. Linn. Soc.} \textbf{2023}, \textit{139}, 370--387.
+\bibitem{mossio} Mossio, M.; Bich, L. What makes biological organisation teleological? \textit{Synthese} \textbf{2017}, \textit{194}, 1089--1114.
+\bibitem{kolchinsky} Kolchinsky, A.; Wolpert, D.H. Semantic information, autonomous agency and non-equilibrium statistical physics. \textit{Interface Focus} \textbf{2018}, \textit{8}, 20180041.
+\bibitem{vonneumann} von Neumann, J. \textit{Theory of Self-Reproducing Automata}; Burks, A.W., Ed.; University of Illinois Press: Urbana, IL, USA, 1966.
+\bibitem{cook} Cook, M. Universality in elementary cellular automata. \textit{Complex Syst.} \textbf{2004}, \textit{15}, 1--40.
+\bibitem{mch} Mitchell, M.; Crutchfield, J.P.; Hraber, P.T. Evolving cellular automata to perform computations: Mechanisms and impediments. \textit{Phys. D} \textbf{1994}, \textit{75}, 361--391.
+\bibitem{cm} Crutchfield, J.P.; Mitchell, M. The evolution of emergent computation. \textit{Proc. Natl. Acad. Sci. USA} \textbf{1995}, \textit{92}, 10742--10746.
+\bibitem{cmd} Crutchfield, J.P.; Mitchell, M.; Das, R. The evolutionary design of collective computation in cellular automata. \textit{arXiv} \textbf{1998}, arXiv:adap-org/9809001.
+\bibitem{lizier08} Lizier, J.T.; Prokopenko, M.; Zomaya, A.Y. Local information transfer as a spatiotemporal filter for complex systems. \textit{Phys. Rev. E} \textbf{2008}, \textit{77}, 026110.
+\bibitem{lizier10} Lizier, J.T.; Prokopenko, M.; Zomaya, A.Y. Information modification and particle collisions in distributed computation. \textit{Chaos} \textbf{2010}, \textit{20}, 037109.
+\bibitem{fredkin} Fredkin, E.; Toffoli, T. Conservative logic. \textit{Int. J. Theor. Phys.} \textbf{1982}, \textit{21}, 219--253.
+\bibitem{martinez} Mart\'inez, G.J.; Adamatzky, A.; Morita, K. Logical gates via gliders collisions. \textit{J. Cell. Autom.} \textbf{2018}, \textit{13}, 325--346.
+\bibitem{dewdney} Dewdney, A.K. Computer recreations: The cellular automata programs that create Wireworld, Rugworld and other diversions. \textit{Sci. Am.} \textbf{1990}, \textit{262}, 146--149.
+\bibitem{sapin} Sapin, E.; Bailleux, O.; Chabrier, J.J. Research of a cellular automaton simulating logic gates by evolutionary algorithms. In \textit{Lecture Notes in Computer Science}; Springer: Berlin/Heidelberg, Germany, 2003; Volume 2610, pp. 414--423.
+\bibitem{nca} Mordvintsev, A.; Randazzo, E.; Niklasson, E.; Levin, M. Growing neural cellular automata. \textit{Distill} \textbf{2020}. Available online: \url{https://distill.pub/2020/growing-ca}.
+\bibitem{miotti} Miotti, P.; Niklasson, E.; Randazzo, E.; Mordvintsev, A. Differentiable logic cellular automata: From Game of Life to pattern generation. \textit{arXiv} \textbf{2025}, arXiv:2506.04912.
+\bibitem{ncpu} Zhechev, I.; Walas, P. NCPU: Towards cell-inspired spatial computing. \textit{arXiv} \textbf{2026}, arXiv:2611.32750.
+\bibitem{miller} Miller, J.F.; Job, D.; Vassilev, V.K. Principles in the evolutionary design of digital circuits---Part I. \textit{Genet. Program. Evolvable Mach.} \textbf{2000}, \textit{1}, 7--35.
+\bibitem{thompson} Thompson, A. An evolved circuit, intrinsic in silicon, entwined with physics. In \textit{International Conference on Evolvable Systems}; Springer: Berlin/Heidelberg, Germany, 1996; pp. 390--405.
+\bibitem{mapelites} Mouret, J.-B.; Clune, J. Illuminating search spaces by mapping elites. \textit{arXiv} \textbf{2015}, arXiv:1504.04909.
+\bibitem{lehman} Lehman, J.; Stanley, K.O. Abandoning objectives: Evolution through the search for novelty alone. \textit{Evol. Comput.} \textbf{2011}, \textit{19}, 189--223.
+\bibitem{reinforce} Williams, R.J. Simple statistical gradient-following algorithms for connectionist reinforcement learning. \textit{Mach. Learn.} \textbf{1992}, \textit{8}, 229--256.
+\bibitem{ng} Ng, A.Y.; Harada, D.; Russell, S. Policy invariance under reward transformations: Theory and application to reward shaping. In Proceedings of the Sixteenth International Conference on Machine Learning, Bled, Slovenia, 1999; pp. 278--287.
+\bibitem{lenski} Lenski, R.E.; Ofria, C.; Pennock, R.T.; Adami, C. The evolutionary origin of complex features. \textit{Nature} \textbf{2003}, \textit{423}, 139--144.
+\bibitem{landauer} Landauer, R. Irreversibility and heat generation in the computing process. \textit{IBM J. Res. Dev.} \textbf{1961}, \textit{5}, 183--191.
+\bibitem{bennett} Bennett, C.H. Logical reversibility of computation. \textit{IBM J. Res. Dev.} \textbf{1973}, \textit{17}, 525--532.
+\end{thebibliography}
+\input{notes}
