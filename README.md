@@ -75,11 +75,71 @@ Most of the other attempts also solve XOR, but with fewer necessary hidden neuro
 
 | | |
 |---|---|
-| `evolve.py` | command line, run folder (`best.json` holds grid and rules), viewer output |
+| `evolve.py` | command line; `best.json` in the run folder holds grid and rules |
 | `backend/neural/engine.py` | compiled simulator, limits, fitness, mutations, quality-diversity search |
 | `backend/neural/solution.py` | runs a grid and rules in `NeuralXORAutomaton`, records local updates, checks |
 | `backend/neural/search.py` | parallel attempts with restarts |
+| `backend/neural/run_log.py` | run folder: metrics, viewer episodes, `best.json` |
+| `learn.py`, `backend/neural/rl.py` | the same by reinforcement learning, see below |
 | `tests/` | `python -m pytest tests` |
+
+## Learning grid and rules from nothing
+
+`learn.py` finds the same kind of solution with reinforcement learning instead of evolution. It starts from an
+untrained network, a grid that is blank except for the two inputs, and no rules. In the end nearly every
+episode the network plays solves XOR, so what it has learned is a way to build solutions, not one solution.
+
+```bash
+pip install -r requirements-evolve.txt
+python learn.py                          # about 40 s on 4 cores, after about a minute of compiling
+```
+
+The run folder and the viewer work as for `evolve.py`; the viewer shows one ordinary episode per update.
+
+![Learning curve and the grids drawn along the way](docs/images/learning.png)
+
+**An episode is a game** (`backend/neural/rl.py`):
+
+1. *Growth.* A pen leaves input A and paints one axon pixel per move. It can put a hidden neuron beside itself
+   and turns its last pixel into the output. A second pen leaves input B until it touches the first axon.
+2. *Laws.* The four input cases run. When a truth value or particle gets into a situation without a law, the
+   network decides what happens there. That is a rule from then on, in all four cases.
+3. *Outcome.* The reward is the fraction of the four cases that end with the right answer. There is no reward
+   for particles that meet, for hidden neurons, for short axons or for anything else about the grid.
+
+One small network makes all decisions and estimates the reward to come. It is trained with PPO.
+
+![The solution learned with the default seed](docs/images/learned-xor.gif)
+
+**What is still prescribed.** These are the rules of the game, as the moves of chess are for AlphaZero:
+
+- The physics is that of `evolve.py`: the same kinds of rules, input places, hidden neuron shape, thin axons and
+  output in the lower quarter. The order of the rules is fixed: read out, merge, react or wait, move.
+- Axons are drawn as connected lines from the inputs, not as scattered pixels. Hidden neurons (at most 4) are
+  always placed beside an axon.
+- The network is asked for a law only in situations that occur.
+- PPO has the usual small bonus for staying random (`--entropy`).
+
+Unlike AlphaZero there is no tree search.
+
+**How often it works** (one core per run, at most 600,000 episodes)
+
+| grid | runs that succeed | episodes | seconds |
+|---|---|---|---|
+| 16x16 | 7 of 7 | 123,000 to 143,000 | 23 to 29 |
+| 24x24 (default) | 20 of 20 | 152,000 to 176,000 | 50 to 85 |
+| 32x32 | 4 of 4 | 197,000 to 266,000 | 84 to 98 |
+
+Success means that 95% of the sampled episodes solve XOR, and that the network's most probable choices give a
+grid and rules that `NeuralXORAutomaton` confirms.
+
+- Without learning, 4.0 million episodes of untrained networks (24x24) contain no solution. About 1 in 1,400 gets at least one
+  case right, and that is what learning starts from.
+- `--reward win` pays only if all four cases are right. That never happened in 6 runs of 1 million episodes (24x24), so
+  there was nothing to learn from. The partial credit for single cases is needed.
+- Solutions usually need only one hidden neuron, where the two particles merge; others are often drawn without
+  being used, as nothing speaks for or against them. XOR depended on two hidden
+  neurons in 3 of the 20 runs at 24x24, while `evolve.py` selects for that.
 
 ## REINFORCE trainer
 
