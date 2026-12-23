@@ -20,15 +20,15 @@
 <section id="watch" aria-label="Animation of two solutions">
   <div class="bar">
     <div class="seg" role="group" aria-label="Which solution"><button data-run="evolved" aria-pressed="true">Evolved</button><button data-run="learned" aria-pressed="false">Learned</button></div>
-    <button id="play" class="ghost">Pause</button>
-    <label class="scrub"><span class="sr">Time step</span><input id="step" type="range" min="0" value="0"></label>
-    <output id="stepno"></output>
+    <button class="play">Pause</button>
+    <label class="scrub"><span class="sr">Time step</span><input type="range" min="0" value="0"></label>
+    <output></output>
   </div>
-  <div class="cases" id="cases"></div>
+  <div class="cases"></div>
   <ul class="key" aria-label="Colours">
     <li><i style="background:#4060ff"></i>true</li><li><i style="background:#ff3c3c"></i>false</li><li><i style="background:#3e7d23"></i>axon</li><li><i style="background:linear-gradient(90deg,#fff 25%,#00e1ff 25% 50%,#ffa500 50% 75%,#ff82e1 75%)"></i>particles, four types</li><li><i style="background:#583890"></i>hidden neuron</li><li><i style="background:#fff028"></i>output</li>
   </ul>
-  <p class="cap">The same grid and rules run on all four input cases at once. Each truth value becomes one particle, which can move only along axon pixels. Nothing is ever copied. The two particles must merge into one, and what arrives at the output pixel must be right.</p>
+  <p class="cap">The same grid and rules run on all four input cases at once. Each truth value becomes one particle, which can move only along axon pixels. Here nothing is ever copied. The two particles must merge into one, and what arrives at the output pixel must be right.</p>
 </section>
 
 <section>
@@ -66,6 +66,39 @@
 </section>
 
 <section>
+  <h2>Third way: a real perceptron</h2>
+  <p>So far the network look was an analogy. One neuron does all the work, by looking up a small table. Here we take the look seriously. A neuron can now only count: it waits for its inputs and fires if enough of them are excited and none forbids it. XOR is the classic function that one layer of such neurons cannot compute.</p>
+  <p>This time we fix a little more of the end: how many neurons there are and what one looks like. An untrained network again gets a blank grid. It has to place the neurons, grow the axons, decide what connects to what and choose the laws.</p>
+  <div id="watchnet" role="group" aria-label="Animation of two learned perceptrons">
+    <div class="bar">
+      <div class="seg" role="group" aria-label="Which version"><button data-run="strict" aria-pressed="true">Strict layers</button><button data-run="relaxed" aria-pressed="false">Relaxed</button></div>
+      <button class="play">Pause</button>
+      <label class="scrub"><span class="sr">Time step</span><input type="range" min="0" value="0"></label>
+      <output></output>
+    </div>
+    <div class="cases"></div>
+    <ul class="key" aria-label="Colours">
+      <li><i style="background:#4060ff"></i>true</li><li><i style="background:#ff3c3c"></i>false</li><li><i style="background:#3e7d23"></i>axon</li><li><i style="background:#fff"></i>excited</li><li><i style="background:#00e1ff"></i>quiet</li><li><i style="background:linear-gradient(90deg,#b02626 33%,#961e3e 33% 66%,#a84216 66%)"></i>neuron, three types</li><li><i style="background:#78d250"></i>exciting synapse</li><li><i style="background:#ff8c28"></i>inhibiting synapse</li><li><i style="background:#fff028"></i>output</li>
+    </ul>
+    <p class="cap">Where an axon forks, each branch carries a copy, so an input can reach several neurons. The number of truth values still never grows: two at the start, one at the end.</p>
+  </div>
+  <h3>Strict layers</h3>
+  <p>Every axon leads to the next layer: from the inputs to two neurons, from these to two more, and from these to the output neuron.</p>
+  <figure><div class="stages" id="strict"></div><figcaption>Top row: the first four episodes, played by the untrained network. Bottom row: what four trained networks draw, each from its own run.</figcaption></figure>
+  <h3>Relaxed</h3>
+  <p>Hidden neurons may also feed each other, in any order. The number and shape of the neurons are the same.</p>
+  <figure><div class="stages" id="relaxed"></div><figcaption>The same two rows for the relaxed version.</figcaption></figure>
+  <h3>Asking for more made it easier.</h3>
+  <div class="wide"><table><thead><tr><th>What is asked for</th><th>Learning runs that succeeded</th></tr></thead><tbody>
+  <tr><td>Strict layers</td><td>20 of 20</td></tr>
+  <tr><td>Relaxed, same reward</td><td>9 of 20</td></tr>
+  <tr><td>Relaxed, reward with other weights</td><td>14 of 20</td></tr></tbody></table></div>
+  <p>With strict layers every net found the same division of labour, which nobody had assigned. The first two neurons pass on A and B, or their opposites. The next two tell &ldquo;A but not B&rdquo; and &ldquo;B but not A&rdquo;. The output neuron fires if either does. Untrained networks never solved XOR in two million episodes.</p>
+  <h3>Tight laws, loose beginnings</h3>
+  <p>Take a finished grid and try every combination of laws on it. Exactly two work, and they are the same solution with the names of true and false exchanged. The grid itself is more forgiving: about a quarter of its pixels can be erased one at a time without harm, and an extra axon pixel beside it does no harm in 97% of cases.</p>
+</section>
+
+<section>
   <h2>What it means</h2>
   <h3>A toy version of the fine-tuning question.</h3>
   <p>Why did our universe begin in a way that led to structure and observers? It can only be watched once, from the inside. In this small world the end can be stated exactly and beginnings tried by the million. None of 3.2 million random beginnings solved XOR. Whether a beginning is improbable depends on how beginnings are made: once the results of earlier trials shape later ones, as in evolution and learning, suitable beginnings become common. The model is no evidence that our own universe was selected, designed or simulated.</p>
@@ -81,7 +114,7 @@
 
 <section>
   <h2>What was built in</h2>
-  <p>&ldquo;From nothing&rdquo; has limits. The kinds of rule, the places of the inputs, the shape of a hidden neuron and the region of the output are given in both versions. Evolution also gets small rewards when particles approach each other, merge and approach the output, and a bonus for a second hidden neuron. The learner gets none of these, but it draws axons as connected lines and always places neurons beside them. XOR is a small problem, and we have not shown that any of this scales.</p>
+  <p>&ldquo;From nothing&rdquo; has limits. The kinds of rule, the places of the inputs, the shape of a hidden neuron and the region of the output are given every time. Evolution also gets small rewards when particles approach each other, merge and approach the output, and a bonus for a second hidden neuron. The first learner gets none of these, but it draws axons as connected lines and always places neurons beside them. For the perceptron we also gave the number and shape of the neurons, how one works, and rewards for connecting them and for having them respond differently. Strict layers are two and two because an output neuron this small has no room for four connections. XOR is a small problem, and we have not shown that any of this scales.</p>
 </section>
 
 <section class="end">
@@ -91,8 +124,9 @@
 cd CA_teleological_evolution
 pip install -r requirements-evolve.txt -r requirements-viewer.txt
 python evolve.py     # evolution
-python learn.py      # learning from nothing</code></pre>
-  <p>The animations as files: <a href="images/xor-particles.gif">evolved solution</a>, <a href="images/learned-xor.gif">learned solution</a>.</p>
+python learn.py      # learning from nothing
+python perceptron.py --layers 2,2   # the perceptron with strict layers</code></pre>
+  <p>The animations as files: <a href="images/xor-particles.gif">evolved solution</a>, <a href="images/learned-xor.gif">learned solution</a>, <a href="images/perceptron-strict.gif">perceptron with strict layers</a>, <a href="images/perceptron.gif">relaxed perceptron</a>.</p>
   <p class="by">Adam Catto, 2026. Code, experiments and text were made with Claude (Anthropic).</p>
 </section>
 </main>

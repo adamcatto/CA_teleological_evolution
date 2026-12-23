@@ -35,7 +35,7 @@
 \section{Introduction}
 A cellular automaton is usually read forwards. One fixes a local rule and an initial configuration and asks what follows. This paper reads one backwards. We fix what must be true at the end of a run, and ask whether a search can find a beginning, meaning both a spatial initial condition and the local dynamics that act on it, from which that end follows by ordinary local causation.
 
-The end we fix is small and exact. Four copies of the same grid run in parallel, one for each assignment of two truth values $A$ and $B$, and in every copy one designated output pixel must finish as $A\oplus B$. Everything between the two inputs and that pixel is left open: where conducting tissue lies, where processing sites lie, which particles carry the truth values, how they move, what happens when they meet. Because the vocabulary of pixels includes inputs, axons, hidden neurons and an output, the evolved grids resemble small feed-forward networks. The resemblance is an analogy. There are no weights, no units that sum their inputs and no global clocked layers. There are only pixels, and each pixel changes only according to what is in its $3\times3$ neighbourhood.
+The end we fix is small and exact. Four copies of the same grid run in parallel, one for each assignment of two truth values $A$ and $B$, and in every copy one designated output pixel must finish as $A\oplus B$. Everything between the two inputs and that pixel is left open: where conducting tissue lies, where processing sites lie, which particles carry the truth values, how they move, what happens when they meet. Because the vocabulary of pixels includes inputs, axons, hidden neurons and an output, the evolved grids resemble small feed-forward networks. The resemblance is an analogy. There are no weights, no units that sum their inputs and no global clocked layers. There are only pixels, and each pixel changes only according to what is in its $3\times3$ neighbourhood. In Section~\ref{sec:mlp} we take the resemblance literally and ask for a multilayer perceptron, still made of nothing but pixels.
 
 \begin{figure}[!htbp]\centering\includegraphics[width=.93\linewidth]{concept}
 \caption{The arrangement studied here. The end is fixed, the beginning is free. Within a run, causation is local and runs forwards. The end has an influence only across generations, through which beginnings are kept.}\label{fig:concept}\end{figure}
@@ -46,12 +46,13 @@ The motivation is philosophical as much as technical, and it begins with cosmolo
 
 The same question is familiar in the living world. Goal-directed language is indispensable in biology and suspect in physics. A heart is for pumping; nothing in the equations of motion of its atoms is for anything. The standard modern reconciliation is that the goal-directedness of a trait is inherited from a history of selection \cite{wright,millikan,mayr74}. A cellular automaton evolved towards a fixed end is a model organism for that idea too, small enough that every relevant fact can be written down\cl{1}. The local physics contains no goal. The goal is in the evaluator, together with a few hints towards it that we list. We can then ask what exactly the goal explains, where it leaves traces in the evolved system, and what it fails to bring with it.
 
-We make five contributions.
+We make six contributions.
 \begin{enumerate}
 \item A model in which a pixel grid and an ordered list of local rules evolve together from random grids and an empty rule list, under a physics in which truth values and the particles that carry them can never multiply (Section~\ref{sec:methods}).
 \item A measurement of how reliably evolution reaches the fixed end, and of which parts of the search it depends on (Sections~\ref{sec:success} and \ref{sec:ablate}).
 \item An analysis of the solutions. They fall into two families. In one, the answer is written in the \emph{type} of a particle. In the other, the particles that meet are of the same types whatever the inputs were, and the answer is carried by \emph{where} and \emph{when} they meet (Section~\ref{sec:mech}). We follow the information through both (Section~\ref{sec:info}).
 \item A second route to the same end. A network that starts untrained, with a blank grid and no rules, learns by reinforcement to draw the grid and write the rules (Sections~\ref{sec:rl} and \ref{sec:learned}).
+\item A spatial multilayer perceptron, learned in the same way in a second physics in which neurons are threshold units and more of the end is specified: the number of neurons and their shape, and in one version strict layers (Section~\ref{sec:mlp}).
 \item A discussion of what this does and does not show about teleology, supported by experiments that separate the robustness of a finished grid from that of the lineage or the learner that produced it, and about fine-tuning, for which the frequency of suitable beginnings can be measured (Sections~\ref{sec:damage}, \ref{sec:build} and \ref{sec:disc}).
 \end{enumerate}
 
@@ -71,7 +72,7 @@ Three disputes matter here. The first is whether many trials would explain a spe
 \subsection{Computation in Cellular Automata}
 That simple local rules can compute has been known since von Neumann \cite{vonneumann}, and it holds even in one dimension \cite{cook}. Two traditions are close to ours. The first evolves the rules. Mitchell, Crutchfield and colleagues used genetic algorithms to find one-dimensional rules that classify density, and explained the good ones by the particles that carry information through them and the collisions in which it is processed \cite{mch,cm,cmd}. Lizier and colleagues turned that picture into measures: particles are the main carriers of information transfer, and collisions are where information is modified \cite{lizier08,lizier10}. The second tradition designs configurations in which moving signals implement gates, from the conservative logic of colliding balls \cite{fredkin} and glider collisions \cite{martinez} to Wireworld, in which electrons run along wires \cite{dewdney}; evolutionary search has been used here too, to find automata that support gates \cite{sapin}.
 
-A third, recent, line trains the rule by gradient descent. Neural cellular automata learn to grow and repair patterns \cite{nca}, differentiable logic gates make the learned rule discrete \cite{miotti}, and neural cellular automata have been trained to perform exact digital logic up to 8-bit adders \cite{ncpu}. Those systems are far more capable than ours. Our aim differs in that the layout and the rules are \emph{both} unknown, the rules are few and readable, signals cannot be copied, and every event in a run can be listed. We know of no earlier work that evolves the initial configuration and an explicit local rule list together under such a constraint, though we have not made a systematic review.
+A third, recent, line trains the rule by gradient descent. Neural cellular automata learn to grow and repair patterns \cite{nca}, differentiable logic gates make the learned rule discrete \cite{miotti}, and neural cellular automata have been trained to perform exact digital logic up to 8-bit adders \cite{ncpu}. Those systems are far more capable than ours. Our aim differs in that the layout and the rules are \emph{both} unknown, the rules are few and readable, signals are not copied (in Section~\ref{sec:mlp}, only where an axon forks), and every event in a run can be listed. We know of no earlier work that evolves the initial configuration and an explicit local rule list together under such a constraint, though we have not made a systematic review.
 
 Evolving circuits towards a truth table is itself well established \cite{miller}, as is the lesson that evolved hardware may exploit its medium in ways a designer would not \cite{thompson}. We will meet that lesson again.
 
@@ -82,7 +83,7 @@ A configuration is an $n\times n$ array of tokens, with $n=24$ throughout. The t
 A case is \emph{correct} if the run settles, meaning that a step changes nothing, within $3n=72$ steps, the output pixel holds $A\oplus B$, and no other truth value or particle remains anywhere. A grid with its rules \emph{solves XOR} if all four cases are correct. This is the fixed end. Nothing about the route is part of it.
 
 \subsection{Local Physics}
-A rule maps a $3\times3$ window to a $3\times3$ window. Unspecified entries match anything and are left unchanged. All rules read the configuration as it was at the start of the step. They are applied in list order, and an application is skipped if any pixel it reads has already been written in the same step, so that each update happens as a whole or not at all. Evolution can use six kinds of rule (Figure~\ref{fig:rules}):
+This is the physics of all experiments up to Section~\ref{sec:build}; Section~\ref{sec:mlp} uses another. A rule maps a $3\times3$ window to a $3\times3$ window. Unspecified entries match anything and are left unchanged. All rules read the configuration as it was at the start of the step. They are applied in list order, and an application is skipped if any pixel it reads has already been written in the same step, so that each update happens as a whole or not at all. Evolution can use six kinds of rule (Figure~\ref{fig:rules}):
 
 \begin{enumerate}
 \item \emph{Leave}: a truth value under an input marker becomes a particle on an adjacent axon pixel.
@@ -158,5 +159,6 @@ The second formulation was evolutionary and solved XOR, but neurons fired as uni
 
 \input{results}
 \input{learning}
+\input{perceptron}
 \input{discussion}
 \end{document}

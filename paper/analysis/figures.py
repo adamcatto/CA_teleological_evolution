@@ -234,6 +234,39 @@ def f_build():
     for ax,(t,v) in zip(axs,(('(a) Finished: pixel erased',ax_),('(b) Building: grid choice',[q[2] for q in ch if q[1]<2]),('(c) Building: rule choice',[q[2] for q in ch if q[1]>=2]))):
         fr=100*np.bincount(v,minlength=5)/len(v); ax.bar(range(5),fr,color=['#c9c9c5']*4+[BLUE],width=.72); [ax.text(k,y+1.5,f'{y:.0f}',ha='center',fontsize=7,color='#333') for k,y in enumerate(fr)]; ax.set_title(t,fontsize=7.4); ax.set_xlabel('cases correct at the end',labelpad=1); ax.set_ylim(0,110); ax.set_yticks(range(0,101,25)); print(t,len(v),fr.round(1))
     axs[0].set_ylabel('trials (%)'); f.savefig(O+'build.pdf',bbox_inches='tight',pad_inches=.03); plt.close(f)
+# the spatial perceptron (perceptron_runs.py, perceptron_images.py)
+PCOL={1:'#f6f6f4',2:BLUE,3:RED,5:'#c9cfdf',6:'#d9a3a3',7:'#d9a3a3',8:'#d9a3a3',10:'#a3cc8d',11:'#ffe15a',17:'#6d9a58',13:'#222222',14:'#00a583',18:'#8c2f2f',19:'#222222',20:'#00a583',21:'#3f8f22',22:'#222222',23:'#00a583',24:ORG,25:'#222222',26:'#00a583',27:'#b96a6a',28:'#222222',29:'#00a583'}
+def pdraw(ax,g,inputs=False):
+    global COL,TXT
+    old=COL,TXT; COL,TXT=PCOL,TXT; draw(ax,np.asarray(g),fs=5.6,txt=False); COL,TXT=old
+    if inputs: [ax.add_patch(Rectangle((x-.5,1.5),1,1,fc=BLUE,ec='w',lw=.35)) for x in (6,17)]
+def f_psteps(kind):
+    """first row: the untrained network's first four episodes; second row: four learned grids"""
+    d=load('perceptron_example')[kind]; P_=[(f'step {k}: {c}/4 correct',g) for k,c,g in d['first']]+[(f"seed {r['seed']}, step {r['episodes']/1000:.0f}k: 4/4 correct",r['solution'][0]) for r in d['runs']]
+    f,axs=plt.subplots(2,4,figsize=(6.6,3.75),gridspec_kw=dict(wspace=.05,hspace=.16,left=0,right=1,top=.945,bottom=0))
+    for ax,(t,g) in zip(axs.ravel(),P_): pdraw(ax,g,True); ax.set_title(t,fontsize=6.9,loc='center',pad=3,fontweight='normal')
+    f.savefig(O+f'psteps_{kind}.pdf',bbox_inches='tight',pad_inches=.03); plt.close(f)
+def f_pfilm():
+    from backend.neural.perceptron_solution import check as pcheck
+    ca=pcheck(load('perceptron_example')['strict']['runs'][0]['solution'],4)[0]; fr=frames(ca); m=len(fr)-1; T_=[0]+[round(m*k/5) for k in (1,2,3,4)]+[m]
+    f,axs=plt.subplots(4,6,figsize=(6.6,4.65),gridspec_kw=dict(wspace=.05,hspace=.05,left=.04,right=1,top=.96,bottom=0))
+    for c in range(4):
+        for j,t in enumerate(T_):
+            pdraw(axs[c,j],fr[t][c])
+            if c==0: axs[c,j].set_title(f'step {t}',fontsize=7.2,loc='center',pad=3)
+        axs[c,0].set_ylabel(CN[c],fontsize=7,labelpad=3)
+    f.savefig(O+'pfilm.pdf',bbox_inches='tight',pad_inches=.03); plt.close(f)
+PK=(('strict','Strict layers',BLUE),('relaxed2','Relaxed, same reward',ORG),('relaxed','Relaxed, first reward','#00b894'))
+def f_plearn():
+    L=load('perceptron_example')['strict']['runs'][0]['log']; x=np.array([e for e,_,_ in L])/1000; q=np.array([t.sum(0)/t.sum() for _,t,_ in L])*100; R=load('perceptron')['runs']
+    f,axs=plt.subplots(1,2,figsize=(6.6,2.6),gridspec_kw=dict(wspace=.2,left=.065,right=.99,top=.9,bottom=.15))
+    a,b=axs; a.plot(x,q[:,3],color=ORG,lw=1.8,label='three cases right'); a.plot(x,q[:,4],color=BLUE,lw=1.8,label='all four right: XOR'); a.set_xlim(0,x[-1]); a.set_ylabel('episodes (%)'); a.set_title('(a) One run, strict layers')
+    for k,n,c in PK:
+        r=[r for r in R if r['kind']==k]; e=sorted(v['episodes'] for v in r if v['solved']); b.step([0]+[v/1000 for v in e]+[200],[100*i/len(r) for i in range(len(e)+1)]+[100*len(e)/len(r)],where='post',color=c,lw=1.8,label=n)
+    b.set_xlim(0,200); b.set_ylabel('runs that have succeeded (%)'); b.set_title('(b) All runs')
+    for ax in axs: ax.set_ylim(0,102); ax.grid(axis='y',color='#eee',lw=.5); ax.set_xlabel('episodes played (thousands)',labelpad=1); ax.legend(loc='upper left',fontsize=6.6)
+    f.savefig(O+'plearn.pdf',bbox_inches='tight',pad_inches=.03); plt.close(f)
+def f_perceptron(): f_psteps('relaxed'); f_psteps('strict'); f_pfilm(); f_plearn()
 if __name__=='__main__':
     C=('default',1012)
-    f_concept(); f_rules(); f_versions(); f_film(); f_world(C); f_info(C); f_gallery(); f_lineage(); f_search(); f_damage(); f_learning(); f_stages(); f_build()
+    f_concept(); f_rules(); f_versions(); f_film(); f_world(C); f_info(C); f_gallery(); f_lineage(); f_search(); f_damage(); f_learning(); f_stages(); f_build(); f_perceptron()

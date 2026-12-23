@@ -10,16 +10,17 @@ from backend.neural.ppo import gradient, new_buffer, new_network, part
 N = 24
 
 
-def episodes(hidden, seed, count, strict=False):
+def episodes(hidden, seed, count, layers=()):
     """Grids, laws and wirings made by an untrained network, those with some wiring."""
     sizes = P.head_sizes(N)
+    level = P.PerceptronConfig(hidden=hidden, layers=layers).level
     theta = new_network(P.num_features(N), sizes, seed)
     buf = part(new_buffer(8 * 4000, P.ACTIVE), 0)
     made = 0
     while made < count:
         buf[7][0] = 0
         out = P.blank(N)
-        correct, share = P.play(theta, N, hidden, strict, sizes, buf, *out, False, 0.2, 0.5, 0.25)
+        correct, share = P.play(theta, N, hidden, level, sizes, buf, *out, False, 0.2, 0.5, 0.25)
         if share > 0:
             made += 1
             yield correct, out
@@ -64,10 +65,12 @@ def test_anatomy():
 
 
 def test_strict_layers():
-    """Hidden neurons then feed the output neuron only; without that they also feed each other."""
-    linked = {strict: sum((wires[2:6, :4] != 0).any() for _, (_, _, _, wires) in episodes(4, 5, 60, strict))
-              for strict in (True, False)}
-    assert linked[True] == 0 and linked[False] > 0
+    """With layers 2, 2 every synapse leads to the next layer. Without them, some do not."""
+    allowed = np.zeros((P.SOURCES, P.MOST_BODIES), dtype=bool)
+    allowed[0:2, 0:2] = allowed[2:4, 2:4] = allowed[4:6, 4] = True
+    astray = {layers: sum((wires[~allowed] != 0).sum() for _, (_, _, _, wires) in episodes(4, 5, 60, layers))
+              for layers in ((2, 2), ())}
+    assert astray[2, 2] == 0 and astray[()] > 0
 
 
 def test_one_layer_is_not_enough():
@@ -92,7 +95,7 @@ def test_gradient():
     f = P.num_features(N)
     theta = new_network(f, sizes, 0)
     buf = part(new_buffer(8 * 4000, P.ACTIVE), 0)
-    P.play(theta, N, 4, False, sizes, buf, *P.blank(N), False, 0.2, 0.5, 0.25)
+    P.play(theta, N, 4, np.zeros(0, dtype=np.int64), sizes, buf, *P.blank(N), False, 0.2, 0.5, 0.25)
     rows = np.arange(buf[7][0])
     buf[6][rows] = np.linspace(0, 1, len(rows))
     entropy = np.linspace(0.01, 0.1, len(sizes))

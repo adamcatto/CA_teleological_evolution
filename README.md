@@ -4,7 +4,8 @@ Can we evolve a spatial initial condition (a grid of pixels) and local update ru
 so that the cellular automaton solves XOR spatially? The same grid and rules run on the four input cases in
 parallel, as a 2x2 set of grids. "Neural" is an analogy: the grids resemble small feed-forward nets.
 
-The website in `docs/` shows it running; the paper draft is in `paper/`.
+**Website:** https://adamcatto.github.io/CA_teleological_evolution/ shows it running in the browser (GitHub Pages, from
+`docs/`). The paper draft is [`paper/paper.pdf`](paper/paper.pdf).
 
 ## How a grid computes
 
@@ -153,14 +154,28 @@ like, and that the output is A xor B. An untrained network has to find the begin
 
 ```bash
 pip install -r requirements-evolve.txt
-python perceptron.py                     # 4 hidden neurons and an output neuron; a few minutes on 4 cores
+python perceptron.py --layers 2,2        # strict layers; a few minutes on 4 cores
+python perceptron.py                     # relaxed: hidden neurons may also feed each other
 ```
 
-![A learned perceptron running on the four input cases](docs/images/perceptron.gif)
+**Strict layers.** Inputs feed two neurons, these feed two more, and these feed the output neuron. Nothing skips a
+layer or stays within one.
 
-The learned solution of seed 0. Inputs at the top, axons green, neurons red with a dark nucleus, output yellow.
-Orange pixels are inhibiting synapses, light green ones exciting synapses. White is an excited particle, cyan a
-quiet one.
+![First row: the first four episodes of the untrained network. Second row: four learned grids with strict layers](docs/images/perceptron-strict-steps.png)
+
+First row: the first four episodes, played by the untrained network (a step is one episode). Second row: the grids of
+the first four runs that solved XOR (seeds 0 to 3). Inputs blue, axons green, neurons red with a dark nucleus, output
+yellow. Light green pixels on a neuron are exciting synapses, orange ones inhibiting, pink is where its axon leaves.
+
+![A learned perceptron with strict layers running on the four input cases](docs/images/perceptron-strict.gif)
+
+Seed 0 at work. White is an excited particle, cyan a quiet one. The first layer passes on "not A" and "not B", the
+second tells "B and not A" and "A and not B", and the output neuron fires if either does.
+
+**Relaxed.** Four hidden neurons that may feed each other in any order. The first four seeds that solved it are 0, 5, 9
+and 11:
+
+![First row: the first four episodes of the untrained network. Second row: four learned grids without strict layers](docs/images/perceptron-steps.png)
 
 **Physics** (`next_state` in `backend/neural/perceptron.py`). Every pixel takes its next state from its own 3x3
 window, all at the same time.
@@ -176,37 +191,49 @@ window, all at the same time.
 pixel by pixel, with branches. Where an axon touches a neuron it makes a synapse, exciting or inhibiting. Last come
 the laws: which particle TRUE and FALSE become, the threshold of each type of neuron, and how the output is read.
 
-**What is specified:** the number of neurons (`--hidden`) and their shape, the physics above, the input places, the
-output pixel in the lower quarter, and that inputs do not connect to the output neuron directly. **What is learned:**
-where neurons sit, how axons run and branch, what connects to what, the sign of each synapse, and the laws.
+**What is specified:** the number of neurons (`--hidden` or `--layers`) and their shape, the physics above, the input
+places, the output pixel in the lower quarter, and that inputs do not connect to the output neuron directly. With
+`--layers`, also which neurons may connect. **What is learned:** where neurons sit, how axons run and branch, what
+connects to what within those limits, the sign of each synapse, and the laws.
 
-**Reward:** 20% for neurons that have an input and an output, 50% for hidden neurons that tell different things, 30%
-for right answers. Two right cases earn nothing, as a constant answer gets them. A quarter counts for three, which is
-the most a single layer can do. The network also learns again from its best past episodes (`Memory`), because the
-first XOR is a rare event.
+Strict layers are 2 + 2 and not one layer of four, because a body has room for at most three synapses beside its own
+axon, so the output neuron cannot hear four.
+
+**Reward** for neurons that have an input and an output, for hidden neurons that tell different things, and for
+right answers: 20, 50 and 30% in the relaxed version, 50, 30 and 20% with strict layers. Two right cases earn nothing,
+as a constant answer gets them, and three earn a small part. The network also learns again from its best past episodes
+(`Memory`), because the first XOR is a rare event.
 
 ![Share of episodes with three and four right cases](docs/images/perceptron-learning.png)
 
-Seed 0. Three right cases is the ceiling for AND, OR and their relatives; XOR takes off after the first success.
+Relaxed version, seed 0. Three right cases is the ceiling for AND, OR and their relatives; XOR takes off after the first
+success.
 
-![Four learned grids](docs/images/perceptron-grids.png)
+**How often it works** (24x24, one core per attempt, at most 200,000 episodes, seeds 1000 to 1019, which were not used to
+choose the settings; `paper/analysis/perceptron_runs.py`)
 
-**How often it works** (24x24, 4 hidden neurons, one core per attempt, at most 200,000 episodes): 4 of 12 attempts,
-after 98,000 to 165,000 episodes and 2 to 3 minutes. The others settle on three right cases. `perceptron.py` runs four attempts at a
-time and goes on until one succeeds. Success means that 80% of the sampled episodes solve XOR with every neuron
-connected, and that the most probable choices do so in `NeuralXORAutomaton`, from explicit 3x3 rules.
+| | attempts that succeed | episodes |
+|---|---|---|
+| strict layers, `--layers 2,2` | 20 of 20 | 72,000 to 127,000 |
+| relaxed (default) | 14 of 20 | 94,000 to 201,000 |
+| relaxed, with the reward of the strict version | 9 of 20 | 78,000 to 201,000 |
 
-In all four solutions XOR depends on each of the five neurons: it breaks if one of them always sends the same.
-One part of the net tells "A and B", another "A or B" (or their opposites), and the output neuron combines them. The nets are
-feed-forward, but not in strict layers: hidden neurons also feed other hidden neurons.
+`perceptron.py` runs four attempts at a time and goes on until one succeeds. Success means that 80% of the sampled
+episodes solve XOR with every neuron connected, and that the most probable choices do so in `NeuralXORAutomaton`, from
+explicit 3x3 rules.
 
-**How finely tuned are beginnings and laws?** (`paper/analysis/perceptron_tuning.py`)
+With strict layers all 20 nets work the same way: the first layer passes on A and B or their negations, the second
+tells "A and not B" and "B and not A", and the output neuron fires if either does. The relaxed nets are more varied, for
+example "A or B" vetoed by "A and B". In 42 of the 43 solutions XOR depends on each of the five neurons: it breaks if
+one of them always sends the same.
 
-- Chance: 0 of 1,003,520 episodes of untrained networks solve XOR, 181 get three cases right, and 0.6% connect
-  every neuron.
-- Laws: on a learned grid, 2 of the 144 combinations of laws give XOR, in each of the four solutions.
-- Beginnings: XOR survives erasing one pixel in 110 of 435 cases, and painting one extra axon pixel next to the
-  tissue in 773 of 789.
+**How finely tuned are beginnings and laws?** (`paper/analysis/perceptron_tuning.py`, all 43 solutions)
+
+- Chance: untrained networks never solve XOR in 1,024,000 episodes of each version.
+- Laws: on each learned grid exactly 2 of the 48 to 432 combinations of laws give XOR, and these two differ only in
+  which particle is called TRUE.
+- Beginnings: XOR survives erasing one pixel in 1,174 of 4,650 cases, and painting one extra axon pixel next to the
+  tissue in 7,889 of 8,175.
 
 ## REINFORCE trainer
 

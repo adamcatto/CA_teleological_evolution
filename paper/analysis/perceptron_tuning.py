@@ -87,24 +87,23 @@ def near(paths):
           f"laws {laws_right}/{laws_tried}")
 
 
-def chance(episodes, strict):
-    """Random choices, i.e. untrained networks: episodes with 0..4 right answers, by whether all is connected."""
-    n, hidden, sizes = 24, 4, P.head_sizes(24)
-    buf, sample = new_buffer(1024 * 260, P.ACTIVE), P.blank(n)
-    tally = np.zeros((2, 5), dtype=int)
-    seed = 0
-    while tally.sum() < episodes:
-        theta = new_network(P.num_features(n), sizes, seed)
-        for _ in range(20):
-            seed += 1
-            tally += P.play_batch(theta, n, hidden, strict, sizes, buf, 1024, 2000, sample, 0.2, 0.5, 0.25, seed)[0]
+def tally_untrained(seed, episodes, layers):
+    """Episodes with 0..4 right answers played by an untrained network: [not all connected, all connected]."""
+    n, hidden, sizes, level = 24, 4, P.head_sizes(24), P.PerceptronConfig(layers=layers).level
+    theta, buf, sample = new_network(P.num_features(n), sizes, seed), new_buffer(1024 * 260, P.ACTIVE), P.blank(n)
+    return sum(P.play_batch(theta, n, hidden, level, sizes, buf, 1024, 2000, sample, 0.2, 0.5, 0.25,
+                            1000 * seed + i)[0] for i in range(episodes // 1024))
+
+
+def chance(episodes, layers):
+    tally = sum(tally_untrained(k, 20 * 1024, layers) for k in range(max(1, episodes // (20 * 1024))))
     print(f"{tally.sum()} episodes. Right answers 0..4: {tally.sum(axis=0).tolist()}, "
           f"of these with all neurons connected: {tally[1].tolist()}")
 
 
 if __name__ == "__main__":
     if len(sys.argv) > 1 and sys.argv[1] == "chance":
-        chance(int(sys.argv[2]) if len(sys.argv) > 2 else 1_000_000, "strict" in sys.argv)
+        chance(int(sys.argv[2]) if len(sys.argv) > 2 else 1_000_000, (2, 2) if "strict" in sys.argv else ())
     elif len(sys.argv) > 2 and sys.argv[1] == "near":
         near(sys.argv[2:])
     else:

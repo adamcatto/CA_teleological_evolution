@@ -66,4 +66,25 @@ fs=[next((e for e,t in r['log'] if t[4]),None) for r in LS]; print('first soluti
 if 'win' in Q:
     P['lWinN']=len(Q['win']); assert not any(r['solved'] for r in Q['win']); W_=sum(r['tally'] for r in Q['win']); print('win',W_); assert W_[4]==1; P['lWinEp']=f"{W_.sum()/1e6:.0f}"
     U=Q['untrained']; print('untrained',U); P['lUnN']=f"{U.sum()/1e6:.1f}"; assert U[4]==0; P['lUnRate']=f"{round(U.sum()/U[1:].sum(),-1):,.0f}"
+# the spatial perceptron (perceptron_runs.py)
+M=load('perceptron'); MU=M['untrained']; mk={k:[r for r in M['runs'] if r['kind']==k] for k in ('strict','relaxed','relaxed2')}
+nx=lambda c:c in ('A xor B','not (A xor B)')
+for k,n in (('strict','S'),('relaxed','R'),('relaxed2','Q')):
+    q=mk[k]; assert len(q)==20; g=[r for r in q if r['solved']]; P['m'+n]=len(g); P['mCI'+n]='--'.join(f"{100*v:.0f}" for v in wilson(len(g),20))+'\\%'
+    e=[r['episodes'] for r in g]; P['mEp'+n]=f"{round(float(np.median(e)),-3):,.0f}" if g else '--'; P['mMin'+n],P['mMax'+n]=(f"{round(v,-3):,.0f}" for v in (min(e),max(e)))
+    print(k,len(g),'first',[r['first'] for r in q if not r['solved']],'needed',Counter(sum(h['necessary'] for h in r['neurons']) for r in g),'laws',Counter(r['laws'] for r in g),'pixels',sum(r['pixels'] for r in g).tolist(),'sampled',np.median([r['sampled'] for r in g],axis=0),'steps',min(r['steps'] for r in g),max(r['steps'] for r in g),'rules',min(r['rules'] for r in g),max(r['rules'] for r in g))
+    print('   computes',Counter(tuple(sorted(h['computes'] for h in r['neurons'])) for r in g))
+    print('   hidden computing XOR',sum(any(nx(h['computes']) for h in r['neurons'][:4]) for r in g),'fails end with 0..4',[r['log'][-1][1].sum(0).tolist() for r in q if not r['solved']])
+P['mN']=20; G=[r for r in M['runs'] if r['solved']]; assert all(r['laws'][0]==2 for r in G); P['mAll']=len(G)
+P['mAllNeeded']=sum(all(h['necessary'] for h in r['neurons']) for r in G)
+px=sum(r['pixels'] for r in G); P['mEr'],P['mErN'],P['mPa'],P['mPaN']=(f"{v:,}" for v in (px[0,1],px[0,0],px[1,1],px[1,0])); P['mErP'],P['mPaP']=pc(px[0,1],px[0,0]),pc(px[1,1],px[1,0])
+for k,n in ((True,'S'),(False,'R')): assert MU[k][:,4].sum()==0; print('untrained',k,MU[k].tolist()); P['mUn'+n]=f"{MU[k].sum():,}"; P['mUnX'+n]=int(MU[k][:,4].sum()); P['mUnT'+n]=int(MU[k][:,3].sum()); P['mUnC'+n]=f"{100*MU[k][1].sum()/MU[k].sum():.2f}\\%"
+P['mNeg']=sum(all(h['computes'].startswith('not') for h in r['neurons'][:2]) for r in mk['strict']); assert all({h['computes'] for h in r['neurons'][2:4]}=={'A and not B','B and not A'} and all(len(h['excited_by'])==len(h['inhibited_by'])==1 for h in r['neurons'][2:4]) for r in mk['strict'])
+RG=[r for r in mk['relaxed'] if r['solved']]; P['mHidX']=w(sum(any(nx(h['computes']) for h in r['neurons'][:4]) for r in RG)); P['mVarR']=len({tuple(sorted(h['computes'] for h in r['neurons'][:4])) for r in RG})
+print('nets with A or B and A and B among the hidden (or negated)',sum(any('or' in h['computes'].split() for h in r['neurons'][:4]) and any(h['computes'] in ('A and B','not (A and B)') for h in r['neurons'][:4]) for r in RG))
+assert all(r['first'] is None for r in M['runs'] if not r['solved']); assert {r['laws'][1] for r in G}=={48,144,432}
+def lawset(r):
+    l,used=r['solution'][1],{int(t) for t in r['solution'][2][:5]}; assert l[0]!=l[1]; return tuple(sorted(int(l[2+t]) for t in used))+tuple(int(v) for v in l[-2:])
+print('law sets',Counter(map(lawset,G))); same=lambda q:set(q[:-2])=={1} and q[-2:]==(0,1); P['mLawSame']=sum(same(lawset(r)) for r in G); assert [lawset(r) for r in G if not same(lawset(r))]==[(0,1,0)]; assert len({r['solution'][0].tobytes() for r in G})==len(G)
+P['mSamp']=int(np.median([r['sampled'][0] for r in G])); print('repeated grids',sum(r['sampled'][0]!=r['sampled'][1] for r in G))
 open(os.path.join(PAPER,'numbers.tex'),'w').write('\n'.join(f'\\newcommand{{\\{k}}}{{{v}}}' for k,v in P.items())+'\n'); print({k:v for k,v in P.items() if k!='ablateRows'})

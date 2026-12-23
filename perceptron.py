@@ -4,7 +4,7 @@ Learn, from a blank grid, a multilayer perceptron that computes XOR as a cellula
   pip install -r requirements-evolve.txt
   python perceptron.py                   # writes outs/run_NNNN/
   python perceptron.py --hidden 3        # another number of hidden neurons
-  python perceptron.py --strict          # hidden neurons do not feed each other
+  python perceptron.py --layers 2,2      # strict layers: each feeds only the next
   uvicorn viewer_server:app --port 8765  # pip install -r requirements-viewer.txt
 
 You specify the end: how many neurons there are, what they look like, and that the output is A xor B. An untrained
@@ -16,6 +16,7 @@ import multiprocessing as mp
 import os
 import sys
 import time
+from functools import partial
 
 import numpy as np
 
@@ -26,8 +27,8 @@ def parse_args():
     p = argparse.ArgumentParser(description="Learn a cellular automaton that is a multilayer perceptron for XOR")
     p.add_argument("--grid-size", type=int, default=d.grid_size)
     p.add_argument("--hidden", type=int, default=d.hidden, help="hidden neurons, besides the output neuron (default 4)")
-    p.add_argument("--strict", action="store_true",
-                   help="strict layers: hidden neurons feed only the output neuron, not each other")
+    p.add_argument("--layers", default="", metavar="N,N",
+                   help="strict layers, e.g. 2,2: each feeds only the next. Default: hidden neurons may feed each other")
     p.add_argument("--seed", type=int, default=d.seed, help="seed of the first attempt; the others count up from it")
     p.add_argument("--attempts", type=int, default=16, help="attempts before giving up (default 16)")
     p.add_argument("--workers", type=int, default=min(4, os.cpu_count() or 1),
@@ -51,13 +52,15 @@ def work(cfgs, queue):
 def main() -> int:
     args = parse_args()
     os.environ["NUMBA_NUM_THREADS"] = "1"                   # the attempts share the cores, one each
-    from backend.neural.perceptron import PerceptronConfig
+    from backend.neural.perceptron import PerceptronConfig, strict_config
     from backend.neural.perceptron_solution import check, summarize
     from backend.neural.run_log import RunLog
     from backend.run_paths import next_run_index_dir
 
-    cfgs = [PerceptronConfig(grid_size=args.grid_size, hidden=args.hidden, strict=args.strict, seed=args.seed + i,
-                             max_episodes=args.max_episodes) for i in range(max(1, args.attempts))]
+    layers = tuple(int(v) for v in args.layers.split(",") if v)
+    options = dict(grid_size=args.grid_size, max_episodes=args.max_episodes)
+    make = partial(strict_config, layers) if layers else partial(PerceptronConfig, hidden=args.hidden)
+    cfgs = [make(seed=args.seed + i, **options) for i in range(max(1, args.attempts))]
     out_dir = args.out or next_run_index_dir("outs")
     log = RunLog(out_dir, cfgs[0])
     print(f"Run folder {out_dir}\nViewer     {log.url}\n", flush=True)
@@ -78,7 +81,7 @@ def main() -> int:
                 if time.time() - last.get(seed, 0) > 4:
                     last[seed] = time.time()
                     right = data.tally.sum(axis=0) @ np.arange(5) / data.tally.sum()
-                    ca, rules, rep = check(data.sample, args.hidden)
+                    ca, rules, rep = check(data.sample, cfgs[0].hidden)
                     log.record(ca, rules, rep, right / 4, data.episodes, f"learning, seed {seed}", episodes=data.episodes)
                     print(f"{time.time() - t0:5.0f}s  seed {seed}  {data.episodes:8d} episodes  neurons connected "
                           f"{data.share:4.0%}  right cases {right:.2f}/4  solved {data.solved:6.1%}", flush=True)
@@ -90,7 +93,7 @@ def main() -> int:
             if not ok:
                 print(f"seed {seed}: not solved after {episodes} episodes", flush=True)
                 continue
-            ca, rules, rep = check(solution, args.hidden)
+            ca, rules, rep = check(solution, cfgs[0].hidden)
             log.record(ca, rules, rep, 1.0, episodes, "final", episodes=episodes)
             np.savez_compressed(os.path.join(out_dir, "network.npz"), parameters=network)
             verified = rep.correct == 4 and not rep.problems
