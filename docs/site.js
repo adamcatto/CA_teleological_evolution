@@ -23,6 +23,24 @@ function paint(canvas, grid, before, net) {
 }
 function make(parent, tag, cls) { const e = document.createElement(tag); if (cls) e.className = cls; parent.append(e); return e; }
 
+// Buttons that move a slider one step back or forward, placed before the slider's label.
+// Returns a function to call after the slider's value or range is set from code.
+function stepper(range, unit = 'time step') {
+  const box = document.createElement('div'); box.className = 'seg step';
+  box.setAttribute('role', 'group'); box.setAttribute('aria-label', `Move by one ${unit}`);
+  range.closest('label').before(box);
+  const [back, forward] = [['←', 'back', -1], ['→', 'forward', 1]].map(([sign, way, d]) => {
+    const b = make(box, 'button'); b.textContent = sign; b.title = `One ${unit} ${way}`; b.setAttribute('aria-label', b.title);
+    b.onclick = () => { range.value = +range.value + d; range.dispatchEvent(new Event('input')); refresh(); };
+    return b;
+  });
+  function refresh() {
+    back.setAttribute('aria-disabled', +range.value <= +range.min); forward.setAttribute('aria-disabled', +range.value >= +range.max);
+  }
+  refresh();
+  return refresh;
+}
+
 // ---- players: a set of solutions, each run on the four input cases
 const CASES = [['true', 'false', 2], ['false', 'true', 2], ['true', 'true', 3], ['false', 'false', 3]];
 function player(root, net) {
@@ -35,6 +53,7 @@ function player(root, net) {
     const result = make(p, 'span'); box.append(canvas);
     return {canvas, result, want};
   });
+  const refresh = stepper(get('.scrub input'));
   let run = buttons[0].dataset.run, t = 0, playing = !still, seen = true, timer;
   function show() {
     const frames = DATA[run], out = [...frames[0][0]].findIndex((_, i) => token(frames[0][0], i) === OUT);
@@ -44,7 +63,7 @@ function player(root, net) {
       b.result.textContent = done ? `${name} ✓` : `should be ${name}`;
       b.result.className = done ? 'ok' : 'want';
     });
-    get('.scrub input').max = frames.length - 1; get('.scrub input').value = t;
+    get('.scrub input').max = frames.length - 1; get('.scrub input').value = t; refresh();
     get('output').textContent = `step ${t} of ${frames.length - 1}`;
     get('.play').textContent = playing ? 'Pause' : 'Play';
   }
