@@ -9,6 +9,27 @@ parallel, as a 2x2 set of grids. "Neural" is an analogy: the grids resemble smal
 [Every approach, side by side](#every-approach-side-by-side) lists the network, actions, rewards, vocabulary and hardcoded parts of
 each version.
 
+## Contents
+
+- [A network paints the whole beginning](#a-network-paints-the-whole-beginning)
+- [How a grid computes](#how-a-grid-computes)
+- [Evolving grid and rules](#evolving-grid-and-rules)
+- [Learning grid and rules from nothing](#learning-grid-and-rules-from-nothing)
+- [A spatial multilayer perceptron](#a-spatial-multilayer-perceptron)
+- [Every approach, side by side](#every-approach-side-by-side)
+- [Neural/synaptic plasticity](#neuralsynaptic-plasticity)
+- [REINFORCE trainer](#reinforce-trainer)
+
+Each method in detail, on the website, with its results, pictures and animations:
+
+1. [REINFORCE](https://adamcatto.github.io/CA_teleological_evolution/method/reinforce/)
+2. [Evolved circuits](https://adamcatto.github.io/CA_teleological_evolution/method/circuits/)
+3. [Evolved pixels and 3x3 rules](https://adamcatto.github.io/CA_teleological_evolution/method/pixels/)
+4. [Evolved particles](https://adamcatto.github.io/CA_teleological_evolution/method/particles/)
+5. [RL from a blank grid](https://adamcatto.github.io/CA_teleological_evolution/method/blank-grid/)
+6. [RL perceptron](https://adamcatto.github.io/CA_teleological_evolution/method/perceptron/)
+7. [RL that paints every pixel](https://adamcatto.github.io/CA_teleological_evolution/method/painter/)
+
 ## A network paints the whole beginning
 
 The newest version, and the one closest to "from nothing". The grid is blank except for three fixed pixels: the two inputs
@@ -299,13 +320,13 @@ input cases, and we chose the goal, XOR.
 
 | | who chooses | result |
 |---|---|---|
-| 1. REINFORCE (`train.py`) | two generator networks, REINFORCE | no solution |
-| 2. Evolved circuits ([`1472aa7`](https://github.com/adamcatto/CA_teleological_evolution/tree/1472aa7)) | evolutionary search, no network | 34 of 44 attempts |
-| 3. Evolved pixels and 3x3 rules ([`8a0c07c`](https://github.com/adamcatto/CA_teleological_evolution/tree/8a0c07c)) | evolutionary search, no network | 6 of 32 attempts |
-| 4. Evolved particles (`evolve.py`) | evolutionary search, no network | 37 of 64 attempts |
-| 5. RL from a blank grid (`learn.py`) | policy network, PPO | 64 of 64 runs |
-| 6. RL perceptron (`perceptron.py`) | policy network, PPO | strict layers 20 of 20 runs, relaxed 14 of 20 |
-| 7. RL that paints every pixel (`paint.py`) | policy network, PPO | 1 of 4 runs |
+| 1. [REINFORCE](https://adamcatto.github.io/CA_teleological_evolution/method/reinforce/) (`train.py`) | two generator networks, REINFORCE | no solution |
+| 2. [Evolved circuits](https://adamcatto.github.io/CA_teleological_evolution/method/circuits/) ([`1472aa7`](https://github.com/adamcatto/CA_teleological_evolution/tree/1472aa7)) | evolutionary search, no network | 34 of 44 attempts |
+| 3. [Evolved pixels and 3x3 rules](https://adamcatto.github.io/CA_teleological_evolution/method/pixels/) ([`8a0c07c`](https://github.com/adamcatto/CA_teleological_evolution/tree/8a0c07c)) | evolutionary search, no network | 6 of 32 attempts |
+| 4. [Evolved particles](https://adamcatto.github.io/CA_teleological_evolution/method/particles/) (`evolve.py`) | evolutionary search, no network | 37 of 64 attempts |
+| 5. [RL from a blank grid](https://adamcatto.github.io/CA_teleological_evolution/method/blank-grid/) (`learn.py`) | policy network, PPO | 64 of 64 runs |
+| 6. [RL perceptron](https://adamcatto.github.io/CA_teleological_evolution/method/perceptron/) (`perceptron.py`) | policy network, PPO | strict layers 20 of 20 runs, relaxed 14 of 20 |
+| 7. [RL that paints every pixel](https://adamcatto.github.io/CA_teleological_evolution/method/painter/) (`paint.py`) | policy network, PPO | 1 of 4 runs |
 
 The rates are not a ranking: the physics, the definition of success and the amount of help differ. Approaches 2 and 3 are
 no longer in the code; the links lead to the commits that hold them.

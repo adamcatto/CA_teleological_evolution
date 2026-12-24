@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Evolved pixels and 3&times;3 rules: finding a cellular automaton that computes XOR</title>
+<meta name="description" content="Now every pixel is on its own. Evolution paints the 16&times;16 grid itself and writes 3&times;3 rules, and each pixel looks only at its neighbours. It solved XOR in a true cellular automaton, by letting truth values spread over the tissue.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@500;700&family=Literata:opsz,wght@7..72,400;7..72,600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../style.css">
+</head>
+<body class="method">
+<canvas id="axon" aria-hidden="true"></canvas>
+<main>
+<header>
+  <p class="up"><a href="../../">Fix the end. Find the beginning.</a> Method 3 of 7</p>
+  <h1>Evolved pixels and 3&times;3 rules</h1>
+  <p class="lede">Now every pixel is on its own. Evolution paints the 16&times;16 grid itself and writes 3&times;3 rules, and each pixel looks only at its neighbours. It solved XOR in a true cellular automaton, by letting truth values spread over the tissue.</p>
+</header>
+
+<nav class="toc" aria-label="Contents">
+  <div><h2>On this page</h2><ol><li><a href="#glance">At a glance</a></li><li><a href="#watch">A solution at work</a></li><li><a href="#why">The idea</a></li><li><a href="#works">How it works</a></li><li><a href="#results">Results</a></li><li><a href="#trials">The initial grids, trial after trial</a></li><li><a href="#limits">What it left open</a></li><li><a href="#run">Run it</a></li></ol></div>
+  <div><h2>All methods</h2><ol><li><a href="../reinforce/">REINFORCE</a></li><li><a href="../circuits/">Evolved circuits</a></li><li><b aria-current="page">Evolved pixels and 3&times;3 rules</b></li><li><a href="../particles/">Evolved particles</a></li><li><a href="../blank-grid/">RL from a blank grid</a></li><li><a href="../perceptron/">RL perceptron</a></li><li><a href="../painter/">RL that paints every pixel</a></li></ol></div>
+</nav>
+
+<section id="glance">
+  <h2>At a glance</h2>
+  <dl>
+    <dt>Result</dt><dd>6 of 32 attempts solve XOR with two necessary hidden neurons on a 16&times;16 grid.</dd>
+    <dt>Actor</dt><dd>No neural network. The same kind of evolutionary search, now on the 16&times;16 grid itself and a list of rules.</dd>
+    <dt>Action space</dt><dd>Mutations: paint or erase a synapse pixel, draw or erase a wire, add, move, recolour or erase a block of neuron pixels, move input pixels; add, change, reorder or delete a rule (at most 32, each with all its rotations and reflections).</dd>
+    <dt>Reward</dt><dd>Right cases&nbsp;/&nbsp;4, plus 0.3 &times; the share of tissue that signals reach, plus 0.3 once any wire or output pixel holds XOR, plus 0.25 for each hidden neuron that is needed and combines signals (at most two). Small costs for unneeded neurons, pixels, rules and signals that run backwards.</dd>
+    <dt>Vocabulary</dt><dd>The same 11 tokens as in the <a href="../circuits/#glance">evolved circuits</a>. A pixel that receives a truth value keeps it, so <code>TRUE</code> and <code>FALSE</code> spread over the tissue.</dd>
+    <dt>Hardcoded</dt><dd>The two truth values, in neighbouring pixels with input pixels around them; hidden neurons as solid blocks of at least 3&times;3 that do not touch; one output pixel in the right quarter. A rule changes one pixel; inputs and synapses may only copy; hidden and output pixels must act as threshold functions.</dd>
+  </dl>
+</section>
+
+<section id="watch">
+  <h2>A solution at work</h2>
+  <div class="watch" role="group" aria-label="Animation on the four input cases">
+    <div class="bar">
+      <div class="seg" role="group" aria-label="Which run" hidden><button data-run="pixelsFilm" aria-pressed="true"></button></div>
+      <button class="play">Pause</button>
+      <label class="scrub"><span class="sr">Time step</span><input type="range" min="0" value="0"></label>
+      <output></output>
+    </div>
+    <div class="cases"></div>
+    <ul class="key" aria-label="Colours"><li><i style="background:#4060ff"></i>true</li><li><i style="background:#ff3c3c"></i>false</li><li><i style="background:#465482"></i>input neuron</li><li><i style="background:#3e7d23"></i>synapse</li><li><i style="background:linear-gradient(90deg,#962424 25%,#804218 25% 50%,#7a265e 50% 75%,#58388c 75%)"></i>hidden neuron, four types</li><li><i style="background:#fff028"></i>output</li></ul>
+    <p class="cap">Seed 0. After six steps nothing changes any more. Every pixel of tissue that a signal reaches takes a truth value and keeps it, so the grid fills up with blue and red.</p>
+  </div>
+  <p>Two blocks of hidden neuron pixels do the work, and XOR breaks if either is frozen. But a block is no longer one neuron with one answer. Each of its pixels answers what it sees in its own window, and neighbours in the same block often say different things. In the upper block, for example, some pixels are true when neither A nor B is, and others say &ldquo;B or not A&rdquo;.</p>
+</section>
+
+<section id="why">
+  <h2>The idea</h2>
+  <p>In the <a href="../circuits/">circuits</a>, neurons fired as units and axons carried an identity that was not on the grid. Here nothing exists but the grid and the rules. The genome is the initial grid, pixel by pixel, followed by an ordered list of rules, and the four cases run in the project&rsquo;s own automaton.</p>
+</section>
+
+<section id="works">
+  <h2>How it works</h2>
+  <h3>The world</h3>
+  <ul>
+    <li>A rule looks at a 3&times;3 window and changes the pixel in the middle. <code>IGNORE</code> in a rule is now a wildcard. One stored rule stands for all of its rotations and reflections.</li>
+    <li>Rules are applied one after the other, each to the whole grid.</li>
+    <li>A truth value arises only next to a truth value. A pixel that has one keeps it.</li>
+    <li>Input neurons and synapses may only copy. The rules of a hidden or output pixel must be a threshold function of how many true and false neighbours it has, so no pixel can look up XOR.</li>
+    <li>The answer must be there after at most 16 steps.</li>
+  </ul>
+  <h3>The search</h3>
+  <ol>
+    <li>Start from 500 random grids: a cluster of input pixels, one to three blocks of hidden neuron pixels, an output pixel, a few wires and no rules.</li>
+    <li>Keep them in an archive. Grids compete only with others that have the same functions of A and B on their wires and output, and the same number of right cases, 16 to a group.</li>
+    <li>Pick a parent, more often from promising groups. In 12% of cases it gets the rule list of another grid.</li>
+    <li>Change it one to three times. About half of the changes are to the grid: paint or erase single synapse pixels, draw, erase or re-route a wire, move, add, enlarge or recolour a block of neuron pixels, move input pixels. The rest are to the rules: add one for a situation that occurs in a run, rewrite the whole response of a pixel type, delete, swap or edit.</li>
+    <li>Discard it if the layout breaks the limits, or if a wire computes something instead of conducting. Otherwise run the four cases and compute the fitness.</li>
+    <li>After success the search continues for 100,000 evaluations and removes what is not needed. Without success it stops after 120,000.</li>
+  </ol>
+  <h3>Fitness</h3>
+  <div class="wide"><table><thead><tr><th>Term</th><th>Amount</th></tr></thead><tbody>
+  <tr><td>Right cases</td><td>1/4 each</td></tr>
+  <tr><td>Tissue that signals reach</td><td>up to 0.3</td></tr>
+  <tr><td>Any wire or output pixel that holds XOR or its opposite</td><td>0.3</td></tr>
+  <tr><td>Hidden neurons that are needed and combine signals, once all cases are right</td><td>0.25 each, at most two</td></tr>
+  <tr><td>Other hidden neurons</td><td>&minus;0.05 each</td></tr>
+  <tr><td>Pixels, rules, signals that run backwards</td><td>small costs</td></tr></tbody></table></div>
+</section>
+
+<section id="results">
+  <h2>Results</h2>
+  <div class="wide"><table><thead><tr><th></th><th>Attempts that succeed</th><th>Seconds per attempt</th></tr></thead><tbody>
+  <tr><td>16&times;16, two hidden neurons (default)</td><td>6 of 32</td><td>16</td></tr>
+  <tr><td>20&times;20, three hidden neurons</td><td>1 of 8</td><td>19</td></tr></tbody></table></div>
+  <p>All of these solutions were confirmed in <code>NeuralXORAutomaton</code>. The default ones need at most 43 explicit rules and 10 steps. The one shown here has 31 rules, written out from 14 stored ones.</p>
+  <figure><div class="learn" data-curve="pixels"><div class="chart"></div><div class="now"><canvas></canvas><p aria-live="polite"></p></div></div>
+  <figcaption>The attempt with seed 0. The curve is the best fitness so far; the grid is the best one at that point. The first grid that solves XOR is number 17,085, but fitness does not prefer it at first. The best grid has all four cases right from 36,000 evaluations on, and two hidden neurons that both matter from 104,000.</figcaption></figure>
+</section>
+
+<section id="trials">
+  <h2>The initial grids, trial after trial</h2>
+  <p>Every frame is the beginning of another trial, an initial grid before anything has moved. On the left is the grid of one trial. On the right, the last 2,000 initial grids lie on top of each other: what keeps coming back stands out, and what is given up fades. The strip below shows how many trials solve XOR over the whole run. <a href="../../#plasticity">What this has to do with plasticity</a></p>
+  <figure><video controls muted playsinline preload="none" width="1280" height="720" poster="../../plasticity/pixels.jpg" src="../../plasticity/pixels.mp4"></video><figcaption>The first working grids come early but do not yet use two hidden neurons as asked. Later the search finds a layout that does, and spends the rest of the run removing pixels. Seed 0: 204,500 initial grids; number 17,085 is the first that solves XOR.</figcaption></figure>
+</section>
+
+<section id="limits">
+  <h2>What it left open</h2>
+  <p>Every update is now local, but the picture has changed. Two truth values at the start become dozens at the end. The task turns into painting a region in the right colour, and nothing travels from the input to the output.</p>
+  <figure><img class="paper" src="../figures/versions.svg" alt="Three panels: a grid of this method covered with truth values, a grid of the next method with two particles, and the number of truth values over time for both" loading="lazy"><figcaption>(a) A solution of this kind at the end of a run: truth values cover the tissue. (b) The next version during a run: two particles on their way. (c) Number of truth values on the grid in each of the four cases.</figcaption></figure>
+  <p>So the next version forbids copying. Each truth value becomes one <a href="../particles/">particle</a>, and what lies between the input and the answer has to be carried by something that moves.</p>
+</section>
+
+<section id="run">
+  <h2>Run it</h2>
+<pre><code>git checkout 8a0c07c
+pip install -r requirements-evolve.txt -r requirements-viewer.txt
+python evolve.py --workers 1 --seed 0</code></pre>
+  <p>This version is no longer in the code; the <a href="https://github.com/adamcatto/CA_teleological_evolution/tree/8a0c07c">commit 8a0c07c</a> holds it. Search: <a href="https://github.com/adamcatto/CA_teleological_evolution/blob/8a0c07c/backend/neural/engine.py"><code>backend/neural/engine.py</code></a>. Checks: <a href="https://github.com/adamcatto/CA_teleological_evolution/blob/8a0c07c/backend/neural/solution.py"><code>backend/neural/solution.py</code></a>. The run on this page: <a href="https://github.com/adamcatto/CA_teleological_evolution/blob/main/paper/analysis/site_early.py"><code>paper/analysis/site_early.py</code></a>.</p>
+</section>
+
+<nav class="turn" aria-label="Previous and next method"><a rel="prev" href="../circuits/">&larr; 2. Evolved circuits</a><a rel="next" href="../particles/">4. Evolved particles &rarr;</a></nav>
+</main>
+<script src="../early.js"></script><script src="../../grid.js"></script><script src="../method.js"></script>
+</body>
+</html>

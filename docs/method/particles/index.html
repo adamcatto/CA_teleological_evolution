@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Evolved particles: finding a cellular automaton that computes XOR</title>
+<meta name="description" content="Each truth value becomes one particle that travels along axons. Nothing may be copied: two particles must meet, merge into one, and arrive as the right answer. Evolution found 37 ways to do it, of two quite different kinds.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@500;700&family=Literata:opsz,wght@7..72,400;7..72,600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../style.css">
+</head>
+<body class="method">
+<canvas id="axon" aria-hidden="true"></canvas>
+<main>
+<header>
+  <p class="up"><a href="../../">Fix the end. Find the beginning.</a> Method 4 of 7</p>
+  <h1>Evolved particles</h1>
+  <p class="lede">Each truth value becomes one particle that travels along axons. Nothing may be copied: two particles must meet, merge into one, and arrive as the right answer. Evolution found 37 ways to do it, of two quite different kinds.</p>
+</header>
+
+<nav class="toc" aria-label="Contents">
+  <div><h2>On this page</h2><ol><li><a href="#glance">At a glance</a></li><li><a href="#watch">A solution at work</a></li><li><a href="#why">The idea</a></li><li><a href="#works">How it works</a></li><li><a href="#results">Results</a></li><li><a href="#kinds">Two ways to carry the answer</a></li><li><a href="#damage">What damage does</a></li><li><a href="#trials">The initial grids, trial after trial</a></li><li><a href="#limits">What is built in</a></li><li><a href="#run">Run it</a></li></ol></div>
+  <div><h2>All methods</h2><ol><li><a href="../reinforce/">REINFORCE</a></li><li><a href="../circuits/">Evolved circuits</a></li><li><a href="../pixels/">Evolved pixels and 3&times;3 rules</a></li><li><b aria-current="page">Evolved particles</b></li><li><a href="../blank-grid/">RL from a blank grid</a></li><li><a href="../perceptron/">RL perceptron</a></li><li><a href="../painter/">RL that paints every pixel</a></li></ol></div>
+</nav>
+
+<section id="glance">
+  <h2>At a glance</h2>
+  <dl>
+    <dt>Result</dt><dd>37 of 64 attempts solve XOR with two necessary hidden neurons (58%, 95% interval 46&ndash;69%). 55 of 64 solve XOR if one is enough.</dd>
+    <dt>Actor</dt><dd>No neural network. An evolutionary search with an archive sorted by the answers a grid gives, how often its particles meet, and how many neurons it has.</dd>
+    <dt>Action space</dt><dd>Mutations: draw, erase, re-route or shift axon pixels, move the output, add, move, retype or erase a hidden neuron; add, delete, reorder or change a rule (at most 24). A rule is one of six kinds: leave the input, move, change type, merge, wait, read out.</dd>
+    <dt>Reward</dt><dd>Right cases&nbsp;/&nbsp;4. For each case small amounts (up to 0.06 each) for particles that approach each other and merge, and that approach and reach the output. Once all four cases are right, 0.25 for each hidden neuron that XOR depends on (at most two), minus 0.05 for each other one. Small costs for pixels, rules and steps.</dd>
+    <dt>Vocabulary</dt><dd>17 tokens: those of <a href="../reinforce/#glance">REINFORCE</a> without <code>INTERMEDIATE_TRUTH_VALUE</code>, plus <code>PARTICLE_1</code> to <code>4</code> and <code>SYNAPSE_RECOVERING</code>, an axon pixel that a particle has just left. All four types of hidden neuron are used.</dd>
+    <dt>Hardcoded</dt><dd>The six kinds of rule, none of which can copy anything; the places of the two inputs, with a marker pixel above each; the shape of a hidden neuron (4&times;4 without corners); axons one pixel wide, drawn as shortest paths; output in the lower quarter; used axon pixels recover for one step.</dd>
+  </dl>
+</section>
+
+<section id="watch">
+  <h2>A solution at work</h2>
+  <div class="watch" role="group" aria-label="Animation on the four input cases">
+    <div class="bar">
+      <div class="seg" role="group" aria-label="Which run" hidden><button data-run="evolved" aria-pressed="true"></button></div>
+      <button class="play">Pause</button>
+      <label class="scrub"><span class="sr">Time step</span><input type="range" min="0" value="0"></label>
+      <output></output>
+    </div>
+    <div class="cases"></div>
+    <ul class="key" aria-label="Colours"><li><i style="background:#4060ff"></i>true</li><li><i style="background:#ff3c3c"></i>false</li><li><i style="background:#3e7d23"></i>axon</li><li><i style="background:#224416"></i>axon, recovering</li><li><i style="background:linear-gradient(90deg,#fff 25%,#00e1ff 25% 50%,#ffa500 50% 75%,#ff82e1 75%)"></i>particles, four types</li><li><i style="background:linear-gradient(90deg,#962424 25%,#804218 25% 50%,#7a265e 50% 75%,#58388c 75%)"></i>hidden neuron, four types</li><li><i style="background:#fff028"></i>output</li></ul>
+    <p class="cap">Seed 211. White, cyan, orange and pink pixels are the four types of particle; a white frame marks a particle that has just moved.</p>
+  </div>
+  <p>This solution does not do what we expected. Near the two neurons every particle becomes the same type (orange), so its type no longer says anything about the inputs. What differs is the distance between the two. If A and B are equal, the second particle arrives three steps after the first and they merge on the last axon pixel. If A and B differ, it arrives four steps after, and they merge one pixel earlier. The merged particle is of the same type in both cases. At one pixel it is read as false, at the other as true.</p>
+  <figure><img class="paper" src="../figures/film.svg" alt="Six moments of the run in each of the four input cases" loading="lazy"><figcaption>The same run, step by step. Rows are the four cases. At step 15 all particles are of type 3. At step 17 the upper and lower two rows differ only in where the particles meet.</figcaption></figure>
+</section>
+
+<section id="why">
+  <h2>The idea</h2>
+  <p>In the <a href="../pixels/">previous version</a> truth values were copied from pixel to pixel until they covered the tissue. Here the number of truth values must not grow: two at the start, none on the way, one at the end. What lies between has to be carried by something that moves, as signals do in an axon.</p>
+  <p>This has two consequences that hold for every solution. There is exactly one merge in each case, and it happens beside a hidden neuron. And exactly one of the two bits at the start is lost: which of the two inputs with the same answer it was.</p>
+</section>
+
+<section id="works">
+  <h2>How it works</h2>
+  <h3>The world</h3>
+  <p>Evolution can use six kinds of rule. It decides which rules exist, in which order, and for which types of particle and neuron. A seventh is always there: an axon pixel that a particle has just left recovers for one step, so that particles do not turn back.</p>
+  <figure><img class="paper" src="../figures/rules.svg" alt="The seven kinds of rule, each as a 3 by 3 window before and after" loading="lazy"><figcaption>The kinds of rule, each with one example of a window before and after. All rules see the grid as it was at the start of the step, and an update happens as a whole or not at all.</figcaption></figure>
+  <p>A case is right if the run comes to rest within 72 steps, the output pixel holds A xor B, and no other truth value or particle is left.</p>
+  <h3>The search</h3>
+  <ol>
+    <li>Start from 300 random grids, each with an output in the lower quarter, a few random axons, up to three hidden neurons and no rules. At first nothing moves.</li>
+    <li>Keep them in an archive, 24 to a group. Grids compete only with others that give the same answers, whose particles merge in the same number of cases and that have the same number of neurons.</li>
+    <li>Pick a parent, more often from promising groups. In 8% of cases it gets the rule list of another grid.</li>
+    <li>Change grid or rules, once or several times: draw, erase, re-route or shift axons, move the output, add, move, recolour or erase a hidden neuron; insert, delete, swap or change a rule. Three quarters of the new rules are proposed for a situation that occurs in a run.</li>
+    <li>Run the four cases, compute the fitness, and put the grid into its group if it is better than one that is there.</li>
+    <li>Stop after 160,000 evaluations without success. After success, tidy up for another 40,000.</li>
+  </ol>
+  <h3>Fitness</h3>
+  <div class="wide"><table><thead><tr><th>Term</th><th>Amount</th></tr></thead><tbody>
+  <tr><td>Right cases</td><td>1/4 each</td></tr>
+  <tr><td>Stepping stones, for each case: particles come closer and merge, come closer to the output and reach it</td><td>up to 0.06 each</td></tr>
+  <tr><td>Hidden neurons that XOR depends on, once all cases are right</td><td>0.25 each, at most two</td></tr>
+  <tr><td>Other hidden neurons</td><td>&minus;0.05 each</td></tr>
+  <tr><td>Axon pixels, rules, steps</td><td>&minus;0.002, &minus;0.004, &minus;0.0005 each</td></tr></tbody></table></div>
+</section>
+
+<section id="results">
+  <h2>Results</h2>
+  <p>37 of 64 attempts succeeded, at about 40 seconds each on one core. 18 of the other 27 also solve XOR, but with only one hidden neuron that matters; the rest are stuck at three of four cases. None of 3.2 million random grids with random rules was right in more than two cases.</p>
+  <figure><div class="gallery" data-gallery></div><figcaption>All 37 solutions. Point at a grid to see its kind. <button class="link" data-kind="content" aria-pressed="false">Highlight &ldquo;what&rdquo;</button> <button class="link" data-kind="place" aria-pressed="false">Highlight &ldquo;where or when&rdquo;</button></figcaption></figure>
+  <h3>How one of them evolved</h3>
+  <figure><img class="paper" src="../figures/lineage.svg" alt="Six grids from an early tangle to the solution, above a curve of the best fitness" loading="lazy"><figcaption>Seed 211. Top: the best grid each time another case was solved, and the last one. Bottom: best fitness. The first grids to score are tangles in which something happens to arrive. The long plateau is at two of four cases, where a constant answer is as good as half a solution.</figcaption></figure>
+  <h3>What the search depends on</h3>
+  <div class="wide"><table><thead><tr><th>Search, same 40 seeds</th><th>Two necessary neurons</th><th>XOR at all</th></tr></thead><tbody>
+  <tr><td>Full search</td><td>26</td><td>37</td></tr>
+  <tr><td>Without stepping-stone rewards</td><td>11</td><td>17</td></tr>
+  <tr><td>Without the archive of different grids</td><td>2</td><td>2</td></tr>
+  <tr><td>New rules proposed blindly only</td><td>32</td><td>39</td></tr>
+  <tr><td>Only one necessary neuron asked for</td><td>7</td><td>37</td></tr></tbody></table></div>
+  <figure><img class="paper" src="../figures/search.svg" alt="Two charts: share of attempts solved over evaluations for four versions of the search, and best fitness of all 64 attempts" loading="lazy"><figcaption>(a) Share of attempts solved, for four versions of the search. (b) Best fitness in each of the 64 attempts. The plateaus near 1 and 1.2 are two and three right cases.</figcaption></figure>
+  <p>Protecting grids that behave differently matters most. Without it, one population settles on a constant answer, which is right half of the time, and never gets away. The informed proposals for rules, on the other hand, are not needed at all.</p>
+</section>
+
+<section id="kinds">
+  <h2>Two ways to carry the answer</h2>
+  <p>In <b>23</b> solutions the answer is in <em>what</em> the merged particle is. True and false travel as different types, and the merge rules are a small table. This is how one would write it by hand.</p>
+  <p>In the other <b>14</b> the same two types meet and give the same result in all four cases. The answer is in <em>where</em> they meet (13 solutions) or <em>when</em> (one). We had not thought of this, and noticed it only when we analysed the solutions.</p>
+  <figure><img class="paper" src="../figures/world.svg" alt="Distance to the output over time for the two particles, in four cases, for one solution of each kind" loading="lazy"><figcaption>Paths of the two particles: distance to the output, step by step. (a) Seed 211: the same merge in all cases, but at two different places. (b) Seed 1012: the merge is always at the same place and time, but its result differs.</figcaption></figure>
+  <figure><img class="paper" src="../figures/infoflow.svg" alt="Information about A, B and their XOR over time and over the grid, for one solution of each kind" loading="lazy"><figcaption>Where the information is, for the same two solutions. Left: what the whole grid still knows, and the most that any single pixel knows about the answer. Right: the most each pixel ever knows about A, B and A xor B. In (b) the answer becomes readable at the merge. In (a) it seeps in before the particles meet.</figcaption></figure>
+</section>
+
+<section id="damage">
+  <h2>What damage does</h2>
+  <p>A finished grid tolerates almost nothing: only 2% of its axon pixels can be erased without harm, and erasing 85% of them leaves no case right. But evolution recovers. If it continues from a damaged grid, XOR returns in 102 of 111 trials after an axon was cut (median 33,400 evaluations) and in 107 of 111 after a necessary neuron was erased (median 4,400).</p>
+  <figure><img class="paper" src="../figures/damage.svg" alt="A grid coloured by the effect of erasing each pixel, a bar chart over all solutions, and curves of recovery" loading="lazy"><figcaption>(a) Seed 211: each axon pixel, coloured by how many cases are still right without it (dark: none). (b) The same for all 37 solutions. (c) Evolution resumed after damage, compared with starting from scratch.</figcaption></figure>
+</section>
+
+<section id="trials">
+  <h2>The initial grids, trial after trial</h2>
+  <p>Every frame is the beginning of another trial, an initial grid before anything has moved. On the left is the grid of one trial. On the right, the last 2,000 initial grids lie on top of each other: what keeps coming back stands out, and what is given up fades. The strip below shows how many trials solve XOR over the whole run. <a href="../../#plasticity">What this has to do with plasticity</a></p>
+  <figure><video controls muted playsinline preload="none" width="1280" height="720" poster="../../plasticity/particles.jpg" src="../../plasticity/particles.mp4"></video><figcaption>Many different layouts coexist until one solves XOR with two hidden neurons. From then on most trials are small variations of the best one. Seed 211: 88,300 initial grids; number 47,236 is the first that solves XOR.</figcaption></figure>
+</section>
+
+<section id="limits">
+  <h2>What is built in</h2>
+  <p>The six kinds of rule, the places of the inputs, the shape of a hidden neuron, thin axons and the region of the output are given. The physics makes one hidden neuron necessary, and the second is there because the fitness asks for it. The stepping stones tell the search that particles should meet, which is a hint about the means and not only about the end.</p>
+  <p>Evolution always changes grids that already exist. <a href="../blank-grid/">The next method</a> asks whether a network can learn to make such a grid from nothing.</p>
+</section>
+
+<section id="run">
+  <h2>Run it</h2>
+<pre><code>pip install -r requirements-evolve.txt -r requirements-viewer.txt
+python evolve.py --workers 1 --seed 211
+uvicorn viewer_server:app --port 8765    # shows every pixel and every rule that acts</code></pre>
+  <p>Code: <a href="https://github.com/adamcatto/CA_teleological_evolution/blob/main/evolve.py"><code>evolve.py</code></a>, <a href="https://github.com/adamcatto/CA_teleological_evolution/blob/main/backend/neural/engine.py"><code>backend/neural/engine.py</code></a>, <a href="https://github.com/adamcatto/CA_teleological_evolution/blob/main/backend/neural/solution.py"><code>backend/neural/solution.py</code></a>. Measurements: <a href="https://github.com/adamcatto/CA_teleological_evolution/blob/main/paper/analysis/attempts.py"><code>paper/analysis/attempts.py</code></a>, <a href="https://github.com/adamcatto/CA_teleological_evolution/blob/main/paper/analysis/damage.py"><code>paper/analysis/damage.py</code></a>. More detail in the <a href="https://github.com/adamcatto/CA_teleological_evolution/blob/main/paper/paper.pdf">paper</a>, Sections 3 and 4.</p>
+</section>
+
+<nav class="turn" aria-label="Previous and next method"><a rel="prev" href="../pixels/">&larr; 3. Evolved pixels and 3&times;3 rules</a><a rel="next" href="../blank-grid/">5. RL from a blank grid &rarr;</a></nav>
+</main>
+<script src="../../data.js"></script><script src="../../grid.js"></script><script src="../method.js"></script>
+</body>
+</html>

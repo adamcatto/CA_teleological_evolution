@@ -18,5 +18,8 @@ data of the website in `docs/`.
 the images of the README).
 `data/painter.pkl.xz` holds the runs of the network that paints whole grids (`analysis/painter_runs.py 40 41 42 43`, then
 `collect`; one core and up to 80 minutes each).
+The pages in `docs/method/` show three methods that this paper does not cover. `analysis/site_early.py` repeats a run of each
+(the commits of the evolved circuits and pixels, and `train.py` with and without rules) and writes `docs/method/early.js`.
+The figures there are `figs/*.pdf` as SVG (`pdftocairo -svg`).
 `data/spread.pkl.xz` is a run of the earlier formulation, from commit `8a0c07c` with `evolve.py --seed 0`.
 Attempts are deterministic for a given seed and numba version (0.68 was used here).
