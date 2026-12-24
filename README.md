@@ -305,7 +305,7 @@ input cases, and we chose the goal, XOR.
 | 4. Evolved particles (`evolve.py`) | evolutionary search, no network | 37 of 64 attempts |
 | 5. RL from a blank grid (`learn.py`) | policy network, PPO | 64 of 64 runs |
 | 6. RL perceptron (`perceptron.py`) | policy network, PPO | strict layers 20 of 20 runs, relaxed 14 of 20 |
-| 7. RL that paints every pixel (`paint.py`) | policy network, PPO | still being tested |
+| 7. RL that paints every pixel (`paint.py`) | policy network, PPO | 1 of 4 runs |
 
 The rates are not a ranking: the physics, the definition of success and the amount of help differ. Approaches 2 and 3 are
 no longer in the code; the links lead to the commits that hold them.
@@ -415,26 +415,23 @@ no longer in the code; the links lead to the commits that hold them.
 
 ### 7. RL that paints every pixel
 
-- **Actor.** One network: 1,271 on/off inputs, one hidden layer of 64 units plus direct links from inputs to outputs,
-  86 outputs for choices and one that estimates the reward (197,553 weights). It sees the 5x5 pixels around its pen
+- **Actor.** One network: 1,404 on/off inputs, one hidden layer of 64 units plus direct links from inputs to outputs,
+  86 outputs for choices and one that estimates the reward (217,636 weights). It sees the 5x5 pixels around its pen
   and the signals they carry, where the nuclei are, the direction of the nearest synapse that still waits and of the
-  output, its progress, and the laws. Trained with PPO.
+  output, and its progress. When it chooses the laws, it sees how the neurons are wired. Trained with PPO.
 - **Action space.** One choice at a time, for 300 moves of a pen. **Paint** the pixel under the pen with one of 10
-  kinds of pixel, or leave it. **Move** to one of 8 neighbours, stay, or jump to any row and column. **Laws:** the
-  same seven as in 6.
+  kinds of pixel, or leave it. **Move** to one of 8 neighbours, stay, or jump to any row and column. **Laws:** the same seven as in 6, after the last move.
 - **Reward.** After each painted pixel, the change in a score. The score adds up **shape** (complete neurons, set
-  apart, thin axons), **wiring** (neurons that hear two different things and have an axon), **function** (two neurons
+  apart, thin axons), **wiring** (neurons that hear two signals they can combine and have an axon), **function** (two neurons
   that combine A and B in ways that XOR can be made from, a third that hears both, a neuron that computes XOR) and
-  **the answer** at the output (1 for three right cases, 20 for four). All weights are in `Rewards` in
+  **the answer** at the output (1 for three right cases, 20 for four). Until the laws are chosen, the score assumes the best ones. All weights are in `Rewards` in
   `backend/neural/painter.py`.
 - **Vocabulary.** The 26 tokens of 6. The pen has ten: `EMPTY`, three types of neuron body, `NUCLEUS`, `EXCITING`,
   `INHIBITING`, `HILLOCK`, `SYNAPSE` (axon) and the input marker.
 - **Hardcoded.** Three pixels: the two inputs and the output. Also the physics of 6 and the size of the grid (24x24).
-  No neuron or axon is ever drawn for the network, but the rewards describe much of the design, including how many
-  neurons there should be (five).
+  No neuron or axon is ever drawn for the network, but the rewards describe much of the design, including how many neurons are paid for (up to six).
 
-This describes the version on `main`. Later runs, not merged yet, choose the laws after painting, allow six neurons
-and use corrected rewards.
+**Result.** One of four runs solved XOR (seed 41), within 256,000 grids each. Sixteen runs with earlier rewards did not.
 
 ## REINFORCE trainer
 
