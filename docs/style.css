@@ -70,3 +70,4 @@ figure img.paper{max-width:100%;width:100%;background:#fff;padding:10px;border-r
 .matrix td{text-align:center;padding:.45rem .35rem;border:1px solid var(--line)}.matrix th{padding:.45rem .5rem .45rem 0}.matrix .G{background:var(--ink);color:var(--bg)}.matrix .C{background:repeating-linear-gradient(135deg,var(--line) 0 2px,var(--panel) 2px 7px)}.matrix .S{background:var(--panel);color:var(--accent);font-weight:700}
 .pairs.one{grid-template-columns:minmax(0,1fr);max-width:640px}.pair>div{width:calc(50% - 1rem)}.pair .graph{width:100%}.nobr{white-space:nowrap}.also{margin:.7rem 0 0;padding-left:1.5rem;font-size:1rem;line-height:1.7}
 @media (max-width:620px){.act,.beside{grid-template-columns:minmax(0,1fr)}.act dl{grid-template-columns:7rem minmax(0,1fr)}.act dd{margin:0}.act .see{max-width:320px}.katex{font-size:1em}}
+.method dd ul:not(.key){margin:.3rem 0 0;padding-left:1.1rem}.method dd li{padding:.12rem 0}

@@ -15,7 +15,7 @@
 <header>
   <p class="up"><a href="../../">Fix the end. Find the beginning.</a> Method 2 of 7</p>
   <h1>Evolved circuits</h1>
-  <p class="lede">Evolution works on neurons and connections, and a router draws them as pixels. This was the first version that solved XOR, with circuits that look like small neural networks. But the neurons fired as units, so it was not yet a cellular automaton.</p>
+  <p class="lede">Evolution modifies a list of neurons, connections and rules, and a router draws them as pixels. This was the first version that solved XOR. Its neurons fire as whole units, so it is not yet a pure cellular automaton.</p>
 </header>
 
 <nav class="toc" aria-label="Contents">
@@ -25,13 +25,16 @@
 
 <section id="glance">
   <h2>At a glance</h2>
+  <p>This section summarises the method. The full explanation follows below: <a href="#why">the idea</a>, <a href="#works">state and laws</a>, <a href="#actions">mutations</a>, <a href="#reward">objective</a>, <a href="#network">search algorithm</a>, <a href="#fixed">what is hardcoded</a> and <a href="#results">results</a>.</p>
+  <p>This method evolves a description of a circuit instead of its pixels. The description, called the genome, lists neurons with their positions, connections between them, and update rules. A router turns it into a grid by drawing every connection as a shortest path of axon pixels. The search changes one genome at random, runs the resulting grid on the four input cases, and keeps it if it scores at least as well as similar genomes found earlier. The method uses no neural network.</p>
   <dl>
-    <dt>Result</dt><dd>34 of 44 attempts solve XOR with two necessary hidden neurons on the default 20&times;20 grid.</dd>
-    <dt>Find</dt><dd>a genome \(G=(V,E,\rho)\): at most 7 neurons, 14 connections and 20 rules</dd>
-    <dt>Chooser</dt><dd>evolution with an archive; no neural network</dd>
-    <dt>Action</dt><dd>a mutation \(\mu:\mathcal G\to\mathcal G\) of one genome</dd>
-    <dt>Objective</dt><dd>fitness \(f(G)=c/4+0.3\,\ell+\dots\), where \(c\) is the number of right cases</dd>
-    <dt>Given</dt><dd>a router \(D\) that draws the grid \(g=D(V,E)\); neurons that fire as one unit; threshold units</dd>
+    <dt>Goal</dt><dd>To find a genome \(G=(V,E,\rho)\) whose grid solves XOR in all four input cases. \(V\) are at most 7 neurons, \(E\) at most 14 connections and \(\rho\) at most 20 rules.</dd>
+    <dt>Laws</dt><dd>The rules \(\rho\). An axon pixel copies the truth value beside it. A neuron waits for all its inputs and then takes the value that its rules assign to the number of true and false inputs.</dd>
+    <dt>Actions</dt><dd>Mutations \(\mu:\mathcal G\to\mathcal G\), each of which maps a genome to a changed one:<ul><li>add, move, recolour or remove a neuron</li><li>add, remove or re-route a connection</li><li>add, edit, reorder or delete a rule</li></ul></dd>
+    <dt>Search algorithm</dt><dd>Evolution with an archive that keeps the best genomes of each kind of behaviour.</dd>
+    <dt>Objective</dt><dd>Fitness \(f(G)=c/4+0.3\,\ell+\dots\), where \(c\) is the number of right cases and \(\ell\) the share of the tissue that signals reach.</dd>
+    <dt>Fixed in advance</dt><dd>The router \(D\) that draws the grid \(g=D(V,E)\); neurons that fire as one unit; neurons that act as threshold units.</dd>
+    <dt>Result</dt><dd>34 of 44 attempts solve XOR with two necessary hidden neurons on the default 20×20 grid.</dd>
   </dl>
 </section>
 
@@ -58,8 +61,8 @@
 
 <section id="why">
   <h2>The idea</h2>
-  <p>REINFORCE had to discover everything at once. So we gave up the neural networks and let evolution work on a more convenient description: a list of neurons with their places, a list of connections, and a list of rules. Drawing the axons is left to a router. A change to the description then nearly always gives a grid that makes sense.</p>
-  <p>The physics only lets circuits work. A single neuron is a threshold unit and cannot compute XOR, so hidden neurons are needed.</p>
+  <p>REINFORCE had to discover the layout, the wiring and the rules at once. This method removes most of that burden. The search operates on neurons and connections, and the router guarantees that every axon is a valid path. Almost every mutation therefore yields a meaningful grid.</p>
+  <p>Each neuron is a threshold unit, and a single threshold unit cannot compute XOR. Every solution therefore contains hidden neurons.</p>
 </section>
 
 <section id="works">

@@ -15,7 +15,7 @@
 <header>
   <p class="up"><a href="../../">Fix the end. Find the beginning.</a> Method 3 of 7</p>
   <h1>Evolved pixels and 3&times;3 rules</h1>
-  <p class="lede">Now every pixel is on its own. Evolution paints the 16&times;16 grid itself and writes 3&times;3 rules, and each pixel looks only at its neighbours. It solved XOR in a true cellular automaton, by letting truth values spread over the tissue.</p>
+  <p class="lede">Evolution paints a 16×16 grid pixel by pixel and writes the 3×3 rules that update it. Every pixel depends only on its neighbours. This was the first true cellular automaton of the project that solved XOR. Truth values spread over the tissue until they reach the output.</p>
 </header>
 
 <nav class="toc" aria-label="Contents">
@@ -25,13 +25,16 @@
 
 <section id="glance">
   <h2>At a glance</h2>
+  <p>This section summarises the method. The full explanation follows below: <a href="#why">the idea</a>, <a href="#works">state and laws</a>, <a href="#actions">mutations</a>, <a href="#reward">objective</a>, <a href="#network">search algorithm</a>, <a href="#fixed">what is hardcoded</a> and <a href="#results">results</a>.</p>
+  <p>This method evolves the initial grid and the update rules directly. The genome is the grid itself, one token per pixel, followed by an ordered list of 3×3 rules. The search changes pixels or rules of one genome at random, runs the automaton on the four input cases, and keeps the result if it scores at least as well as similar genomes found earlier. A pixel that receives a truth value keeps it, so the inputs spread along the axons and are combined where they meet hidden neurons. The method uses no neural network.</p>
   <dl>
-    <dt>Result</dt><dd>6 of 32 attempts solve XOR with two necessary hidden neurons on a 16&times;16 grid.</dd>
-    <dt>Find</dt><dd>a grid \(g\in\Sigma^{16\times16}\) and at most 32 rules \(\rho_i=(p_i,v_i)\), \(p_i\in\Sigma_*^{3\times3}\), \(v_i\in\{T,F\}\)</dd>
-    <dt>Chooser</dt><dd>evolution with an archive; no neural network</dd>
-    <dt>Action</dt><dd>a mutation \(\mu\) of pixels or of rules</dd>
-    <dt>Objective</dt><dd>fitness \(f=c/4+0.3\,\ell+\dots\)</dd>
-    <dt>Given</dt><dd>two input pixels, regions for inputs and output, solid blocks as neurons, threshold rules</dd>
+    <dt>Goal</dt><dd>To find a grid \(g\in\Sigma^{16\times16}\) and a list of at most 32 rules \(\rho\) that together solve XOR in all four input cases.</dd>
+    <dt>Laws</dt><dd>Rules \(\rho_i=(p_i,v_i)\). Each has a 3×3 pattern \(p_i\) and a truth value \(v_i\in\{T,F\}\): where the pattern fits, the pixel in its centre becomes \(v_i\).</dd>
+    <dt>Actions</dt><dd>Mutations \(\mu:(g,\rho)\mapsto(g^\prime,\rho^\prime)\):<ul><li>draw, erase or re-route a wire, or change a single axon pixel</li><li>add, move, recolour or erase a block of neuron pixels</li><li>add, edit, reorder or delete a rule</li></ul></dd>
+    <dt>Search algorithm</dt><dd>Evolution with an archive that keeps the best genomes of each kind of behaviour.</dd>
+    <dt>Objective</dt><dd>Fitness \(f=c/4+0.3\,\ell+\dots\), where \(c\) is the number of right cases and \(\ell\) the share of the tissue that signals reach.</dd>
+    <dt>Fixed in advance</dt><dd>Two input pixels; the regions for inputs and output; neurons as solid blocks; rules that act as threshold functions.</dd>
+    <dt>Result</dt><dd>6 of 32 attempts solve XOR with two necessary hidden neurons on a 16×16 grid.</dd>
   </dl>
 </section>
 
@@ -53,7 +56,8 @@
 
 <section id="why">
   <h2>The idea</h2>
-  <p>In the <a href="../circuits/">circuits</a>, neurons fired as units and axons carried an identity that was not on the grid. Here nothing exists but the grid and the rules. The genome is the initial grid, pixel by pixel, followed by an ordered list of rules, and the four cases run in the project&rsquo;s own automaton.</p>
+  <p>In the <a href="../circuits/">evolved circuits</a>, neurons fired as units, and each axon carried an identity that was not visible on the grid. This method removes both. The state of the system is the grid, and the dynamics are the rules. Nothing else exists.</p>
+  <p>The four cases run in the project&rsquo;s own automaton, which applies every rule to 3×3 windows only.</p>
 </section>
 
 <section id="works">
