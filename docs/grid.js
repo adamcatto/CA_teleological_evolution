@@ -193,7 +193,7 @@ function painterWay(root) {
   range.oninput = () => {
     const d = way[range.value], title = `Grid number ${count(d.e)}`;
     paint(root.querySelector('canvas'), d.g, null, true);
-    text.innerHTML = `<b>${title}</b><br>This grid: ${d.c} of 4 cases right<br>Complete neurons, average: ${d.n.toFixed(1)} of 6<br>Grids that compute XOR: ${d.x.toFixed(1)}%`;
+    text.innerHTML = `<b>${title}</b><br>This grid: ${d.c} of 4 cases right<br>Complete neurons, average: ${d.n.toFixed(1)} of 6<br>Grids that compute XOR: ${d.x.toFixed(1)}% (${Math.round(d.x * 2.56)} of 256)`;
     range.setAttribute('aria-valuetext', title); refresh();
   };
   range.oninput();
