@@ -107,6 +107,69 @@
   <p>Take a finished grid and try every combination of laws on it. Exactly two work, and they are the same solution with the names of true and false exchanged. The grid itself is more forgiving: about a quarter of its pixels can be erased one at a time without harm, and an extra axon pixel beside it does no harm in 97% of cases.</p>
 </section>
 
+<section id="approaches">
+  <h2>Every approach, side by side</h2>
+  <p>Seven approaches, in the order we tried them. For each: who makes the choices, what it can choose, what it is rewarded for, which kinds of pixel exist, and what we fixed by hand. In all of them the same grid and rules run on the four input cases, and we chose the goal, XOR. Open one to see the details.</p>
+  <details><summary><b>1. REINFORCE</b> <span>Two generator networks, trained together. No solution found.</span></summary><dl>
+    <dt>Actor</dt><dd>Two networks that take no input; each turns a learned vector into probabilities. A convolutional decoder produces the grid, and a transformer (2 layers, 4 heads, width 128) produces the rules. Trained with REINFORCE and a running-average baseline, one episode per update. The default run trains only the grid, without rules; <code>default_session.json</code> trains both.</dd>
+    <dt>Action space</dt><dd>Everything at once, in a single shot: one of 13 tokens for each of the 16&times;16 pixels, and 64 rules, each a 3&times;3 pattern before and a 3&times;3 pattern after (18 tokens per rule).</dd>
+    <dt>Reward</dt><dd>A sum of many terms. <b>Looks:</b> a weighted score of what the layout should look like (one output, inputs near the truth values, neuron sizes, synapses beside neurons and so on), minus large penalties for too many or too few of some pixels. <b>Function:</b> at each step up to 5 for truth values at the output, where a wrong one counts half, and 10 when all four cases turn right in the same step. Small extras for signals that move to the right and for layouts that change little between episodes.</dd>
+    <dt>Vocabulary</dt><dd>13 tokens: <code>IGNORE</code>, <code>EMPTY</code>, <code>TRUE</code>, <code>FALSE</code>, <code>INTERMEDIATE_TRUTH_VALUE</code>, <code>INPUT_NEURON</code>, <code>HIDDEN_NEURON_1</code> to <code>4</code> (only the first may appear in the grid by default), <code>SYNAPSE</code>, <code>OUTPUT_NEURON</code>, <code>VERTICAL_BOUNDARY</code>. <code>IGNORE</code> is an ordinary token here, not a wildcard.</dd>
+    <dt>Hardcoded</dt><dd>The two truth values, in neighbouring pixels; 16 time steps; a bias towards empty pixels at the start; a seven-stage curriculum that says which tokens are allowed and which looks are rewarded. Rules that create a truth value or an output from nothing are removed.</dd>
+    <dt>Code</dt><dd><code>train.py</code></dd>
+  </dl></details>
+  <details><summary><b>2. Evolved circuits</b> <span>Evolution of neurons and wiring. 34 of 44 attempts.</span></summary><dl>
+    <dt>Actor</dt><dd>No neural network. An evolutionary search mutates circuits and keeps the best of each kind in an archive, sorted by what their hidden neurons compute and how many cases are right.</dd>
+    <dt>Action space</dt><dd>Mutations: add, move, retype or remove a hidden neuron (at most 4); add, remove or re-route a connection (at most 14); add, change, reorder or delete a rule (at most 20).</dd>
+    <dt>Reward</dt><dd>Right cases&nbsp;/&nbsp;4, plus 0.3 &times; the share of tissue that signals reach, plus 0.25 for each hidden neuron that XOR depends on (at most two count, and only once all four cases are right). Small costs for wiring, rules, idle neurons and connections that could not be drawn.</dd>
+    <dt>Vocabulary</dt><dd>11 of the tokens above, without <code>INTERMEDIATE_TRUTH_VALUE</code> and <code>VERTICAL_BOUNDARY</code>. <code>IGNORE</code> is now a wildcard. Signals are the tokens <code>TRUE</code> and <code>FALSE</code> themselves.</dd>
+    <dt>Hardcoded</dt><dd>A router that draws each axon as a shortest path; 3&times;3 neurons that fire as one unit, once, after all inputs have arrived; axons that only hear their own neuron; synapses that only copy; every neuron type a threshold unit; inputs in the left half, output in the right third. Because neurons fired as units, this was not a true pixel automaton.</dd>
+    <dt>Code</dt><dd><a href="https://github.com/adamcatto/CA_teleological_evolution/tree/1472aa7"><code>1472aa7</code></a> (an earlier version, no longer in the code)</dd>
+  </dl></details>
+  <details><summary><b>3. Evolved pixels and 3x3 rules</b> <span>Evolution of raw pixels and local rules. 6 of 32 attempts.</span></summary><dl>
+    <dt>Actor</dt><dd>No neural network. The same kind of evolutionary search, now on the 16&times;16 grid itself and a list of rules.</dd>
+    <dt>Action space</dt><dd>Mutations: paint or erase a synapse pixel, draw or erase a wire, add, move, recolour or erase a block of neuron pixels, move input pixels; add, change, reorder or delete a rule (at most 32, each with all its rotations and reflections).</dd>
+    <dt>Reward</dt><dd>Right cases&nbsp;/&nbsp;4, plus 0.3 &times; the share of tissue that signals reach, plus 0.3 once any wire or output pixel holds XOR, plus 0.25 for each hidden neuron that is needed and combines signals (at most two). Small costs for unneeded neurons, pixels, rules and signals that run backwards.</dd>
+    <dt>Vocabulary</dt><dd>The same 11 tokens as in 2. A pixel that receives a truth value keeps it, so <code>TRUE</code> and <code>FALSE</code> spread over the tissue.</dd>
+    <dt>Hardcoded</dt><dd>The two truth values, in neighbouring pixels with input pixels around them; hidden neurons as solid blocks of at least 3&times;3 that do not touch; one output pixel in the right quarter. A rule changes one pixel; inputs and synapses may only copy; hidden and output pixels must act as threshold functions.</dd>
+    <dt>Code</dt><dd><a href="https://github.com/adamcatto/CA_teleological_evolution/tree/8a0c07c"><code>8a0c07c</code></a> (an earlier version, no longer in the code)</dd>
+  </dl></details>
+  <details><summary><b>4. Evolved particles</b> <span>Evolution of axons and particle rules. 37 of 64 attempts.</span></summary><dl>
+    <dt>Actor</dt><dd>No neural network. An evolutionary search with an archive sorted by the answers a grid gives, how often its particles meet, and how many neurons it has.</dd>
+    <dt>Action space</dt><dd>Mutations: draw, erase, re-route or shift axon pixels, move the output, add, move, retype or erase a hidden neuron; add, delete, reorder or change a rule (at most 24). A rule is one of six kinds: leave the input, move, change type, merge, wait, read out.</dd>
+    <dt>Reward</dt><dd>Right cases&nbsp;/&nbsp;4. For each case small amounts (up to 0.06 each) for particles that approach each other and merge, and that approach and reach the output. Once all four cases are right, 0.25 for each hidden neuron that XOR depends on (at most two), minus 0.05 for each other one. Small costs for pixels, rules and steps.</dd>
+    <dt>Vocabulary</dt><dd>17 tokens: those of 1 without <code>INTERMEDIATE_TRUTH_VALUE</code>, plus <code>PARTICLE_1</code> to <code>4</code> and <code>SYNAPSE_RECOVERING</code>, an axon pixel that a particle has just left. All four types of hidden neuron are used.</dd>
+    <dt>Hardcoded</dt><dd>The six kinds of rule, none of which can copy anything; the places of the two inputs, with a marker pixel above each; the shape of a hidden neuron (4&times;4 without corners); axons one pixel wide, drawn as shortest paths; output in the lower quarter; used axon pixels recover for one step.</dd>
+    <dt>Code</dt><dd><code>evolve.py</code></dd>
+  </dl></details>
+  <details><summary><b>5. RL from a blank grid</b> <span>A network draws axons and writes rules. 64 of 64 runs.</span></summary><dl>
+    <dt>Actor</dt><dd>One small network: 387 on/off inputs, one hidden layer of 64 units, 56 outputs for choices and one that estimates the reward (28,602 weights). It sees the 5&times;5 pixels around its pen and the pen&rsquo;s place, or the situation and the laws so far. Trained with PPO.</dd>
+    <dt>Action space</dt><dd>One choice at a time. <b>Pen:</b> move to one of 8 neighbours, put a hidden neuron on one of 8 sides (then pick one of 4 types), or make this pixel the output. <b>Laws</b>, asked for only when a situation comes up: which particle a truth value becomes, what happens at the output, when two particles meet and beside a neuron, whether to move on, and which way to turn at a fork.</dd>
+    <dt>Reward</dt><dd>Right cases&nbsp;/&nbsp;4, given once at the end. Nothing else is rewarded, apart from PPO&rsquo;s usual small bonus for staying random.</dd>
+    <dt>Vocabulary</dt><dd>The same 17 tokens as in 4.</dd>
+    <dt>Hardcoded</dt><dd>The physics and limits of 4. The pen starts at each input in turn, so axons are always connected lines; hidden neurons (at most 4) come ready-made and always beside an axon; the order of the rules is fixed.</dd>
+    <dt>Code</dt><dd><code>learn.py</code></dd>
+  </dl></details>
+  <details><summary><b>6. RL perceptron</b> <span>A network places neurons and grows axons. Strict layers 20 of 20 runs, relaxed 14 of 20.</span></summary><dl>
+    <dt>Actor</dt><dd>One small network: 469 on/off inputs, one hidden layer of 64 units, 73 outputs for choices and one that estimates the reward (34,955 weights). It sees the pixels around the growing tip, where the neurons are, what is connected so far, and the laws. Trained with PPO, and again on some of its 128 best episodes.</dd>
+    <dt>Action space</dt><dd>One choice at a time. <b>Neurons:</b> row, column and one of 3 types for each. <b>Axons:</b> the side they leave from, then a move to one of 8 neighbours, a branch, or the output; at each contact, exciting or inhibiting. <b>Laws:</b> which particle TRUE and FALSE become, a threshold of 0, 1 or 2 for each neuron type, and how the output is read.</dd>
+    <dt>Reward</dt><dd>Three parts, given once at the end: neurons that have an input and an output, hidden neurons that tell different things, and right answers. The weights are 0.5, 0.3 and 0.2 with strict layers and 0.2, 0.5 and 0.3 in the relaxed version. For right answers, four cases count 1 (half if a neuron is unconnected), three count 0.1 (strict) or 0.25 (relaxed), two or fewer count 0.</dd>
+    <dt>Vocabulary</dt><dd>26 tokens. New are <code>NUCLEUS</code>, <code>EXCITING</code>, <code>INHIBITING</code> and <code>HILLOCK</code>, each in three states: empty, holding an excited particle, holding a quiet one. Only two particles (excited, quiet) and three neuron types remain.</dd>
+    <dt>Hardcoded</dt><dd>Exactly four hidden neurons and one output neuron, stamped as ready-made 3&times;3 bodies at least 6 pixels apart; neurons that wait for all inputs and fire on a threshold; copying only where an axon forks; at most 4 branches, and those that lead nowhere are removed; no direct link from an input to the output neuron; the input places; output in the lower quarter. With strict layers, also which layer may connect to which.</dd>
+    <dt>Code</dt><dd><code>perceptron.py</code></dd>
+  </dl></details>
+  <details><summary><b>7. RL that paints every pixel</b> <span>A network paints the whole grid. Still being tested.</span></summary><dl>
+    <dt>Actor</dt><dd>One network: 1,271 on/off inputs, one hidden layer of 64 units plus direct links from inputs to outputs, 86 outputs for choices and one that estimates the reward (197,553 weights). It sees the 5&times;5 pixels around its pen and the signals they carry, where the nuclei are, the direction of the nearest synapse that still waits and of the output, its progress, and the laws. Trained with PPO.</dd>
+    <dt>Action space</dt><dd>One choice at a time, for 300 moves of a pen. <b>Paint</b> the pixel under the pen with one of 10 kinds of pixel, or leave it. <b>Move</b> to one of 8 neighbours, stay, or jump to any row and column. <b>Laws:</b> the same seven as in 6.</dd>
+    <dt>Reward</dt><dd>After each painted pixel, the change in a score. The score adds up <b>shape</b> (complete neurons, set apart, thin axons), <b>wiring</b> (neurons that hear two different things and have an axon), <b>function</b> (two neurons that combine A and B in ways that XOR can be made from, a third that hears both, a neuron that computes XOR) and <b>the answer</b> at the output (1 for three right cases, 20 for four). All weights are in <code>Rewards</code> in <code>backend/neural/painter.py</code>.</dd>
+    <dt>Vocabulary</dt><dd>The 26 tokens of 6. The pen has ten: <code>EMPTY</code>, three types of neuron body, <code>NUCLEUS</code>, <code>EXCITING</code>, <code>INHIBITING</code>, <code>HILLOCK</code>, <code>SYNAPSE</code> (axon) and the input marker.</dd>
+    <dt>Hardcoded</dt><dd>Three pixels: the two inputs and the output. Also the physics of 6 and the size of the grid (24&times;24). No neuron or axon is ever drawn for the network, but the rewards describe much of the design, including how many neurons there should be (five).</dd>
+    <dt>Code</dt><dd><code>paint.py</code></dd>
+    <dt>Note</dt><dd>This describes the version on <code>main</code>. Later runs, not merged yet, choose the laws after painting, allow six neurons and use corrected rewards.</dd>
+  </dl></details>
+  <p class="cap">The success rates are not a ranking: the physics, the definition of success and the amount of help differ.</p>
+</section>
+
 <section>
   <h2>What it means</h2>
   <h3>A toy version of the fine-tuning question.</h3>
