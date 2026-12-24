@@ -7,7 +7,7 @@
 <meta name="description" content="Only three pixels are fixed: the two inputs and the output. A network paints everything else with a pen, one pixel at a time, and then chooses the laws. This is the version closest to &ldquo;from nothing&rdquo;, and the hardest: one of four runs got there.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@500;700&family=Literata:opsz,wght@7..72,400;7..72,600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="../../style.css">
+<link rel="stylesheet" href="../../katex/katex.min.css"><link rel="stylesheet" href="../../style.css">
 </head>
 <body class="method">
 <canvas id="axon" aria-hidden="true"></canvas>
@@ -19,19 +19,20 @@
 </header>
 
 <nav class="toc" aria-label="Contents">
-  <div><h2>On this page</h2><ol><li><a href="#glance">At a glance</a></li><li><a href="#watch">Painted grids at work</a></li><li><a href="#why">The idea</a></li><li><a href="#works">How it works</a></li><li><a href="#results">Results</a></li><li><a href="#failed">What failed first</a></li><li><a href="#trials">The initial grids, trial after trial</a></li><li><a href="#limits">What is built in</a></li><li><a href="#run">Run it</a></li></ol></div>
-  <div><h2>All methods</h2><ol><li><a href="../reinforce/">REINFORCE</a></li><li><a href="../circuits/">Evolved circuits</a></li><li><a href="../pixels/">Evolved pixels and 3&times;3 rules</a></li><li><a href="../particles/">Evolved particles</a></li><li><a href="../blank-grid/">RL from a blank grid</a></li><li><a href="../perceptron/">RL perceptron</a></li><li><b aria-current="page">RL that paints every pixel</b></li></ol></div>
+  <div><h2>On this page</h2><ol><li><a href="#glance">At a glance</a></li><li><a href="#watch">Painted grids at work</a></li><li><a href="#why">The idea</a></li><li><a href="#works">State and laws</a></li><li><a href="#actions">Actions, as mappings</a></li><li><a href="#reward">The reward</a></li><li><a href="#network">The network</a></li><li><a href="#learning">The learning rule</a></li><li><a href="#fixed">What is hardcoded</a></li><li><a href="#results">Results</a></li><li><a href="#failed">What failed first</a></li><li><a href="#trials">The initial grids, trial after trial</a></li><li><a href="#run">Run it</a></li></ol></div>
+  <div><h2>All methods</h2><ol><li><a href="../reinforce/">REINFORCE</a></li><li><a href="../circuits/">Evolved circuits</a></li><li><a href="../pixels/">Evolved pixels and 3&times;3 rules</a></li><li><a href="../particles/">Evolved particles</a></li><li><a href="../blank-grid/">RL from a blank grid</a></li><li><a href="../perceptron/">RL perceptron</a></li><li><b aria-current="page">RL that paints every pixel</b></li></ol><p class="also"><a href="../">Definitions</a><br><a href="../../sitemap/">Sitemap</a></p></div>
 </nav>
 
 <section id="glance">
   <h2>At a glance</h2>
   <dl>
     <dt>Result</dt><dd>One of four runs solves XOR (seed 41), after 136,000 grids. The other three stop one step before, with three of four cases right.</dd>
-    <dt>Actor</dt><dd>One network: 1,404 on/off inputs, one hidden layer of 64 units plus direct links from inputs to outputs, 86 outputs for choices and one that estimates the reward (217,636 weights). It sees the 5&times;5 pixels around its pen and the signals they carry, where the nuclei are, the direction of the nearest synapse that still waits and of the output, and its progress. When it chooses the laws, it sees how the neurons are wired. Trained with PPO.</dd>
-    <dt>Action space</dt><dd>One choice at a time, for 300 moves of a pen. <b>Paint</b> the pixel under the pen with one of 10 kinds of pixel, or leave it. <b>Move</b> to one of 8 neighbours, stay, or jump to any row and column. <b>Laws:</b> the same seven as for the <a href="../perceptron/#glance">perceptron</a>, after the last move.</dd>
-    <dt>Reward</dt><dd>After each painted pixel, the change in a score. The score adds up <b>shape</b> (complete neurons, set apart, thin axons), <b>wiring</b> (neurons that hear two signals they can combine and have an axon), <b>function</b> (two neurons that combine A and B in ways that XOR can be made from, a third that hears both, a neuron that computes XOR) and <b>the answer</b> at the output (1 for three right cases, 20 for four). Until the laws are chosen, the score assumes the best ones. All weights are in <code>Rewards</code> in <code>backend/neural/painter.py</code>.</dd>
-    <dt>Vocabulary</dt><dd>The 26 tokens of the <a href="../perceptron/#glance">perceptron</a>. The pen has ten: <code>EMPTY</code>, three types of neuron body, <code>NUCLEUS</code>, <code>EXCITING</code>, <code>INHIBITING</code>, <code>HILLOCK</code>, <code>SYNAPSE</code> (axon) and the input marker.</dd>
-    <dt>Hardcoded</dt><dd>Three pixels: the two inputs and the output. Also the physics of the <a href="../perceptron/#works">perceptron</a> and the size of the grid (24&times;24). No neuron or axon is ever drawn for the network, but the rewards describe much of the design, including how many neurons are paid for (up to six).</dd>
+    <dt>Find</dt><dd>a policy \(\pi_\theta\) that paints a grid \(g\in\Sigma^{24\times24}\) pixel by pixel and then chooses seven laws \(\ell\)</dd>
+    <dt>Chooser</dt><dd>one network \(\mathbb R^{1404}\to\mathbb R^{64}\to\mathbb R^{87}\) with direct links, 217,636 weights</dd>
+    <dt>Actions</dt><dd>PAINT (11), MOVE (10), ROW and COLUMN (24 each), then the laws</dd>
+    <dt>Reward</dt><dd>\(r_t=S(s_{t+1})-S(s_t)\), the change in a score \(S\) of the grid</dd>
+    <dt>Learning</dt><dd>PPO, 256 episodes per round</dd>
+    <dt>Given</dt><dd>three pixels, the physics of the <a href="../perceptron/#works">perceptron</a>, and the score \(S\)</dd>
   </dl>
 </section>
 
@@ -64,39 +65,81 @@
 </section>
 
 <section id="works">
-  <h2>How it works</h2>
-  <h3>One episode</h3>
-  <ol>
-    <li>The grid is blank except for the two inputs and the output.</li>
-    <li>A pen makes 300 moves. In each it first paints the pixel under it with one of ten kinds of pixel, or leaves it. It can paint over what is there.</li>
-    <li>Then it moves to one of the eight neighbours, stays, or jumps to any row and column.</li>
-    <li>After the last move the network chooses seven laws: which particle true and false become, the threshold of each type of neuron, and how the output is read (two each for truth values and output, three thresholds).</li>
-  </ol>
-  <p>The network has 217,636 weights. It sees the 5&times;5 pixels around the pen and the signals they carry, where the nuclei are, the direction of the output and of the nearest synapse that still waits for a signal, and how far along it is.</p>
-  <h3>Reward</h3>
-  <p>An untrained network paints scattered pixels in which no signal goes anywhere, so credit for right answers alone would give it nothing to learn from. Instead it is paid, after each pixel, for the change in a score that describes what a working circuit looks like. As long as the laws are open, the score assumes the best ones for the grid.</p>
-  <div class="wide"><table><thead><tr><th>What the score counts</th><th>Weight</th></tr></thead><tbody>
-  <tr><td>Shape: complete neurons, up to six and set apart; thin axons; no stray pixels</td><td>up to about 6 for each neuron</td></tr>
-  <tr><td>The marker above each input, without which the input stays where it is</td><td>0.5</td></tr>
-  <tr><td>A neuron that hears two signals it can combine</td><td>5</td></tr>
-  <tr><td>A neuron with an axon of its own, at least four pixels long</td><td>1</td></tr>
-  <tr><td>A synapse at which nothing arrives</td><td>&minus;1</td></tr>
-  <tr><td>A neuron that depends on both A and B; a second one that fits it</td><td>4.4 each</td></tr>
-  <tr><td>Each different thing that is said</td><td>1</td></tr>
-  <tr><td>Two neurons from which one more could make XOR</td><td>8</td></tr>
-  <tr><td>A neuron that hears exactly these two</td><td>20</td></tr>
-  <tr><td>A neuron that computes XOR</td><td>14</td></tr>
-  <tr><td>The output hears a neuron</td><td>4</td></tr>
-  <tr><td>Three right answers at the output; four</td><td>1; 20</td></tr></tbody></table></div>
-  <h3>How it learns</h3>
-  <ol>
-    <li>The network paints 256 grids without changing. That is at least 600 decisions for each, and two more for each jump.</li>
-    <li>Each decision gets credit for the changes in the score that follow it, the near ones more than the far ones, compared with what the network had expected.</li>
-    <li>PPO goes through all decisions three times in groups of 4,096, with one Adam step for each group. A bonus for staying random falls after 300 rounds.</li>
-    <li>Only the network is carried over. Every grid is saved to disk, but none is learned from again.</li>
-    <li>The run is finished when 95% of the grids are right five times in a row, and given up after 256,000 grids.</li>
+  <h2>State and laws</h2>
+  <p>The grid, the 26 tokens, the time step \(x_{t+1}(c)=\Phi_\ell(W_c(x_t))\) and the seven laws \(\ell=(\lambda(T),\lambda(F),\theta_1,\theta_2,\theta_3,\omega(+),\omega(-))\) are those of the <a href="../perceptron/#works">perceptron</a>. The pen has a palette \(\mathcal P\subset\Sigma\) of ten:</p>
+  <ul class="tokens" data-tokens="bghisvy|kf" data-net></ul>
+  <div class="def"><p><b>State.</b> \(s=(g,\,p,\,k,\,\ell)\): the grid so far, the pen&rsquo;s place \(p\in\Lambda\), the number \(k\) of moves so far, and the laws chosen. At the start \(g\) is blank except for the three fixed pixels, and \(p\) is random.</p></div>
+  <div class="def"><p><b>A neuron is not a thing here.</b> Nothing in the state says &ldquo;neuron&rdquo;. A nucleus with a ring around it works as one because of what \(\Phi_\ell\) does with these windows, wherever they were painted:</p>
+  <div class="rules"><div data-win="hvhhshh|h" data-net><p>works: synapse, nucleus, hillock</p></div><div data-win="hvhhshhhh" data-net><p>does nothing: no hillock, so no axon hears it</p></div><div data-win="hhhhshh|h" data-net><p>does nothing: no synapse, so nothing arrives</p></div></div></div>
+</section>
+
+<section id="actions">
+  <h2>Actions, as mappings</h2>
+  <p>For 300 rounds the network paints and then moves. No action is ever forbidden.</p>
+  <div class="wide"><table><thead><tr><th>Decision</th><th>Options</th><th>Mapping</th></tr></thead><tbody>
+  <tr><td>PAINT</td><td>10 tokens</td><td>\(g^\prime(p)=\sigma\) for \(\sigma\in\mathcal P\), unless \(p\) is one of the fixed pixels</td></tr>
+  <tr><td>PAINT, keep</td><td>1</td><td>\(g^\prime=g\)</td></tr>
+  <tr><td>MOVE, 0 to 7</td><td>8</td><td>\(p^\prime=\operatorname{clip}(p+\delta_d,\,0,\,23)\)</td></tr>
+  <tr><td>MOVE, jump</td><td>1</td><td>then ROW and COLUMN: \(p^\prime=(y,x)\), 24 options each</td></tr>
+  <tr><td>MOVE, stay</td><td>1</td><td>\(p^\prime=p\)</td></tr>
+  <tr><td>seven laws, at the end</td><td>2, 2, 3, 3, 3, 2, 2</td><td>\(\ell^\prime=\ell\) with one more entry</td></tr></tbody></table></div>
+  <p>Moving does not draw. In methods 5 and 6 a move was also a pixel of axon, \(p^\prime=p+\delta_d\) and \(g^\prime(p^\prime)=X\). Here the two are separate, so an axon is connected only if the network makes it so.</p>
+  <div class="pairs">
+    <div data-crop="painter 8 8 4"><b>Paint</b>: one pixel under the pen</div>
+    <div data-crop="painter 9 9 4"><b>Move</b>: only the pen changes</div>
+    <div data-crop="painter 13 15 11" data-at="11 12"><b>Jump</b>: MOVE, ROW and COLUMN</div>
+  </div>
+  <figure><div data-episode="painter" data-start="40"></div><figcaption>One episode of the trained network (seed 41), drawn at random from its probabilities as in training: 648 decisions about pixels and pen, then the seven laws. The curve is the score \(S\), and the reward of a decision is the step it makes on this curve.</figcaption></figure>
+</section>
+
+<section id="reward">
+  <h2>The reward</h2>
+  <p>The reward is the change of a score, so the rewards of an episode add up to the score at its end:</p>
+\[ r_t=S(g_{t+1},\ell_{t+1})-S(g_t,\ell_t),\qquad \sum_t r_t=S(g_T,\ell_T)-S(g_0,\ell_0) \]
+\[ \begin{aligned} S(g,\ell)=\ &\underbrace{\textstyle\sum_{c}\varsigma(c)}_{\text{shape}}+0.5\,\mu+\underbrace{5\,\phi-d+a}_{\text{wiring}}+\underbrace{4.4\,k+D+F}_{\text{function}}+20\,j+\underbrace{4\,o+Q}_{\text{answer}} \end{aligned} \]
+  <div class="wide"><table><thead><tr><th>Term</th><th>Meaning</th></tr></thead><tbody>
+  <tr><td>\(\varsigma(c)\)</td><td>shape of pixel \(c\) in its window. A nucleus: \(2(0.4+1.2\,r+0.2\,[K]+0.2\,[\text{synapse}]+[\text{complete}]-\dots)\), \(r\) the filled share of its ring, minus 2 for every other nucleus within 5 pixels. Axon: \(-0.005\), and \(-0.1\) if alone or for each 2×2 block. Pixels that belong to no neuron: \(-0.2\); at the edge: \(-0.3\)</td></tr>
+  <tr><td>\(\mu\)</td><td>input markers in place, 0 to 2</td></tr>
+  <tr><td>\(\phi\)</td><td>\(\sum_j\phi_j\) over at most six neurons; \(\phi_j\in[0,1]\) says how far neuron \(j\) hears two signals it can combine, and works</td></tr>
+  <tr><td>\(d\)</td><td>synapses at which nothing arrives</td></tr>
+  <tr><td>\(a\)</td><td>\(\sum_j\min(\text{length of its axon},4)/4\)</td></tr>
+  <tr><td>\(k\)</td><td>neurons that depend on both A and B: 1 for the first, 2 if XOR can be made from a pair of them, 3 if one computes XOR</td></tr>
+  <tr><td>\(D\)</td><td>number of different functions that are not constant</td></tr>
+  <tr><td>\(F\)</td><td>with the best neuron right in 3 cases: \(1\), or \(9\) if there is such a pair. With one that computes XOR: \(22\)</td></tr>
+  <tr><td>\(j\)</td><td>in \([0,1]\): how far some neuron hears exactly this pair. Being near counts in part</td></tr>
+  <tr><td>\(o\)</td><td>in \([0,1]\): the output hears a neuron. Being near counts in part</td></tr>
+  <tr><td>\(Q\)</td><td>answers at the output: \(1\) for three right, \(20\) for four (\(10\) while a synapse still waits)</td></tr></tbody></table></div>
+  <p>While laws are open, \(S\) assumes the best ones: \(S(g,\ell)=\max_{\ell^\prime\supseteq\ell}\) of the terms that depend on them. All weights are in <code>Rewards</code> in the code. An untrained network paints scattered pixels in which no signal goes anywhere, so credit for right answers alone would give it nothing to learn from.</p>
+</section>
+
+<section id="network">
+  <h2>The network</h2>
+  <figure><div data-arch="painter"></div><figcaption>The network of this method. The dashed line stands for direct links from every input to every output. Bars as in <a href="../blank-grid/#network">RL from a blank grid</a>.</figcaption></figure>
+\[ \pi_\theta(\cdot\mid s)=\operatorname{softmax}\big(V\max(0,Wx+b)+Dx\big),\qquad x\in\{0,1\}^{1404} \]
+  <p>The network does not see the whole grid. It sees the 5×5 pixels around the pen and the signals they carry, where the nuclei are, and the way to the nearest synapse that waits, to one that could use the signal at hand, and to the output. For the laws it sees how the neurons are wired.</p>
+</section>
+
+<section id="learning">
+  <h2>The learning rule</h2>
+  <p>Rewards come all the time, so credit is discounted (generalised advantage estimation, \(\gamma=0.99,\ \lambda=0.92\)):</p>
+\[ \Delta_t=r_t+\gamma V(s_{t+1})-V(s_t),\qquad R_t=V(s_t)+\sum_{i\ge0}(\gamma\lambda)^i\,\Delta_{t+i} \]
+  <p>With these \(R_t\) the PPO loss is that of <a href="../blank-grid/#learning">RL from a blank grid</a>, with \(c_V=1\). The bonus for staying random \(c_H\) falls from 0.08 to 0.02 after 300 rounds. It is 2.5 times larger for jumps and half as large for laws.</p>
+  <ol class="flow">
+    <li><b>Paint</b>256 grids with fixed weights, at least 607 decisions each</li>
+    <li><b>Test</b>stop if 95% are right, five times in a row</li>
+    <li><b>Credit</b>\(R_t\) and \(\hat A_t\) for every decision</li>
+    <li><b>Learn</b>3 passes in groups of 4,096, one Adam step each, rate \(10^{-3}\)</li>
+    <li><b>Forget</b>everything but the weights; back to 1. Give up after 256,000 grids</li>
   </ol>
   <p>The score is worked out from the wiring, which is fast. Grids that count as solutions are also run in the reference automaton.</p>
+</section>
+
+<section id="fixed">
+  <h2>What is hardcoded</h2>
+  <div class="beside" data-fixed="painter"></div>
+  <p>Three pixels: the two inputs and the output. No piece is ready-made, no region is closed and no option is forbidden.</p>
+  <p>What we took out of the actions we had to put into the reward. The network is never handed a neuron or an axon, but \(S\) tells it, pixel by pixel, that something with the shape and the connections of one is worth having. The help has not disappeared. It has become advice instead of a building block, and the network has to work out how to follow it.</p>
+  <p>Also given: the physics \(\Phi_\ell\), the size of the grid and what the network can see.</p>
 </section>
 
 <section id="results">
@@ -141,12 +184,6 @@
   <figure><video controls muted playsinline preload="none" width="1280" height="720" poster="../../plasticity/painter.jpg" src="../../plasticity/painter.mp4"></video><figcaption>From coloured noise to neurons, then axons, then a circuit that is right in three of four cases for a long time. Only the last part of the run solves XOR. Seed 41: 136,448 initial grids; number 129,991 is the first that solves XOR.</figcaption></figure>
 </section>
 
-<section id="limits">
-  <h2>What is built in</h2>
-  <p>What we took out of the moves we had to put into the reward. The network is never handed a neuron or an axon, but it is told, pixel by pixel, that something with the shape and the connections of one is worth having. The help has not disappeared. It has become advice instead of a building block, and the network has to work out how to follow it.</p>
-  <p>The physics, the size of the grid and what the network can see are also given.</p>
-</section>
-
 <section id="run">
   <h2>Run it</h2>
 <pre><code>pip install -r requirements-evolve.txt
@@ -155,7 +192,9 @@ python paint.py --seed 41       # about 40 minutes on one core; saves every grid
 </section>
 
 <nav class="turn" aria-label="Previous and next method"><a rel="prev" href="../perceptron/">&larr; 6. RL perceptron</a></nav>
+<nav class="foot" aria-label="Site"><a href="../../">Start</a><a href="../">Definitions</a><a href="../reinforce/">1. REINFORCE</a><a href="../circuits/">2. Evolved circuits</a><a href="../pixels/">3. Evolved pixels and 3&times;3 rules</a><a href="../particles/">4. Evolved particles</a><a href="../blank-grid/">5. RL from a blank grid</a><a href="../perceptron/">6. RL perceptron</a><a href="../painter/">7. RL that paints every pixel</a><a href="../../sitemap/">Sitemap</a><a href="https://github.com/adamcatto/CA_teleological_evolution">Code</a></nav>
 </main>
 <script src="../../data.js"></script><script src="../../grid.js"></script><script src="../method.js"></script>
+<script src="../../katex/katex.min.js"></script><script src="../../katex/auto-render.min.js"></script><script src="../formal.js"></script><script src="../diagrams.js"></script>
 </body>
 </html>

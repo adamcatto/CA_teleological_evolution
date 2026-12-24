@@ -1,9 +1,108 @@
 <!DOCTYPE html>
 <html lang="en">
+<head>
 <meta charset="utf-8">
-<title>All methods</title>
-<meta http-equiv="refresh" content="0; url=../#approaches">
-<link rel="canonical" href="../#approaches">
-<p><a href="../#approaches">All methods</a></p>
-<ol><li><a href="reinforce/">REINFORCE</a></li><li><a href="circuits/">Evolved circuits</a></li><li><a href="pixels/">Evolved pixels and 3&times;3 rules</a></li><li><a href="particles/">Evolved particles</a></li><li><a href="blank-grid/">RL from a blank grid</a></li><li><a href="perceptron/">RL perceptron</a></li><li><a href="painter/">RL that paints every pixel</a></li></ol>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Definitions: finding a cellular automaton that computes XOR</title>
+<meta name="description" content="Formal definitions: grid, laws, time step, input cases, goal, and the two ways to search for a beginning.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@500;700&family=Literata:opsz,wght@7..72,400;7..72,600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../katex/katex.min.css"><link rel="stylesheet" href="../style.css">
+</head>
+<body class="method">
+<canvas id="axon" aria-hidden="true"></canvas>
+<main>
+<header>
+  <p class="up"><a href="../">Fix the end. Find the beginning.</a> Definitions</p>
+  <h1>Definitions</h1>
+  <p class="lede">What a grid, a law, a run and a solution are, and what it means to search for one. The pages of the seven methods use this notation.</p>
+</header>
+
+<nav class="toc" aria-label="Contents">
+  <div><h2>On this page</h2><ol><li><a href="#grid">The grid</a></li><li><a href="#laws">Laws</a></li><li><a href="#goal">The end that is fixed</a></li><li><a href="#search">Two ways to find a beginning</a></li><li><a href="#table">The methods, formally</a></li><li><a href="#given">What is given, limited and found</a></li></ol></div>
+  <div><h2>The methods</h2><ol><li><a href="reinforce/">REINFORCE</a></li><li><a href="circuits/">Evolved circuits</a></li><li><a href="pixels/">Evolved pixels and 3&times;3 rules</a></li><li><a href="particles/">Evolved particles</a></li><li><a href="blank-grid/">RL from a blank grid</a></li><li><a href="perceptron/">RL perceptron</a></li><li><a href="painter/">RL that paints every pixel</a></li></ol><p class="also"><a href="../sitemap/">Sitemap</a></p></div>
+</nav>
+
+<section id="grid">
+  <h2>The grid</h2>
+  <p>Let \(\Lambda=\{0,\dots,n-1\}^2\) be a square of places \(c=(y,x)\), row first, and \(\Sigma\) a finite set of tokens, the <em>vocabulary</em>. A <em>grid</em> is a mapping</p>
+\[ g:\Lambda\to\Sigma,\qquad g\in\Sigma^{\Lambda}. \]
+  <p>\(n\) is 16, 20 or 24, and \(\Sigma\) has 11 to 26 tokens, depending on the method. These are all of them, with the symbols used on these pages:</p>
+  <ul class="tokens" data-tokens="abcdefghijklmnopqrstuvwxyz{|}~"></ul>
+  <p>The <em>window</em> at \(c\) is the 3×3 piece of the grid around it, \(W_c(g)=(g(c+\delta))_{\delta\in\{-1,0,1\}^2}\). It is all that a pixel ever knows.</p>
+</section>
+
+<section id="laws">
+  <h2>Laws</h2>
+  <p>Write \(\Sigma_*=\Sigma\cup\{*\}\). A <em>law</em> is a pair of windows</p>
+\[ \rho=(p,q),\qquad p,q\in\Sigma_*^{3\times3}. \]
+  <p>It <em>fits</em> at \(c\) if \(p(\delta)\in\{*,\,g(c+\delta)\}\) for all nine \(\delta\). Then it writes \(q(\delta)\) at \(c+\delta\) wherever \(q(\delta)\ne*\). Pictures of laws show \(p\), an arrow and \(q\); a dot is \(*\):</p>
+  <div class="rules">
+    <div data-win="aaaanaaak>aaaaraaan"><p>a particle moves down to the right along an axon, and the place it leaves has to recover</p></div>
+    <div data-win="aaaanojaa>aaaapraaa"><p>two particles meet beside a neuron and become one</p></div>
+  </div>
+  <p>A list of laws \(L\) defines one time step \(F_L:\Sigma^\Lambda\to\Sigma^\Lambda\). The methods combine their laws in three ways:</p>
+  <div class="wide"><table><thead><tr><th>Time step</th><th>Definition</th><th>Methods</th></tr></thead><tbody>
+  <tr><td>one law after the other</td><td>\(F_L=\rho_m\circ\dots\circ\rho_1\), each on the grid that the one before it left</td><td>1, 3</td></tr>
+  <tr><td>in turns, whole or not at all</td><td>all laws look at \(x_t\); a match is skipped if one of its pixels was already written in this step</td><td>4, 5</td></tr>
+  <tr><td>all pixels at once</td><td>\(x_{t+1}(c)=\Phi_\ell(W_c(x_t))\) with a fixed function \(\Phi\) and a few open parameters \(\ell\)</td><td>6, 7 (and 2, except that a neuron is one unit)</td></tr></tbody></table></div>
+</section>
+
+<section id="goal">
+  <h2>The end that is fixed</h2>
+  <p>There are four input cases \(\kappa=(A,B)\in\{(T,F),(F,T),(T,T),(F,F)\}\). The same grid and the same laws are used for all of them. Only the two input pixels differ:</p>
+\[ x_0^\kappa=g\ \text{ with }A,B\text{ written at the inputs},\qquad x_{t+1}^\kappa=F_L(x_t^\kappa). \]
+  <p>Let \(o\) be the output pixel and \(x_{\text{end}}^\kappa\) the grid when nothing changes any more. The number of right cases is</p>
+\[ c(g,L)=\sum_{\kappa}\mathbf 1\big[x^\kappa_{\text{end}}(o)=A\oplus B\big]\in\{0,1,2,3,4\}. \]
+  <div class="def"><p><b>The problem.</b> Given \(\Sigma\), \(n\) and what a method fixes in advance, find a beginning \((g,L)\) with</p>
+  \[ c(g,L)=4. \]</div>
+  <p>This is the whole goal, stated only about the end. From method 4 on, no other truth value or particle may be left over either, so the answer is one pixel. In method 1 all four outputs have to be right in the same step.</p>
+  <p>The two input pixels never see the case number, and nothing on the grid says which case is running. Whatever tells the cases apart has to travel from the inputs.</p>
+</section>
+
+<section id="search">
+  <h2>Two ways to find a beginning</h2>
+  <h3>Evolution</h3>
+  <p>Methods 2 to 4 search in a set \(\mathcal G\) of genomes, each of which determines \((g,L)\). An <em>action</em> is a mutation \(\mu:\mathcal G\to\mathcal G\), and a fitness \(f:\mathcal G\to\mathbb R\) measures the result. The search keeps an archive \(\mathcal A\) that is divided into niches by a behaviour \(\beta(G)\), and repeats</p>
+\[ G\sim\mathcal A,\qquad G^\prime=\mu_k\circ\dots\circ\mu_1(G),\qquad G^\prime\text{ replaces a member }H\text{ of its niche }\beta(G^\prime)\text{ if }f(G^\prime)\ge f(H). \]
+  <p>A genome competes only with others that behave alike, so a grid that is wrong in an interesting way can survive.</p>
+  <h3>Reinforcement learning</h3>
+  <p>Methods 5 to 7 build one beginning step by step. This is a Markov decision process with states \(s\) (the unfinished grid, the pen, the laws so far), actions \(a\), and for each action a mapping \(T_a:s\mapsto s^\prime\). There is no chance in \(T_a\); chance is only in the choice of \(a\). A network with weights \(\theta\) gives the probabilities \(\pi_\theta(a\mid s)\), and learning maximises the expected return</p>
+\[ J(\theta)=\mathbb E_{\pi_\theta}\Big[\sum_t\gamma^t\,r_t\Big]. \]
+  <p>All three use PPO, written out in <a href="blank-grid/#learning">method 5</a>. Method 1 is the limiting case of a single action: the whole beginning is drawn at once, and REINFORCE makes good draws more likely.</p>
+  <h3>What is learned, and what is not</h3>
+  <p>Two kinds of network must not be confused. \(\pi_\theta\) is outside the grid. It has weights, it learns, and it is gone once \((g,L)\) is written down. What is on the grid has no weights and never learns. In methods 6 and 7 it is a perceptron made of pixels, whose synapses are \(+1\), \(-1\) or absent.</p>
+</section>
+
+<section id="table">
+  <h2>The methods, formally</h2>
+  <div class="wide"><table><thead><tr><th>Method</th><th>\(n\), \(|\Sigma|\)</th><th>A beginning is</th><th>An action is</th><th>Objective</th></tr></thead><tbody>
+  <tr><td><a href="reinforce/">1. REINFORCE</a></td><td>16, 13</td><td>\(g\), and 64 laws \((p,q)\) without \(*\)</td><td>one draw of everything, \(a\in\Sigma^{256+1152}\)</td><td>layout score \(+\sum_t r_t\)</td></tr>
+  <tr><td><a href="circuits/">2. Evolved circuits</a></td><td>20, 11</td><td>neurons, connections, \(\le20\) rules; \(g=D(V,E)\)</td><td>\(\mu:\mathcal G\to\mathcal G\)</td><td>\(f=\frac c4+0.3\ell+\dots\)</td></tr>
+  <tr><td><a href="pixels/">3. Evolved pixels and 3&times;3 rules</a></td><td>16, 11</td><td>\(g\) and \(\le32\) rules \((p,v)\)</td><td>\(\mu\) on pixels or rules</td><td>\(f=\frac c4+0.3\ell+\dots\)</td></tr>
+  <tr><td><a href="particles/">4. Evolved particles</a></td><td>24, 17</td><td>\(g\) and \(\le24\) rules of six kinds</td><td>\(\mu\) on axons, neurons or rules</td><td>\(f=\frac c4+0.06\sum_\kappa(\dots)+\dots\)</td></tr>
+  <tr><td><a href="blank-grid/">5. RL from a blank grid</a></td><td>24, 17</td><td>\(g\) and laws for the situations that occur</td><td>\(p^\prime=p+\delta_d,\ g^\prime(p^\prime)=X\); stamp; \(L^\prime=L\cup\{z\mapsto o\}\)</td><td>\(R=\frac c4\)</td></tr>
+  <tr><td><a href="perceptron/">6. RL perceptron</a></td><td>24, 26</td><td>\(g\) and \(\ell\in\{0,1\}^4\times\{0,1,2\}^3\)</td><td>place a neuron; grow, branch; sign; law</td><td>\(R=w_1\alpha+w_2\frac\delta4+w_3\rho(c)\)</td></tr>
+  <tr><td><a href="painter/">7. RL that paints every pixel</a></td><td>24, 26</td><td>\(g\) and \(\ell\), as in 6</td><td>\(g^\prime(p)=\sigma\); \(p^\prime=p+\delta_d\) or a jump; law</td><td>\(r_t=S(s_{t+1})-S(s_t)\)</td></tr></tbody></table></div>
+</section>
+
+<section id="given">
+  <h2>What is given, limited and found</h2>
+  <p>Every method fixes some of the beginning in advance. Black: fixed by us. Hatched: found, but only within limits or from ready-made pieces. White: found freely. The page of each method shows its column as a picture.</p>
+  <div class="wide"><table class="matrix"><thead><tr><th></th><th><a href="reinforce/" title="REINFORCE">1</a></th><th><a href="circuits/" title="Evolved circuits">2</a></th><th><a href="pixels/" title="Evolved pixels and 3&times;3 rules">3</a></th><th><a href="particles/" title="Evolved particles">4</a></th><th><a href="blank-grid/" title="RL from a blank grid">5</a></th><th><a href="perceptron/" title="RL perceptron">6</a></th><th><a href="painter/" title="RL that paints every pixel">7</a></th></tr></thead><tbody>
+  <tr><th>Places of the inputs</th><td class="G">G</td><td class="C">L</td><td class="G">G</td><td class="G">G</td><td class="G">G</td><td class="G">G</td><td class="G">G</td></tr>
+  <tr><th>Place of the output</th><td class="S">F</td><td class="C">L</td><td class="C">L</td><td class="C">L</td><td class="C">L</td><td class="C">L</td><td class="G">G</td></tr>
+  <tr><th>Shape of a neuron</th><td class="S">F</td><td class="G">G</td><td class="C">L</td><td class="G">G</td><td class="G">G</td><td class="G">G</td><td class="S">F</td></tr>
+  <tr><th>Number of neurons</th><td class="S">F</td><td class="C">L</td><td class="S">F</td><td class="S">F</td><td class="C">L</td><td class="G">G</td><td class="S">F</td></tr>
+  <tr><th>Course of the axons</th><td class="S">F</td><td class="G">G</td><td class="S">F</td><td class="C">L</td><td class="C">L</td><td class="C">L</td><td class="S">F</td></tr>
+  <tr><th>Form of the laws</th><td class="S">F</td><td class="C">L</td><td class="C">L</td><td class="G">G</td><td class="G">G</td><td class="G">G</td><td class="G">G</td></tr>
+  <tr><th>Order of the laws</th><td class="S">F</td><td class="S">F</td><td class="S">F</td><td class="S">F</td><td class="G">G</td><td class="">&ndash;</td><td class="">&ndash;</td></tr>
+  <tr><th>What a neuron computes</th><td class="S">F</td><td class="C">L</td><td class="C">L</td><td class="S">F</td><td class="S">F</td><td class="C">L</td><td class="C">L</td></tr></tbody></table></div>
+  <p class="cap">G given, L limited, F found. Counting G alone would flatter the last method: there, much of what is no longer given is described by the reward.</p>
+</section>
+
+<nav class="foot" aria-label="Site"><a href="../">Start</a><b>Definitions</b> <a href="reinforce/">1. REINFORCE</a><a href="circuits/">2. Evolved circuits</a><a href="pixels/">3. Evolved pixels and 3&times;3 rules</a><a href="particles/">4. Evolved particles</a><a href="blank-grid/">5. RL from a blank grid</a><a href="perceptron/">6. RL perceptron</a><a href="painter/">7. RL that paints every pixel</a><a href="../sitemap/">Sitemap</a><a href="https://github.com/adamcatto/CA_teleological_evolution">Code</a></nav>
+</main>
+<script>const DATA = {};</script><script src="../grid.js"></script><script src="../katex/katex.min.js"></script><script src="../katex/auto-render.min.js"></script><script src="diagrams.js"></script>
+</body>
 </html>

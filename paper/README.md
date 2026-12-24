@@ -20,6 +20,8 @@ the images of the README).
 `collect`; one core and up to 80 minutes each).
 The pages in `docs/method/` show three methods that this paper does not cover. `analysis/site_early.py` repeats a run of each
 (the commits of the evolved circuits and pixels, and `train.py` with and without rules) and writes `docs/method/early.js`.
+`analysis/site_formal.py` writes `docs/method/formal.js`, the data of the formal drawings: rule windows, mutations, what is fixed, and
+one episode of each trained network, decision by decision. `docs/method/diagrams.js` draws them.
 The figures there are `figs/*.pdf` as SVG (`pdftocairo -svg`).
 `data/spread.pkl.xz` is a run of the earlier formulation, from commit `8a0c07c` with `evolve.py --seed 0`.
 Attempts are deterministic for a given seed and numba version (0.68 was used here).

@@ -7,7 +7,7 @@
 <meta name="description" content="An untrained network gets a blank grid and no rules. It draws the axons and neurons, writes the rules, and is told only how many of the four cases came out right. It solved XOR in every one of 64 runs.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@500;700&family=Literata:opsz,wght@7..72,400;7..72,600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="../../style.css">
+<link rel="stylesheet" href="../../katex/katex.min.css"><link rel="stylesheet" href="../../style.css">
 </head>
 <body class="method">
 <canvas id="axon" aria-hidden="true"></canvas>
@@ -19,19 +19,20 @@
 </header>
 
 <nav class="toc" aria-label="Contents">
-  <div><h2>On this page</h2><ol><li><a href="#glance">At a glance</a></li><li><a href="#watch">A solution at work</a></li><li><a href="#why">The idea</a></li><li><a href="#works">How it works</a></li><li><a href="#results">Results</a></li><li><a href="#damage">Building is robust, what is built is not</a></li><li><a href="#trials">The initial grids, trial after trial</a></li><li><a href="#limits">What is built in</a></li><li><a href="#run">Run it</a></li></ol></div>
-  <div><h2>All methods</h2><ol><li><a href="../reinforce/">REINFORCE</a></li><li><a href="../circuits/">Evolved circuits</a></li><li><a href="../pixels/">Evolved pixels and 3&times;3 rules</a></li><li><a href="../particles/">Evolved particles</a></li><li><b aria-current="page">RL from a blank grid</b></li><li><a href="../perceptron/">RL perceptron</a></li><li><a href="../painter/">RL that paints every pixel</a></li></ol></div>
+  <div><h2>On this page</h2><ol><li><a href="#glance">At a glance</a></li><li><a href="#watch">A solution at work</a></li><li><a href="#why">The idea</a></li><li><a href="#works">State and laws</a></li><li><a href="#actions">Actions, as mappings</a></li><li><a href="#reward">The reward</a></li><li><a href="#network">The network</a></li><li><a href="#learning">The learning rule</a></li><li><a href="#fixed">What is hardcoded</a></li><li><a href="#results">Results</a></li><li><a href="#damage">Building is robust, what is built is not</a></li><li><a href="#trials">The initial grids, trial after trial</a></li><li><a href="#run">Run it</a></li></ol></div>
+  <div><h2>All methods</h2><ol><li><a href="../reinforce/">REINFORCE</a></li><li><a href="../circuits/">Evolved circuits</a></li><li><a href="../pixels/">Evolved pixels and 3&times;3 rules</a></li><li><a href="../particles/">Evolved particles</a></li><li><b aria-current="page">RL from a blank grid</b></li><li><a href="../perceptron/">RL perceptron</a></li><li><a href="../painter/">RL that paints every pixel</a></li></ol><p class="also"><a href="../">Definitions</a><br><a href="../../sitemap/">Sitemap</a></p></div>
 </nav>
 
 <section id="glance">
   <h2>At a glance</h2>
   <dl>
     <dt>Result</dt><dd>64 of 64 learning runs succeed (95% interval 94&ndash;100%), after about 164,000 episodes and 72 seconds on one core.</dd>
-    <dt>Actor</dt><dd>One small network: 387 on/off inputs, one hidden layer of 64 units, 56 outputs for choices and one that estimates the reward (28,602 weights). It sees the 5&times;5 pixels around its pen and the pen&rsquo;s place, or the situation and the laws so far. Trained with PPO.</dd>
-    <dt>Action space</dt><dd>One choice at a time. <b>Pen:</b> move to one of 8 neighbours, put a hidden neuron on one of 8 sides (then pick one of 4 types), or make this pixel the output. <b>Laws</b>, asked for only when a situation comes up: which particle a truth value becomes, what happens at the output, when two particles meet and beside a neuron, whether to move on, and which way to turn at a fork.</dd>
-    <dt>Reward</dt><dd>Right cases&nbsp;/&nbsp;4, given once at the end. Nothing else is rewarded, apart from PPO&rsquo;s usual small bonus for staying random.</dd>
-    <dt>Vocabulary</dt><dd>The same 17 tokens as for the <a href="../particles/#glance">evolved particles</a>.</dd>
-    <dt>Hardcoded</dt><dd>The physics and limits of the <a href="../particles/#works">evolved particles</a>. The pen starts at each input in turn, so axons are always connected lines; hidden neurons (at most 4) come ready-made and always beside an axon; the order of the rules is fixed.</dd>
+    <dt>Find</dt><dd>a policy \(\pi_\theta\) that builds a grid \(g\in\Sigma^{24\times24}\) and laws \(L\), decision by decision, from a blank grid</dd>
+    <dt>Chooser</dt><dd>one network \(\mathbb R^{387}\to\mathbb R^{64}\to\mathbb R^{58}\), 28,602 weights</dd>
+    <dt>Actions</dt><dd>PEN (17), BODY_TYPE (4) and six kinds of law; each maps one state to the next</dd>
+    <dt>Reward</dt><dd>\(R=c/4\) at the end, nothing before</dd>
+    <dt>Learning</dt><dd>PPO, 4,096 episodes per round</dd>
+    <dt>Given</dt><dd>the physics of the <a href="../particles/#works">evolved particles</a>, inputs, shape of a neuron, region of the output, order of the laws</dd>
   </dl>
 </section>
 
@@ -57,24 +58,81 @@
 </section>
 
 <section id="works">
-  <h2>How it works</h2>
-  <h3>One episode</h3>
-  <ol>
-    <li><b>Growth.</b> A pen leaves input A and paints one axon pixel per move. It can put a hidden neuron beside itself, up to four in all, and in the lower quarter it can turn its last pixel into the output. A second pen leaves input B and is done when it touches the first axon.</li>
-    <li><b>Laws.</b> The four cases run. When a truth value or particle gets into a situation for which there is no rule yet, the network decides what happens. That is a rule from then on, in all four cases.</li>
-    <li><b>Outcome.</b> The score is the share of the four cases that are right: 0, 1/4, 1/2, 3/4 or 1. A pen that gets stuck scores 0. Nothing else is rewarded.</li>
+  <h2>State and laws</h2>
+  <p>The grid, the 17 tokens, the kinds of law and the time step are those of the <a href="../particles/#works">evolved particles</a>. New is how a beginning comes about. We write it as a Markov decision process (see <a href="../">Definitions</a>).</p>
+  <div class="def"><p><b>State.</b> \(s=(g,\,k,\,p,\,U,\,d_{\text{last}},\,L)\): the grid so far, which pen is at work \(k\in\{A,B\}\), its place \(p\in\Lambda\), the pixels \(U\) it has drawn, its last move, and the laws so far. At the start \(g\) is blank except for the inputs, \(p\) is input A, and \(L=\varnothing\).</p></div>
+  <div class="def"><p><b>Laws as a function.</b> A situation is what a carrier can meet. The laws are a partial function \(L\) from 90 situations to outcomes, filled in only where a run needs it:</p>
+  <div class="wide"><table><thead><tr><th>Situation</th><th>Number</th><th>Outcomes</th></tr></thead><tbody>
+  <tr><td>truth value at its input: \(T,F\)</td><td>2</td><td>\(P_1,\dots,P_4\)</td></tr>
+  <tr><td>\(P_i\) meets \(P_j\) beside \(H_k\)</td><td>64</td><td>nothing, \(P_1,\dots,P_4\)</td></tr>
+  <tr><td>\(P_i\) beside \(H_k\)</td><td>16</td><td>nothing, wait, \(P_1,\dots,P_4\)</td></tr>
+  <tr><td>\(P_i\) on a free axon</td><td>4</td><td>stay, move</td></tr>
+  <tr><td>\(P_i\) beside the output</td><td>4</td><td>nothing, \(T\), \(F\)</td></tr></tbody></table></div>
+  <p>Every outcome is one of the kinds of law READ, MERGE, REACT or WAIT, MOVE and EMIT, applied in this order.</p></div>
+</section>
+
+<section id="actions">
+  <h2>Actions, as mappings</h2>
+  <p>Each action is a mapping \(T_a:s\mapsto s^\prime\). Which ones are allowed depends on the state; the others have probability 0.</p>
+  <h3>Move</h3>
+  <div class="beside"><div class="moves" data-moves></div><div>
+  <p>For \(d\in\{0,\dots,7\}\) with step \(\delta_d\):</p>
+\[ T_d:\quad p^\prime=p+\delta_d,\qquad g^\prime(c)=\begin{cases}X & c=p^\prime\\ g(c)&\text{otherwise}\end{cases} \]
+  <p>Allowed if \(g(p^\prime)=\varnothing\), \(p^\prime\) is inside the margin and not beside the other input, and no neighbour of \(p^\prime\) is in \(U\) except \(p\). So an axon never touches itself.</p>
+  </div></div>
+  <h3>Neuron and finish</h3>
+\[ T_{8+d,\,j}:\quad g^\prime=\operatorname{stamp}\big(g,\ H_j,\ \text{side }d\text{ of }p\big),\quad p^\prime=p \qquad\qquad T_{16}:\quad g^\prime(p)=O,\ \ k:A\to B \]
+  <p>A neuron is allowed if its twelve pixels fit and there are fewer than four. Its type \(j\) is a decision of its own. Pen A may finish from row 17 on. Pen B is done when it touches the first axon or the output. If no action is allowed, the episode ends with \(R=0\).</p>
+  <div class="pairs">
+    <div data-crop="blank 2 2 4"><b>Move</b> ↘: the pen (yellow frame) steps to the neighbour and leaves an axon pixel</div>
+    <div data-crop="blank 3 4 4"><b>Neuron</b>: two decisions, side and type</div>
+    <div data-crop="blank 29 29 4"><b>Finish</b>: the last axon pixel becomes the output</div>
+  </div>
+  <h3>Law</h3>
+  <p>When a situation \(z\) comes up for which there is no law, the outcome \(o\) is an action, and holds from then on in all four cases:</p>
+\[ T_o:\quad L^\prime=L\cup\{z\mapsto o\} \]
+  <h3>One whole episode</h3>
+  <figure><div data-episode="blank" data-start="2"></div><figcaption>All 55 decisions of the network trained with seed 0, with its most probable choice each time. The frame is the pen. Move the slider to see the state, the action, the mapping it stands for, and the probability the network gave it. After the last pixel, the laws follow.</figcaption></figure>
+</section>
+
+<section id="reward">
+  <h2>The reward</h2>
+\[ r_t=0\ \ (t\lt T),\qquad r_T=R=\frac{c(g,L)}{4}\in\{0,\tfrac14,\tfrac12,\tfrac34,1\},\qquad J(\theta)=\mathbb E_{\pi_\theta}[R] \]
+  <p>Every decision of the episode is credited with the same \(R\). Nothing says anything about the inside of the grid.</p>
+</section>
+
+<section id="network">
+  <h2>The network</h2>
+  <figure><div data-arch="blank"></div><figcaption>The network of this method. Black bars are groups of inputs and outputs, with their sizes; the blue bar is the hidden layer. Every group is connected to every hidden unit.</figcaption></figure>
+\[ x\in\{0,1\}^{387},\qquad h=\max(0,\,Wx+b)\in\mathbb R^{64},\qquad V_\theta(s)=v^\top h+v_0 \]
+\[ \pi_\theta(a\mid s)=\frac{\mathbf 1[a\text{ allowed}]\,e^{(Vh+b^\prime)_a}}{\sum_{a^\prime\text{ allowed}}e^{(Vh+b^\prime)_{a^\prime}}} \]
+  <p>The softmax runs over the outputs of the decision at hand only. All inputs are on or off: the 5×5 pixels around the pen, its place and last move, or the situation and the laws so far. This makes \(387\cdot64+64+{}\)\(64\cdot58+58=28{,}602\) weights.</p>
+</section>
+
+<section id="learning">
+  <h2>The learning rule</h2>
+  <p>With \(\theta_0\) the weights that played the episodes, PPO minimises</p>
+\[ \hat A_t=\frac{R_t-V_{\theta_0}(s_t)}{\sqrt{\operatorname{mean}\,(R-V_{\theta_0})^2}+10^{-3}},\qquad q_t=\frac{\pi_\theta(a_t\mid s_t)}{\pi_{\theta_0}(a_t\mid s_t)} \]
+\[ \mathcal L(\theta)=\operatorname{mean}_t\Big[-\min\big(q_t\hat A_t,\ \operatorname{clip}(q_t,0.8,1.2)\,\hat A_t\big)-c_H\,\mathcal H(\pi_\theta(\cdot\mid s_t))+\tfrac{c_V}{2}\,(V_\theta(s_t)-R_t)^2\Big] \]
+  <p>with \(c_H=0.01\) and \(c_V=0.5\). A choice that turned out better than \(V\) expected gets more likely, but once its probability has changed by 20% it is not pushed further.</p>
+  <ol class="flow">
+    <li><b>Play</b>4,096 episodes with \(\theta_0\), about 200,000 decisions</li>
+    <li><b>Test</b>stop if 95% of them solve XOR</li>
+    <li><b>Credit</b>\(\hat A_t\) for every decision</li>
+    <li><b>Learn</b>3 passes in groups of 2,048; one Adam step each, rate \(10^{-3}\), gradient norm at most 0.5</li>
+    <li><b>Forget</b>all grids, laws and decisions. Only \(\theta\) is kept; back to 1</li>
   </ol>
-  <h3>What the network does</h3>
-  <p>Each decision is one pass through a small network: 387 on/off inputs, one hidden layer of 64 units, and a probability for each option. It sees the 5&times;5 pixels around the pen and the pen&rsquo;s place, or the situation and the laws written so far. One option is drawn at random from the probabilities. A second output guesses what the score will be.</p>
-  <h3>How it learns</h3>
-  <ol>
-    <li>The network plays 4,096 episodes without changing, each from a blank grid. That is about 50 decisions per episode and about 200,000 in all.</li>
-    <li>If 95% of these episodes solve XOR, the run is finished.</li>
-    <li>Otherwise each decision gets a mark: the score of its episode minus the score the network had guessed at that point. Choices that turned out better than expected should become more likely.</li>
-    <li>PPO goes through all decisions three times in groups of 2,048 and changes the weights a little after each group, about 300 times in all (Adam, rate 0.001). Once a choice has become 20% more or less likely than it was, it is not pushed any further.</li>
-    <li>The decisions are thrown away, and the next 4,096 episodes begin on blank grids. Only the network is carried over, never a grid or a rule.</li>
-  </ol>
-  <p>Nothing is learned from the inside of the automaton. It only supplies the score.</p>
+</section>
+
+<section id="fixed">
+  <h2>What is hardcoded</h2>
+  <div class="beside" data-fixed="blank"></div>
+  <p>Four pixels are fixed at the start and the output has to lie in the lower quarter. &ldquo;From nothing&rdquo; means without content, not without form. Neurons come ready-made and always beside an axon, at most four:</p>
+  <div class="rules">
+    <div data-win="bggbggggggggbggb"><p>what one BODY_TYPE action stamps</p></div>
+  </div>
+  <p>Also given: the physics, the kinds of law and their order; axons as connected lines, since the pen draws them; that a law is asked for only in a situation that occurs.</p>
+  <p>A merge rule is a small table, so one neuron can do all the work, and XOR is no harder than any other function. <a href="../perceptron/">The next method</a> asks for neurons that can only count.</p>
 </section>
 
 <section id="results">
@@ -112,12 +170,6 @@
   <figure><video controls muted playsinline preload="none" width="1280" height="720" poster="../../plasticity/blank.jpg" src="../../plasticity/blank.mp4"></video><figcaption>Nothing is kept from one grid to the next. At first most drawings get stuck near input A. The axons then become fixed near the inputs, while the neurons further down stay blurred, as little depends on where they are. Seed 0: 167,936 initial grids; number 34,403 is the first that solves XOR.</figcaption></figure>
 </section>
 
-<section id="limits">
-  <h2>What is built in</h2>
-  <p>&ldquo;From nothing&rdquo; means without content, not without form. The physics, the kinds of rule and their order, the places of the inputs, the shape of a neuron and the region of the output are given. Axons are drawn as connected lines, and neurons come ready-made and always beside an axon. The network is asked for a rule only in situations that occur.</p>
-  <p>A merge rule is a small table, so one neuron can do all the work, and XOR is no harder than any other function. <a href="../perceptron/">The next method</a> asks for neurons that can only count.</p>
-</section>
-
 <section id="run">
   <h2>Run it</h2>
 <pre><code>pip install -r requirements-evolve.txt
@@ -127,7 +179,9 @@ python learn.py --reward win    # pays only for a perfect score, and does not le
 </section>
 
 <nav class="turn" aria-label="Previous and next method"><a rel="prev" href="../particles/">&larr; 4. Evolved particles</a><a rel="next" href="../perceptron/">6. RL perceptron &rarr;</a></nav>
+<nav class="foot" aria-label="Site"><a href="../../">Start</a><a href="../">Definitions</a><a href="../reinforce/">1. REINFORCE</a><a href="../circuits/">2. Evolved circuits</a><a href="../pixels/">3. Evolved pixels and 3&times;3 rules</a><a href="../particles/">4. Evolved particles</a><a href="../blank-grid/">5. RL from a blank grid</a><a href="../perceptron/">6. RL perceptron</a><a href="../painter/">7. RL that paints every pixel</a><a href="../../sitemap/">Sitemap</a><a href="https://github.com/adamcatto/CA_teleological_evolution">Code</a></nav>
 </main>
 <script src="../../data.js"></script><script src="../../grid.js"></script><script src="../method.js"></script>
+<script src="../../katex/katex.min.js"></script><script src="../../katex/auto-render.min.js"></script><script src="../formal.js"></script><script src="../diagrams.js"></script>
 </body>
 </html>

@@ -7,7 +7,7 @@
 <meta name="description" content="Evolution works on neurons and connections, and a router draws them as pixels. This was the first version that solved XOR, with circuits that look like small neural networks. But the neurons fired as units, so it was not yet a cellular automaton.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@500;700&family=Literata:opsz,wght@7..72,400;7..72,600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="../../style.css">
+<link rel="stylesheet" href="../../katex/katex.min.css"><link rel="stylesheet" href="../../style.css">
 </head>
 <body class="method">
 <canvas id="axon" aria-hidden="true"></canvas>
@@ -19,19 +19,19 @@
 </header>
 
 <nav class="toc" aria-label="Contents">
-  <div><h2>On this page</h2><ol><li><a href="#glance">At a glance</a></li><li><a href="#watch">A solution at work</a></li><li><a href="#why">The idea</a></li><li><a href="#works">How it works</a></li><li><a href="#results">Results</a></li><li><a href="#trials">The initial grids, trial after trial</a></li><li><a href="#limits">What it left open</a></li><li><a href="#run">Run it</a></li></ol></div>
-  <div><h2>All methods</h2><ol><li><a href="../reinforce/">REINFORCE</a></li><li><b aria-current="page">Evolved circuits</b></li><li><a href="../pixels/">Evolved pixels and 3&times;3 rules</a></li><li><a href="../particles/">Evolved particles</a></li><li><a href="../blank-grid/">RL from a blank grid</a></li><li><a href="../perceptron/">RL perceptron</a></li><li><a href="../painter/">RL that paints every pixel</a></li></ol></div>
+  <div><h2>On this page</h2><ol><li><a href="#glance">At a glance</a></li><li><a href="#watch">A solution at work</a></li><li><a href="#why">The idea</a></li><li><a href="#works">State and laws</a></li><li><a href="#actions">Actions: mutations of the genome</a></li><li><a href="#reward">The objective</a></li><li><a href="#network">The search</a></li><li><a href="#fixed">What is hardcoded</a></li><li><a href="#results">Results</a></li><li><a href="#trials">The initial grids, trial after trial</a></li><li><a href="#limits">What it left open</a></li><li><a href="#run">Run it</a></li></ol></div>
+  <div><h2>All methods</h2><ol><li><a href="../reinforce/">REINFORCE</a></li><li><b aria-current="page">Evolved circuits</b></li><li><a href="../pixels/">Evolved pixels and 3&times;3 rules</a></li><li><a href="../particles/">Evolved particles</a></li><li><a href="../blank-grid/">RL from a blank grid</a></li><li><a href="../perceptron/">RL perceptron</a></li><li><a href="../painter/">RL that paints every pixel</a></li></ol><p class="also"><a href="../">Definitions</a><br><a href="../../sitemap/">Sitemap</a></p></div>
 </nav>
 
 <section id="glance">
   <h2>At a glance</h2>
   <dl>
     <dt>Result</dt><dd>34 of 44 attempts solve XOR with two necessary hidden neurons on the default 20&times;20 grid.</dd>
-    <dt>Actor</dt><dd>No neural network. An evolutionary search mutates circuits and keeps the best of each kind in an archive, sorted by what their hidden neurons compute and how many cases are right.</dd>
-    <dt>Action space</dt><dd>Mutations: add, move, retype or remove a hidden neuron (at most 4); add, remove or re-route a connection (at most 14); add, change, reorder or delete a rule (at most 20).</dd>
-    <dt>Reward</dt><dd>Right cases&nbsp;/&nbsp;4, plus 0.3 &times; the share of tissue that signals reach, plus 0.25 for each hidden neuron that XOR depends on (at most two count, and only once all four cases are right). Small costs for wiring, rules, idle neurons and connections that could not be drawn.</dd>
-    <dt>Vocabulary</dt><dd>11 of the 13 tokens of <a href="../reinforce/#glance">REINFORCE</a>, without <code>INTERMEDIATE_TRUTH_VALUE</code> and <code>VERTICAL_BOUNDARY</code>. <code>IGNORE</code> is now a wildcard. Signals are the tokens <code>TRUE</code> and <code>FALSE</code> themselves.</dd>
-    <dt>Hardcoded</dt><dd>A router that draws each axon as a shortest path; 3&times;3 neurons that fire as one unit, once, after all inputs have arrived; axons that only hear their own neuron; synapses that only copy; every neuron type a threshold unit; inputs in the left half, output in the right third. Because neurons fired as units, this was not a true pixel automaton.</dd>
+    <dt>Find</dt><dd>a genome \(G=(V,E,\rho)\): at most 7 neurons, 14 connections and 20 rules</dd>
+    <dt>Chooser</dt><dd>evolution with an archive; no neural network</dd>
+    <dt>Action</dt><dd>a mutation \(\mu:\mathcal G\to\mathcal G\) of one genome</dd>
+    <dt>Objective</dt><dd>fitness \(f(G)=c/4+0.3\,\ell+\dots\), where \(c\) is the number of right cases</dd>
+    <dt>Given</dt><dd>a router \(D\) that draws the grid \(g=D(V,E)\); neurons that fire as one unit; threshold units</dd>
   </dl>
 </section>
 
@@ -63,32 +63,74 @@
 </section>
 
 <section id="works">
-  <h2>How it works</h2>
-  <h3>The world</h3>
-  <ul>
-    <li><b>Tissue carries the signals.</b> Signals are the pixels <code>TRUE</code> and <code>FALSE</code>. They exist only on neurons and synapses, and a pixel that has one keeps it.</li>
-    <li><b>Synapses only conduct.</b> A synapse pixel copies a signal of its own neuron from a neighbour, if a 3&times;3 rule says so. It cannot change a signal.</li>
-    <li><b>Neurons fire once, as a whole.</b> A 3&times;3 neuron waits until all axons that touch it have a signal. Its rule depends only on how many of them are true and how many false.</li>
-    <li><b>Every type of neuron is a threshold unit.</b></li>
-  </ul>
-  <h3>The search</h3>
-  <ol>
-    <li>Start from 500 random circuits: two inputs, an output, one to three hidden neurons, four to eight random connections and no rules.</li>
-    <li>Keep them in an archive. Circuits compete only with others whose hidden neurons compute the same functions and that have the same number of right cases, 16 to a group. A useful part can survive while the output is still wrong.</li>
-    <li>Pick a parent, more often from promising groups. Sometimes give it the rules of another circuit.</li>
-    <li>Change it one to three times: add, delete, swap or edit rules, move a neuron, add or remove one, change a connection or the side at which it arrives.</li>
-    <li>Draw it, run the four cases, compute its fitness and put it into its group if it is better than one that is there.</li>
-    <li>Once XOR is solved, seven of ten changes start from the best circuit. The search continues for 60,000 evaluations to shorten the wiring, or stops after 250,000 without success.</li>
+  <h2>State and laws</h2>
+  <p>Side \(n=20\), 11 tokens (see <a href="../">Definitions</a> for the notation). Signals are the truth values themselves.</p>
+  <ul class="tokens" data-tokens="abcdfghijkl"></ul>
+  <div class="def"><p><b>Genome.</b> \(G=(V,E,\rho)\) with neurons \(v=(\text{type},y,x)\in V\), connections \(e=(i\to j,\ \text{port})\in E\) and an ordered list of rules \(\rho\). The first three neurons are A, B and the output. Connections run forward only: inputs to hidden neurons and output, a hidden neuron to later ones and to the output. The port is one of 16 places around the target where the axon should arrive, or any.</p></div>
+  <div class="def"><p><b>Development.</b> The grid is not free. It is computed from the genome by a router,</p>
+  \[ g=D(V,E),\qquad \text{axon}(e)=\arg\min_{\text{paths }i\to j}\ |\text{path}|, \]
+  <p>over paths of horizontal and vertical steps that touch no other neuron or axon. Each axon pixel \(c\) belongs to one neuron \(o(c)\). This owner is not written on the grid.</p></div>
+  <figure><div class="pairs" data-genome></div><figcaption>The genome with seed 3 as a graph, and the grid that the router makes of it.</figcaption></figure>
+  <div class="def"><p><b>Law of an axon pixel.</b> It copies the value it sees, and only from its own neuron:</p>
+  \[ x_{t+1}(c)=v\quad\text{if a rule matches }W_c(x_t)\text{ restricted to pixels of }o(c),\ v\text{ the value in it} \]</div>
+  <div class="def"><p><b>Law of a neuron.</b> Neuron \(j\) waits until all axons that end at it carry a value. Then all of its nine pixels change at once:</p>
+  \[ y_j=\varphi_{\text{type}(j)}\big(\#T_j,\#F_j\big),\qquad \varphi\ \text{monotone in}\ \#T-\#F \]
+  <p>So a neuron is a threshold unit, \(y_j=T\) if and only if \(\#T_j-\#F_j\ge\vartheta\) (or \(\le\vartheta\)). Its rules list the cases of \(\varphi\) one by one.</p></div>
+  <div class="rules" data-rules="circuits"></div>
+  <p class="cap">All rules of the solution with seed 3. A dot before the arrow matches anything; after it, it means unchanged. Each stands for its rotations and reflections. The two rules for X are the axon&rsquo;s, the others belong to neuron types and to the output.</p>
+</section>
+
+<section id="actions">
+  <h2>Actions: mutations of the genome</h2>
+  <p>An action takes one genome to another, \(\mu:\mathcal G\to\mathcal G\). A child is \(G^\prime=\mu_k\circ\dots\circ\mu_1(G)\), where \(k\) is 1 plus one more with probability \(\tfrac12\) and one more with probability 0.3.</p>
+  <div class="wide"><table><thead><tr><th>Mutation</th><th>Mapping</th><th>Probability</th></tr></thead><tbody>
+  <tr><td>new rule for an observed window</td><td>\(\rho\mapsto\rho\cup\{(p,v)\}\), \(p\) taken from a run</td><td>0.22</td></tr>
+  <tr><td>new threshold response</td><td>replaces all rules of one type by those of a \(\varphi\) with a random \(\vartheta\)</td><td>0.12</td></tr>
+  <tr><td>delete, swap, edit a rule</td><td>\(\rho\mapsto\rho\setminus\{\rho_i\}\); \(\rho_i\leftrightarrow\rho_j\); change one entry</td><td>0.08, 0.06, 0.06</td></tr>
+  <tr><td>move a neuron</td><td>\((y,x)\mapsto(y,x)+\delta\), \(\delta\in\{-2,\dots,2\}^2\); 15% of them to a random place</td><td>0.16</td></tr>
+  <tr><td>add, remove or recolour a hidden neuron</td><td>\(V\mapsto V\cup\{v\}\) with up to three connections, \(V\setminus\{v\}\), or a new type</td><td>0.05</td></tr>
+  <tr><td>add or remove a connection</td><td>\(E\mapsto E\cup\{e\}\) or \(E\setminus\{e\}\)</td><td>0.10</td></tr>
+  <tr><td>change a port, swap two connections</td><td>the side at which an axon arrives; the order in which axons are drawn</td><td>0.11, 0.04</td></tr></tbody></table></div>
+  <div class="pairs" data-changes="circuits"></div>
+  <p class="cap">Mutations of the solution above, drawn by the program&rsquo;s own code. White frames mark pixels that differ. A small change of the genome can move many pixels, because the router draws the grid again.</p>
+</section>
+
+<section id="reward">
+  <h2>The objective</h2>
+\[ f(G)=\tfrac{c}{4}+0.3\,\ell+\mathbf 1[c=4]\big(0.25\min(m,2)-0.02\,u\big)-0.0008\,w-0.002\,|\rho|-0.01\,|E_{\text{failed}}| \]
+  <div class="wide"><table><thead><tr><th>Symbol</th><th>Meaning</th></tr></thead><tbody>
+  <tr><td>\(c\)</td><td>right cases, 0 to 4</td></tr>
+  <tr><td>\(\ell\)</td><td>share of the tissue that a signal reaches</td></tr>
+  <tr><td>\(m\)</td><td>necessary hidden neurons: XOR breaks if \(y_j\) is frozen at true, and also if it is frozen at false</td></tr>
+  <tr><td>\(u\)</td><td>other hidden neurons</td></tr>
+  <tr><td>\(w\)</td><td>number of synapse pixels</td></tr>
+  <tr><td>\(E_{\text{failed}}\)</td><td>connections the router could not draw</td></tr></tbody></table></div>
+</section>
+
+<section id="network">
+  <h2>The search</h2>
+  <p>There is no network. The search keeps an archive \(\mathcal A\), divided into niches by what a genome does. The niche of \(G\) is the pair \((\{y_j:\{T,F\}^2\to\{T,F\}\}_j,\ c)\): the set of functions its hidden neurons compute, and the number of right cases. Each niche holds 16.</p>
+  <ol class="flow">
+    <li><b>Start</b>500 random genomes without rules</li>
+    <li><b>Select</b>a parent \(G\) from \(\mathcal A\), promising niches more often; with probability 0.15 it gets the rules of another genome</li>
+    <li><b>Mutate</b>\(G^\prime=\mu_k\circ\dots\circ\mu_1(G)\)</li>
+    <li><b>Develop</b>\(g=D(V^\prime,E^\prime)\)</li>
+    <li><b>Run</b>the four cases, at most 96 steps; \(f(G^\prime)\)</li>
+    <li><b>Insert</b>into its niche if it is better than one that is there; back to 2</li>
   </ol>
-  <p>Two of the changes are informed. One proposes a rule for a situation that occurred in a run. The other gives a neuron type a complete threshold response, because a neuron with only some of its rules stays silent.</p>
-  <h3>Fitness</h3>
-  <div class="wide"><table><thead><tr><th>Term</th><th>Amount</th></tr></thead><tbody>
-  <tr><td>Right cases</td><td>1/4 each</td></tr>
-  <tr><td>Tissue that signals reach</td><td>up to 0.3</td></tr>
-  <tr><td>Hidden neurons that XOR depends on, once all cases are right</td><td>0.25 each, at most two</td></tr>
-  <tr><td>Hidden neurons it does not depend on</td><td>&minus;0.02 each</td></tr>
-  <tr><td>Synapse pixels, rules, connections that could not be drawn</td><td>&minus;0.0008, &minus;0.002, &minus;0.01 each</td></tr></tbody></table></div>
-  <p>A neuron counts as necessary if XOR breaks both when it is frozen at true and when it is frozen at false.</p>
+  <p>Once \(c=4\) with two necessary neurons, 70% of parents are the best genome so far, for another 60,000 evaluations. Without success the search stops after 250,000.</p>
+</section>
+
+<section id="fixed">
+  <h2>What is hardcoded</h2>
+  <div class="beside" data-fixed="circuits"></div>
+  <p>No single pixel is fixed, but a lot of form is. Input neurons lie in the left half, the output pixel in the right third. The pieces are ready-made:</p>
+  <div class="rules">
+    <div data-win="fffffffff"><p>input neuron, with the value A or B in all nine pixels</p></div>
+    <div data-win="ggggggggg"><p>hidden neuron, one of four types, at least two pixels clear of the next</p></div>
+    <div data-win="aaaalaaaa"><p>output, a single pixel</p></div>
+  </div>
+  <p>Also given: the router and hence every axon; that connections run forward; that an axon knows its owner; that a neuron waits for all inputs and fires once as a whole; that axons only copy; that \(\varphi\) is a threshold function.</p>
 </section>
 
 <section id="results">
@@ -127,7 +169,9 @@ python evolve.py --workers 1 --seed 3</code></pre>
 </section>
 
 <nav class="turn" aria-label="Previous and next method"><a rel="prev" href="../reinforce/">&larr; 1. REINFORCE</a><a rel="next" href="../pixels/">3. Evolved pixels and 3&times;3 rules &rarr;</a></nav>
+<nav class="foot" aria-label="Site"><a href="../../">Start</a><a href="../">Definitions</a><a href="../reinforce/">1. REINFORCE</a><a href="../circuits/">2. Evolved circuits</a><a href="../pixels/">3. Evolved pixels and 3&times;3 rules</a><a href="../particles/">4. Evolved particles</a><a href="../blank-grid/">5. RL from a blank grid</a><a href="../perceptron/">6. RL perceptron</a><a href="../painter/">7. RL that paints every pixel</a><a href="../../sitemap/">Sitemap</a><a href="https://github.com/adamcatto/CA_teleological_evolution">Code</a></nav>
 </main>
 <script src="../early.js"></script><script src="../../grid.js"></script><script src="../method.js"></script>
+<script src="../../katex/katex.min.js"></script><script src="../../katex/auto-render.min.js"></script><script src="../formal.js"></script><script src="../diagrams.js"></script>
 </body>
 </html>

@@ -7,7 +7,7 @@
 <meta name="description" content="Neurons that can only count: each waits for its inputs and fires if enough of them are excited and none forbids it. One layer of such neurons cannot compute XOR. A network has to place five of them on a blank grid and wire them up, pixel by pixel.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@500;700&family=Literata:opsz,wght@7..72,400;7..72,600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="../../style.css">
+<link rel="stylesheet" href="../../katex/katex.min.css"><link rel="stylesheet" href="../../style.css">
 </head>
 <body class="method">
 <canvas id="axon" aria-hidden="true"></canvas>
@@ -19,19 +19,20 @@
 </header>
 
 <nav class="toc" aria-label="Contents">
-  <div><h2>On this page</h2><ol><li><a href="#glance">At a glance</a></li><li><a href="#watch">Two solutions at work</a></li><li><a href="#why">The idea</a></li><li><a href="#works">How it works</a></li><li><a href="#results">Results</a></li><li><a href="#tuning">Tight laws, loose beginnings</a></li><li><a href="#trials">The initial grids, trial after trial</a></li><li><a href="#limits">What is built in</a></li><li><a href="#run">Run it</a></li></ol></div>
-  <div><h2>All methods</h2><ol><li><a href="../reinforce/">REINFORCE</a></li><li><a href="../circuits/">Evolved circuits</a></li><li><a href="../pixels/">Evolved pixels and 3&times;3 rules</a></li><li><a href="../particles/">Evolved particles</a></li><li><a href="../blank-grid/">RL from a blank grid</a></li><li><b aria-current="page">RL perceptron</b></li><li><a href="../painter/">RL that paints every pixel</a></li></ol></div>
+  <div><h2>On this page</h2><ol><li><a href="#glance">At a glance</a></li><li><a href="#watch">Two solutions at work</a></li><li><a href="#why">The idea</a></li><li><a href="#works">State and laws</a></li><li><a href="#actions">Actions, as mappings</a></li><li><a href="#reward">The reward</a></li><li><a href="#network">The network</a></li><li><a href="#learning">The learning rule</a></li><li><a href="#fixed">What is hardcoded</a></li><li><a href="#results">Results</a></li><li><a href="#tuning">Tight laws, loose beginnings</a></li><li><a href="#trials">The initial grids, trial after trial</a></li><li><a href="#run">Run it</a></li></ol></div>
+  <div><h2>All methods</h2><ol><li><a href="../reinforce/">REINFORCE</a></li><li><a href="../circuits/">Evolved circuits</a></li><li><a href="../pixels/">Evolved pixels and 3&times;3 rules</a></li><li><a href="../particles/">Evolved particles</a></li><li><a href="../blank-grid/">RL from a blank grid</a></li><li><b aria-current="page">RL perceptron</b></li><li><a href="../painter/">RL that paints every pixel</a></li></ol><p class="also"><a href="../">Definitions</a><br><a href="../../sitemap/">Sitemap</a></p></div>
 </nav>
 
 <section id="glance">
   <h2>At a glance</h2>
   <dl>
     <dt>Result</dt><dd>Strict layers: 20 of 20 runs. Relaxed: 14 of 20 with its own reward, 9 of 20 with the reward of the strict version.</dd>
-    <dt>Actor</dt><dd>One small network: 469 on/off inputs, one hidden layer of 64 units, 73 outputs for choices and one that estimates the reward (34,955 weights). It sees the pixels around the growing tip, where the neurons are, what is connected so far, and the laws. Trained with PPO, and again on some of its 128 best episodes.</dd>
-    <dt>Action space</dt><dd>One choice at a time. <b>Neurons:</b> row, column and one of 3 types for each. <b>Axons:</b> the side they leave from, then a move to one of 8 neighbours, a branch, or the output; at each contact, exciting or inhibiting. <b>Laws:</b> which particle TRUE and FALSE become, a threshold of 0, 1 or 2 for each neuron type, and how the output is read.</dd>
-    <dt>Reward</dt><dd>Three parts, given once at the end: neurons that have an input and an output, hidden neurons that tell different things, and right answers. The weights are 0.5, 0.3 and 0.2 with strict layers and 0.2, 0.5 and 0.3 in the relaxed version. For right answers, four cases count 1 (half if a neuron is unconnected), three count 0.1 (strict) or 0.25 (relaxed), two or fewer count 0.</dd>
-    <dt>Vocabulary</dt><dd>26 tokens. New are <code>NUCLEUS</code>, <code>EXCITING</code>, <code>INHIBITING</code> and <code>HILLOCK</code>, each in three states: empty, holding an excited particle, holding a quiet one. Only two particles (excited, quiet) and three neuron types remain.</dd>
-    <dt>Hardcoded</dt><dd>Exactly four hidden neurons and one output neuron, stamped as ready-made 3&times;3 bodies at least 6 pixels apart; neurons that wait for all inputs and fire on a threshold; copying only where an axon forks; at most 4 branches, and those that lead nowhere are removed; no direct link from an input to the output neuron; the input places; output in the lower quarter. With strict layers, also which layer may connect to which.</dd>
+    <dt>Find</dt><dd>places, wiring \(W\in\{-1,0,1\}^{6\times5}\) and axons of five neurons, drawn on a blank grid \(g\in\Sigma^{24\times24}\), and seven laws \(\ell\)</dd>
+    <dt>Chooser</dt><dd>one network \(\mathbb R^{469}\to\mathbb R^{64}\to\mathbb R^{75}\), 34,955 weights</dd>
+    <dt>Actions</dt><dd>place a neuron, grow an axon, branch, choose a sign, choose a law</dd>
+    <dt>Reward</dt><dd>\(R=w_1\alpha+w_2\,\delta/4+w_3\,\rho(c)\) at the end</dd>
+    <dt>Learning</dt><dd>PPO with a memory of the 128 best episodes</dd>
+    <dt>Given</dt><dd>number, shape and working of the neurons, inputs, region of the output</dd>
   </dl>
 </section>
 
@@ -65,44 +66,101 @@
 </section>
 
 <section id="works">
-  <h2>How it works</h2>
-  <h3>The world</h3>
-  <p>Every pixel takes its next state from its own 3&times;3 window, all at the same time.</p>
-  <ul>
-    <li>A truth value turns into a particle, excited or quiet. Particles move along axons and nowhere else.</li>
-    <li>Where an axon forks, each branch gets one copy. Particles multiply in no other way.</li>
-    <li>A neuron is a 3&times;3 body around a nucleus. Where an axon arrives there is a synapse, exciting or inhibiting. It holds what arrives until no synapse is waiting any more.</li>
-    <li>Then the neuron fires once. It sends an excited particle if at least <em>threshold</em> exciting synapses hold an excited one and no inhibiting synapse does, and a quiet one otherwise.</li>
-  </ul>
-  <p>Because a neuron waits for all of its inputs, the length of an axon does not matter, and the &ldquo;where or when&rdquo; trick of the <a href="../particles/">evolved particles</a> is ruled out.</p>
-  <h3>Two versions</h3>
-  <ul>
-    <li><b>Strict layers.</b> The inputs feed two neurons, these feed two more, and these feed the output neuron. Nothing skips a layer. It is two and two because a body has room for at most three synapses beside its own axon, so an output neuron cannot hear four.</li>
-    <li><b>Relaxed.</b> Four hidden neurons that may also feed each other, in any order.</li>
-  </ul>
-  <p>In both, the inputs may not connect to the output neuron directly.</p>
-  <h3>One episode</h3>
-  <ol>
-    <li>Place the five neurons: row, column and one of three types for each.</li>
-    <li>Grow an axon from each input and each neuron, pixel by pixel, with up to four branches. Where it touches a neuron it makes a synapse; the network decides its sign. Branches that lead nowhere are removed.</li>
-    <li>Choose the laws: which particle true and false become, the threshold (0, 1 or 2) of each type, and how the output is read.</li>
-    <li>Run the four cases and give the score.</li>
+  <h2>State and laws</h2>
+  <p>Side \(n=24\), 26 tokens (notation: <a href="../">Definitions</a>). New are tokens with an inner state: a synapse can hold a particle, a nucleus can be about to fire.</p>
+  <ul class="tokens" data-tokens="abcdfklmnorghistuvwxyz{|}~" data-net></ul>
+  <div class="def"><p><b>One time step.</b> Every pixel takes its next state from its own window, all at the same time:</p>
+  \[ x_{t+1}(c)=\Phi_\ell\big(W_c(x_t)\big)\quad\text{for all }c \]
+  <p>\(\Phi_\ell\) is fixed except for seven numbers \(\ell\), the laws:</p></div>
+  <div class="wide"><table><thead><tr><th>Law</th><th>Values</th><th>Meaning</th></tr></thead><tbody>
+  <tr><td>\(\lambda(T),\lambda(F)\)</td><td>\(\{+,-\}\)</td><td>the particle that a truth value becomes: excited or quiet</td></tr>
+  <tr><td>\(\theta_1,\theta_2,\theta_3\)</td><td>\(\{0,1,2\}\)</td><td>threshold of each type of neuron</td></tr>
+  <tr><td>\(\omega(+),\omega(-)\)</td><td>\(\{T,F\}\)</td><td>how a particle is read at the output</td></tr></tbody></table></div>
+  <p>So there are \(2^4\cdot3^3=432\) sets of laws. What a pixel does:</p>
+  <div class="wide"><table><thead><tr><th>Pixel</th><th>Next state</th></tr></thead><tbody>
+  <tr><td>\(T,F\) below \(I\)</td><td>\(\lambda(T)\), \(\lambda(F)\)</td></tr>
+  <tr><td>axon \(X\)</td><td>\(\pm\) if a neighbour is \(\pm\) or a hillock \(K^\pm\) that fires, otherwise \(X\)</td></tr>
+  <tr><td>particle \(\pm\)</td><td>\(X^\prime\), then \(X\): it does not turn back</td></tr>
+  <tr><td>synapse \(E,V\)</td><td>\(E^\pm,V^\pm\) when \(\pm\) arrives; held until the nucleus fires</td></tr>
+  <tr><td>nucleus \(N\)</td><td>\(N^\pm\) once no synapse around it is empty, then \(N\)</td></tr>
+  <tr><td>hillock \(K\)</td><td>\(K^\pm\) after \(N^\pm\), then \(K\); it starts the axon</td></tr>
+  <tr><td>output \(O\)</td><td>\(\omega(\pm)\) when \(\pm\) arrives</td></tr></tbody></table></div>
+  <div class="frames" data-frames="neuron"></div>
+  <p class="cap">A neuron with two exciting synapses (green), an inhibiting one (orange) and threshold 1, computed with the project&rsquo;s own code. A quiet particle comes from the left, an excited and a quiet one from above. Nothing happens until all three have arrived. Then \(1\ge1\) and nothing forbids it, so an excited particle leaves below.</p>
+  <div class="frames" data-frames="fork"></div>
+  <p class="cap">A fork. Both next pixels see the particle at the same time, so each branch gets one copy. No rule says &ldquo;copy&rdquo;; it follows from the axon rule.</p>
+  <div class="def"><p><b>What a neuron computes.</b> Let \(s_i\in\{+,-\}\) be what source \(i\) sends and \(W_{ij}\in\{-1,0,1\}\) the synapse from \(i\) to neuron \(j\) of type \(\tau(j)\). Then</p>
+  \[ s_j=+\iff \sum_{i:\,W_{ij}=1}[s_i=+]\ \ge\ \theta_{\tau(j)}\quad\text{and}\quad\sum_{i:\,W_{ij}=-1}[s_i=+]=0 \]
+  <p>With at most three synapses this is a threshold unit in which an inhibiting synapse weighs \(-3\): \(\ \sum_i w_{ij}[s_i=+]\ge\theta_{\tau(j)}\) with \(w_{ij}\in\{1,-3\}\).</p></div>
+  <div class="def"><p><b>Why one layer is not enough.</b> Suppose \(w_A[A]+w_B[B]\ge\theta\) held exactly when \(A\ne B\). Adding the two cases that must fire and the two that must not gives</p>
+  \[ (w_A)+(w_B)\ \ge\ 2\theta\ \gt\ (w_A+w_B)+0, \]
+  <p>a contradiction. The same holds if XOR is read the other way round.</p></div>
+  <h3>The wiring that was found</h3>
+  <figure><div data-net="strict"></div><figcaption>Strict layers, seed 0. Solid blue arrows are exciting synapses, dashed orange ones inhibiting. The table follows from the wiring and the laws by the formula above.</figcaption></figure>
+  <figure><div data-net="relaxed"></div><figcaption>Relaxed, seed 0. Every synapse inhibits and every threshold is 0.</figcaption></figure>
+</section>
+
+<section id="actions">
+  <h2>Actions, as mappings</h2>
+  <div class="def"><p><b>State.</b> \(s\) consists of the grid \(g\), the neurons placed, the wiring \(W\), the axon at work with its tip \(p\) and last move, and the laws \(\ell\). The episode has three phases: place five neurons, grow the axons of A, B and neurons 1 to 4 (and the output&rsquo;s), choose the laws.</p></div>
+  <div class="wide"><table><thead><tr><th>Decision</th><th>Options</th><th>Mapping</th></tr></thead><tbody>
+  <tr><td>ROW, COLUMN, TYPE</td><td>24, 24, 3</td><td>\(g^\prime=\operatorname{stamp}(g,N,(y,x),H_\tau)\): a nucleus with a body around it. Allowed if centres are at least 6 apart (larger of the two distances)</td></tr>
+  <tr><td>SIDE</td><td>4</td><td>\(g^\prime(q)=K\) at one side of the nucleus and \(X\) beyond it: the axon starts</td></tr>
+  <tr><td>CONE, 0 to 7</td><td>8</td><td>\(p^\prime=p+\delta_d,\ g^\prime(p^\prime)=X\): the axon grows</td></tr>
+  <tr><td>CONE, branch</td><td>1</td><td>\(p\) is remembered; a second branch starts there later (at most 4)</td></tr>
+  <tr><td>CONE, finish</td><td>1</td><td>\(g^\prime(p)=O\); only the output neuron&rsquo;s axon, from row 17 on</td></tr>
+  <tr><td>SIGN</td><td>2</td><td>when the axon touches neuron \(j\): \(g^\prime(q)=E\) or \(V\), \(W_{ij}^\prime=+1\) or \(-1\)</td></tr>
+  <tr><td>EMIT_AS, THRESHOLD, READ_AS</td><td>2, 3, 2</td><td>\(\ell^\prime=\ell\) with one more entry</td></tr></tbody></table></div>
+  <div class="pairs">
+    <div data-crop="strict 0 2 4" data-at="7 5"><b>Place</b>: row, column and type stamp a body with its nucleus</div>
+    <div data-crop="strict 15 15 4"><b>Grow</b>: one step of the axon of A</div>
+    <div data-crop="strict 18 18 4"><b>Sign</b>: the axon has reached neuron 1 and makes an exciting synapse</div>
+    <div data-crop="strict 74 74 4" data-at="7 5"><b>Side</b>: the axon of neuron 1 leaves its body</div>
+    <div data-crop="strict 22 24 4"><b>Branch</b>: two decisions, one that marks the place and one that goes on</div>
+  </div>
+  <figure><div data-episode="strict" data-start="15"></div><figcaption>All 183 decisions of the network trained with strict layers (seed 0), with its most probable choice each time.</figcaption></figure>
+  <p>Two versions differ in which \(W\) are allowed. <b>Strict layers:</b> inputs may reach neurons 1 and 2 only, these reach only 3 and 4, and these only the output neuron. It is two and two because a body has room for at most three synapses beside its own axon. <b>Relaxed:</b> hidden neurons may also feed each other, without cycles. In both, inputs may not reach the output neuron directly, and branches that lead nowhere are removed.</p>
+</section>
+
+<section id="reward">
+  <h2>The reward</h2>
+\[ R=w_1\,\alpha+w_2\,\frac{\delta}{4}+w_3\,\rho(c),\qquad \rho(c)=\begin{cases}1 & c=4,\ \alpha=1\\ \tfrac12 & c=4,\ \alpha\lt1\\ \rho_3 & c=3\\ 0 & c\le2\end{cases} \]
+  <div class="wide"><table><thead><tr><th></th><th>Meaning</th><th>Strict</th><th>Relaxed</th></tr></thead><tbody>
+  <tr><td>\(\alpha\)</td><td>\(\frac1{10}\sum_j([j\text{ has an input}]+[j\text{ has an output}])\)</td><td>\(w_1=0.5\)</td><td>\(w_1=0.2\)</td></tr>
+  <tr><td>\(\delta\)</td><td>number of different functions that the four hidden neurons compute; constants do not count, and a function and its opposite count once</td><td>\(w_2=0.3\)</td><td>\(w_2=0.5\)</td></tr>
+  <tr><td>\(\rho(c)\)</td><td>right answers</td><td>\(w_3=0.2\), \(\rho_3=0.1\)</td><td>\(w_3=0.3\), \(\rho_3=0.25\)</td></tr></tbody></table></div>
+  <p>It is given once, at the end, and credited to every decision. Two right cases earn nothing, as a constant answer gets them. With the relaxed weights, runs with strict layers settled on three right cases and left one neuron unconnected, so there we changed them.</p>
+</section>
+
+<section id="network">
+  <h2>The network</h2>
+  <figure><div data-arch="perceptron"></div><figcaption>The learning network. It is not the perceptron on the grid: it is the builder, and the perceptron is what it builds. Bars as in <a href="../blank-grid/#network">RL from a blank grid</a>.</figcaption></figure>
+\[ h=\max(0,Wx+b)\in\mathbb R^{64},\qquad \pi_\theta(a\mid s)=\operatorname{softmax}_{a\text{ allowed}}(Vh+b^\prime)_a,\qquad V_\theta(s)=v^\top h+v_0 \]
+</section>
+
+<section id="learning">
+  <h2>The learning rule</h2>
+  <p>The PPO loss is that of <a href="../blank-grid/#learning">RL from a blank grid</a>, with \(c_V=0.5\) and \(c_H=0.02\) for places and axons, 0.1 for types, signs and laws.</p>
+  <ol class="flow">
+    <li><b>Play</b>1,024 episodes with fixed weights</li>
+    <li><b>Test</b>stop if 80% solve XOR with every neuron connected</li>
+    <li><b>Remember</b>add 51 episodes from the 128 best so far, number \(\lfloor 128\,u^3\rfloor\) with \(u\) uniform, so the best come up most</li>
+    <li><b>Learn</b>3 passes in groups of 1,024, one Adam step each</li>
+    <li><b>Forget</b>everything but the weights and the memory; back to 1. Give up after 200,000 episodes</li>
   </ol>
-  <h3>Reward</h3>
-  <div class="wide"><table><thead><tr><th>Given once, at the end</th><th>Strict</th><th>Relaxed</th></tr></thead><tbody>
-  <tr><td>Neurons that have an input and an output</td><td>0.5</td><td>0.2</td></tr>
-  <tr><td>Hidden neurons that tell different things</td><td>0.3</td><td>0.5</td></tr>
-  <tr><td>Right answers</td><td>0.2</td><td>0.3</td></tr>
-  <tr><td>of this, for three right cases</td><td>10%</td><td>25%</td></tr></tbody></table></div>
-  <p>Two right cases earn nothing, as a constant answer gets them. With the relaxed weights, runs with strict layers settled on three right cases and left one neuron unconnected, so there we changed them.</p>
-  <h3>How it learns</h3>
-  <ol>
-    <li>A network with 34,955 weights plays 1,024 episodes without changing.</li>
-    <li>If 80% of them solve XOR with every neuron connected, the run is finished.</li>
-    <li>Otherwise 51 episodes from a memory of the 128 best so far are added, the better ones more often. The first XOR is a rare event and should not be forgotten before it can be repeated.</li>
-    <li>PPO goes through all decisions three times in groups of 1,024, with one Adam step for each group, as in <a href="../blank-grid/#works">RL from a blank grid</a>. A bonus for staying random is five times larger for types, signs and laws than for places and axons.</li>
-    <li>Everything but the network and the memory is thrown away. A run is given up after 200,000 episodes.</li>
-  </ol>
+  <p>The first XOR is a rare event. The memory keeps it from being forgotten before it can be repeated.</p>
+</section>
+
+<section id="fixed">
+  <h2>What is hardcoded</h2>
+  <div class="beside" data-fixed="perceptron"></div>
+  <p>Four pixels, an empty margin, and the lower quarter for the output, as before. In addition there are exactly five neurons, and each is a finished piece:</p>
+  <div class="rules">
+    <div data-win="hhhhshhhh" data-net><p>what ROW, COLUMN and TYPE stamp: a nucleus and its body</p></div>
+    <div data-win="hvhvshh|h" data-net><p>after the axons have come: synapses where they arrive, a hillock where one leaves</p></div>
+  </div>
+  <p>Also given: \(\Phi_\ell\), that is how axons, synapses and neurons work, up to the seven laws; that axons grow as connected lines; the reward for connecting neurons and for having them differ. &ldquo;Perceptron&rdquo; therefore describes what we asked for. What the network found is where things go and who computes what.</p>
+  <p><a href="../painter/">The last method</a> takes away the finished bodies and the connected lines.</p>
 </section>
 
 <section id="results">
@@ -144,12 +202,6 @@
   <figure><video controls muted playsinline preload="none" width="1280" height="720" poster="../../plasticity/relaxed.jpg" src="../../plasticity/relaxed.mp4"></video><figcaption>The same game without layers. The picture stays blurred for most of the run and then condenses quickly. Seed 0: 98,304 initial grids; number 70,759 is the first that solves XOR.</figcaption></figure>
 </section>
 
-<section id="limits">
-  <h2>What is built in</h2>
-  <p>The number and shape of the neurons, how one works, and the copying at forks are given, and the reward pays for connecting neurons and for having them differ. Neurons are placed as finished bodies, and axons grow as connected lines. &ldquo;Perceptron&rdquo; therefore describes what we asked for. What the network found is where things go and who computes what.</p>
-  <p><a href="../painter/">The last method</a> takes away the finished bodies and the connected lines.</p>
-</section>
-
 <section id="run">
   <h2>Run it</h2>
 <pre><code>pip install -r requirements-evolve.txt
@@ -159,7 +211,9 @@ python perceptron.py                     # relaxed</code></pre>
 </section>
 
 <nav class="turn" aria-label="Previous and next method"><a rel="prev" href="../blank-grid/">&larr; 5. RL from a blank grid</a><a rel="next" href="../painter/">7. RL that paints every pixel &rarr;</a></nav>
+<nav class="foot" aria-label="Site"><a href="../../">Start</a><a href="../">Definitions</a><a href="../reinforce/">1. REINFORCE</a><a href="../circuits/">2. Evolved circuits</a><a href="../pixels/">3. Evolved pixels and 3&times;3 rules</a><a href="../particles/">4. Evolved particles</a><a href="../blank-grid/">5. RL from a blank grid</a><a href="../perceptron/">6. RL perceptron</a><a href="../painter/">7. RL that paints every pixel</a><a href="../../sitemap/">Sitemap</a><a href="https://github.com/adamcatto/CA_teleological_evolution">Code</a></nav>
 </main>
 <script src="../../data.js"></script><script src="../../grid.js"></script><script src="../method.js"></script>
+<script src="../../katex/katex.min.js"></script><script src="../../katex/auto-render.min.js"></script><script src="../formal.js"></script><script src="../diagrams.js"></script>
 </body>
 </html>

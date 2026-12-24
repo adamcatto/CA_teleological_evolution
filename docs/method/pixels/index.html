@@ -7,7 +7,7 @@
 <meta name="description" content="Now every pixel is on its own. Evolution paints the 16&times;16 grid itself and writes 3&times;3 rules, and each pixel looks only at its neighbours. It solved XOR in a true cellular automaton, by letting truth values spread over the tissue.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@500;700&family=Literata:opsz,wght@7..72,400;7..72,600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="../../style.css">
+<link rel="stylesheet" href="../../katex/katex.min.css"><link rel="stylesheet" href="../../style.css">
 </head>
 <body class="method">
 <canvas id="axon" aria-hidden="true"></canvas>
@@ -19,19 +19,19 @@
 </header>
 
 <nav class="toc" aria-label="Contents">
-  <div><h2>On this page</h2><ol><li><a href="#glance">At a glance</a></li><li><a href="#watch">A solution at work</a></li><li><a href="#why">The idea</a></li><li><a href="#works">How it works</a></li><li><a href="#results">Results</a></li><li><a href="#trials">The initial grids, trial after trial</a></li><li><a href="#limits">What it left open</a></li><li><a href="#run">Run it</a></li></ol></div>
-  <div><h2>All methods</h2><ol><li><a href="../reinforce/">REINFORCE</a></li><li><a href="../circuits/">Evolved circuits</a></li><li><b aria-current="page">Evolved pixels and 3&times;3 rules</b></li><li><a href="../particles/">Evolved particles</a></li><li><a href="../blank-grid/">RL from a blank grid</a></li><li><a href="../perceptron/">RL perceptron</a></li><li><a href="../painter/">RL that paints every pixel</a></li></ol></div>
+  <div><h2>On this page</h2><ol><li><a href="#glance">At a glance</a></li><li><a href="#watch">A solution at work</a></li><li><a href="#why">The idea</a></li><li><a href="#works">State and laws</a></li><li><a href="#actions">Actions: mutations of pixels and rules</a></li><li><a href="#reward">The objective</a></li><li><a href="#network">The search</a></li><li><a href="#fixed">What is hardcoded</a></li><li><a href="#results">Results</a></li><li><a href="#trials">The initial grids, trial after trial</a></li><li><a href="#limits">What it left open</a></li><li><a href="#run">Run it</a></li></ol></div>
+  <div><h2>All methods</h2><ol><li><a href="../reinforce/">REINFORCE</a></li><li><a href="../circuits/">Evolved circuits</a></li><li><b aria-current="page">Evolved pixels and 3&times;3 rules</b></li><li><a href="../particles/">Evolved particles</a></li><li><a href="../blank-grid/">RL from a blank grid</a></li><li><a href="../perceptron/">RL perceptron</a></li><li><a href="../painter/">RL that paints every pixel</a></li></ol><p class="also"><a href="../">Definitions</a><br><a href="../../sitemap/">Sitemap</a></p></div>
 </nav>
 
 <section id="glance">
   <h2>At a glance</h2>
   <dl>
     <dt>Result</dt><dd>6 of 32 attempts solve XOR with two necessary hidden neurons on a 16&times;16 grid.</dd>
-    <dt>Actor</dt><dd>No neural network. The same kind of evolutionary search, now on the 16&times;16 grid itself and a list of rules.</dd>
-    <dt>Action space</dt><dd>Mutations: paint or erase a synapse pixel, draw or erase a wire, add, move, recolour or erase a block of neuron pixels, move input pixels; add, change, reorder or delete a rule (at most 32, each with all its rotations and reflections).</dd>
-    <dt>Reward</dt><dd>Right cases&nbsp;/&nbsp;4, plus 0.3 &times; the share of tissue that signals reach, plus 0.3 once any wire or output pixel holds XOR, plus 0.25 for each hidden neuron that is needed and combines signals (at most two). Small costs for unneeded neurons, pixels, rules and signals that run backwards.</dd>
-    <dt>Vocabulary</dt><dd>The same 11 tokens as in the <a href="../circuits/#glance">evolved circuits</a>. A pixel that receives a truth value keeps it, so <code>TRUE</code> and <code>FALSE</code> spread over the tissue.</dd>
-    <dt>Hardcoded</dt><dd>The two truth values, in neighbouring pixels with input pixels around them; hidden neurons as solid blocks of at least 3&times;3 that do not touch; one output pixel in the right quarter. A rule changes one pixel; inputs and synapses may only copy; hidden and output pixels must act as threshold functions.</dd>
+    <dt>Find</dt><dd>a grid \(g\in\Sigma^{16\times16}\) and at most 32 rules \(\rho_i=(p_i,v_i)\), \(p_i\in\Sigma_*^{3\times3}\), \(v_i\in\{T,F\}\)</dd>
+    <dt>Chooser</dt><dd>evolution with an archive; no neural network</dd>
+    <dt>Action</dt><dd>a mutation \(\mu\) of pixels or of rules</dd>
+    <dt>Objective</dt><dd>fitness \(f=c/4+0.3\,\ell+\dots\)</dd>
+    <dt>Given</dt><dd>two input pixels, regions for inputs and output, solid blocks as neurons, threshold rules</dd>
   </dl>
 </section>
 
@@ -57,32 +57,66 @@
 </section>
 
 <section id="works">
-  <h2>How it works</h2>
-  <h3>The world</h3>
-  <ul>
-    <li>A rule looks at a 3&times;3 window and changes the pixel in the middle. <code>IGNORE</code> in a rule is now a wildcard. One stored rule stands for all of its rotations and reflections.</li>
-    <li>Rules are applied one after the other, each to the whole grid.</li>
-    <li>A truth value arises only next to a truth value. A pixel that has one keeps it.</li>
-    <li>Input neurons and synapses may only copy. The rules of a hidden or output pixel must be a threshold function of how many true and false neighbours it has, so no pixel can look up XOR.</li>
-    <li>The answer must be there after at most 16 steps.</li>
-  </ul>
-  <h3>The search</h3>
-  <ol>
-    <li>Start from 500 random grids: a cluster of input pixels, one to three blocks of hidden neuron pixels, an output pixel, a few wires and no rules.</li>
-    <li>Keep them in an archive. Grids compete only with others that have the same functions of A and B on their wires and output, and the same number of right cases, 16 to a group.</li>
-    <li>Pick a parent, more often from promising groups. In 12% of cases it gets the rule list of another grid.</li>
-    <li>Change it one to three times. About half of the changes are to the grid: paint or erase single synapse pixels, draw, erase or re-route a wire, move, add, enlarge or recolour a block of neuron pixels, move input pixels. The rest are to the rules: add one for a situation that occurs in a run, rewrite the whole response of a pixel type, delete, swap or edit.</li>
-    <li>Discard it if the layout breaks the limits, or if a wire computes something instead of conducting. Otherwise run the four cases and compute the fitness.</li>
-    <li>After success the search continues for 100,000 evaluations and removes what is not needed. Without success it stops after 120,000.</li>
+  <h2>State and laws</h2>
+  <p>Side \(n=16\), the same 11 tokens as for the <a href="../circuits/#works">circuits</a> (notation: <a href="../">Definitions</a>). Nothing exists but the grid and the rules.</p>
+  <ul class="tokens" data-tokens="abcdfghijkl"></ul>
+  <div class="def"><p><b>Law.</b> A rule \(\rho=(p,v)\) has a pattern \(p\in\Sigma_*^{3\times3}\), where \(*\) (<code>IGNORE</code>) fits every token, and writes a truth value to the centre only:</p>
+  \[ \exists\,s\in D_4:\ W_c(x)\ \text{fits}\ s(p)\ \Longrightarrow\ x(c)\leftarrow v \]
+  <p>\(D_4\) are the eight rotations and reflections of the window, so one stored rule stands for up to eight.</p></div>
+  <div class="def"><p><b>One time step.</b> \(x_{t+1}=(\rho_m\circ\dots\circ\rho_1)(x_t)\): rules act in order, each on the whole grid as the one before left it. A pixel that holds a truth value is never written again. The answer must be there after at most 16 steps.</p></div>
+  <div class="def"><p><b>Constraints on the rules.</b> Three conditions keep single pixels from computing XOR:</p>
+  \[ \begin{aligned} &\text{something from something:} && p\ \text{contains}\ T\ \text{or}\ F\\ &\text{conduction, centre}\ I\ \text{or}\ X: && v\ \text{is the only truth value in}\ p\\ &\text{threshold, centre}\ H_i\ \text{or}\ O: && v=\varphi_i(\#T-\#F),\ \varphi_i\ \text{monotone} \end{aligned} \]</div>
+  <div class="rules" data-rules="pixels"></div>
+  <p class="cap">The rules of the solution with seed 0 that act in its run, one picture for each family of rotations and reflections. A dot before the arrow matches anything; after it, it means unchanged.</p>
+</section>
+
+<section id="actions">
+  <h2>Actions: mutations of pixels and rules</h2>
+  <p>An action is a mapping \(\mu:(g,\rho)\mapsto(g^\prime,\rho^\prime)\). A child gets one to three of them. One in ten adds a whole neuron with its wires; the rest go to the grid and to the rules in equal parts.</p>
+  <div class="wide"><table><thead><tr><th>On the grid</th><th>Mapping</th><th>Share</th></tr></thead><tbody>
+  <tr><td>draw a wire</td><td>\(g(c)\leftarrow X\) for the empty pixels of a shortest path between two places</td><td>0.25</td></tr>
+  <tr><td>single synapse pixel</td><td>\(\varnothing\leftrightarrow X\) at a pixel beside the tissue</td><td>0.20</td></tr>
+  <tr><td>erase, re-route a wire</td><td>\(g(c)\leftarrow\varnothing\) up to the next junction; then draw another</td><td>0.10, 0.13</td></tr>
+  <tr><td>move a neuron</td><td>a block is shifted by \(\delta\in\{-2,\dots,2\}^2\)</td><td>0.12</td></tr>
+  <tr><td>new, bigger, recoloured or erased neuron</td><td>a \(3\times3\) block \(\leftarrow H_i\) or \(\varnothing\)</td><td>0.12</td></tr>
+  <tr><td>input pixels</td><td>\(\varnothing\leftrightarrow I\) in the input zone</td><td>0.08</td></tr></tbody></table></div>
+  <div class="wide"><table><thead><tr><th>On the rules</th><th>Mapping</th><th>Share</th></tr></thead><tbody>
+  <tr><td>rule for an observed window</td><td>\(\rho\mapsto\rho\cup\{(p,v)\}\)</td><td>0.40</td></tr>
+  <tr><td>new threshold response</td><td>all rules of one token are replaced by those of a random \(\varphi\)</td><td>0.22</td></tr>
+  <tr><td>delete, edit, swap</td><td>\(\rho\setminus\{\rho_i\}\); one entry changed; \(\rho_i\leftrightarrow\rho_j\)</td><td>0.16, 0.14, 0.08</td></tr></tbody></table></div>
+  <div class="pairs" data-changes="pixels"></div>
+  <p class="cap">Two mutations of the solution above, drawn by the program&rsquo;s own code. White frames mark the pixels that change.</p>
+</section>
+
+<section id="reward">
+  <h2>The objective</h2>
+\[ f(g,\rho)=\tfrac c4+0.3\,\ell+0.3\,\xi+\mathbf 1[c=4]\big(0.25\min(m,2)-0.05\,u\big)-\epsilon \]
+\[ \epsilon=0.003\,(\#X+\#H)+0.002\,|\rho|+0.001\,b \]
+  <p>\(c\) are the right cases and \(\ell\) is the share of tissue that signals reach. \(\xi=1\) if some axon or output pixel ends as \(A\oplus B\) or its opposite. \(m\) counts hidden neurons that are necessary and combine signals, \(u\) the others, and \(b\) signals that run backwards. Until \(c=4\), only a tenth of \(\epsilon\) is charged.</p>
+</section>
+
+<section id="network">
+  <h2>The search</h2>
+  <p>The niche of \((g,\rho)\) is the set of functions of A and B that appear on its wires and output, together with \(c\). Each niche holds 16.</p>
+  <ol class="flow">
+    <li><b>Start</b>500 random grids without rules</li>
+    <li><b>Select</b>a parent, promising niches more often; with probability 0.12 it gets the rules of another grid</li>
+    <li><b>Mutate</b>one to three times</li>
+    <li><b>Check</b>the limits below; no wire may compute</li>
+    <li><b>Run</b>the four cases, at most 16 steps; compute \(f\)</li>
+    <li><b>Insert</b>into its niche if it is better than one that is there; back to 2</li>
   </ol>
-  <h3>Fitness</h3>
-  <div class="wide"><table><thead><tr><th>Term</th><th>Amount</th></tr></thead><tbody>
-  <tr><td>Right cases</td><td>1/4 each</td></tr>
-  <tr><td>Tissue that signals reach</td><td>up to 0.3</td></tr>
-  <tr><td>Any wire or output pixel that holds XOR or its opposite</td><td>0.3</td></tr>
-  <tr><td>Hidden neurons that are needed and combine signals, once all cases are right</td><td>0.25 each, at most two</td></tr>
-  <tr><td>Other hidden neurons</td><td>&minus;0.05 each</td></tr>
-  <tr><td>Pixels, rules, signals that run backwards</td><td>small costs</td></tr></tbody></table></div>
+  <p>After success the search goes on for 100,000 evaluations and tidies up. Without success it stops after 120,000.</p>
+</section>
+
+<section id="fixed">
+  <h2>What is hardcoded</h2>
+  <div class="beside" data-fixed="pixels"></div>
+  <p>Two pixels are fixed. Everything else is chosen within limits: input pixels only in the zone around the truth values, exactly one output in the right quarter, an empty margin. Hidden neurons have no fixed shape or number, but every pixel of one must belong to a solid 3×3 block, and different types may not touch.</p>
+  <div class="rules">
+    <div data-win="ggggggggg"><p>smallest hidden neuron; larger ones are unions of such blocks</p></div>
+  </div>
+  <p>Also given: that axons only copy, that hidden and output pixels are threshold functions, that a truth value once written stays, and 16 time steps.</p>
 </section>
 
 <section id="results">
@@ -117,7 +151,9 @@ python evolve.py --workers 1 --seed 0</code></pre>
 </section>
 
 <nav class="turn" aria-label="Previous and next method"><a rel="prev" href="../circuits/">&larr; 2. Evolved circuits</a><a rel="next" href="../particles/">4. Evolved particles &rarr;</a></nav>
+<nav class="foot" aria-label="Site"><a href="../../">Start</a><a href="../">Definitions</a><a href="../reinforce/">1. REINFORCE</a><a href="../circuits/">2. Evolved circuits</a><a href="../pixels/">3. Evolved pixels and 3&times;3 rules</a><a href="../particles/">4. Evolved particles</a><a href="../blank-grid/">5. RL from a blank grid</a><a href="../perceptron/">6. RL perceptron</a><a href="../painter/">7. RL that paints every pixel</a><a href="../../sitemap/">Sitemap</a><a href="https://github.com/adamcatto/CA_teleological_evolution">Code</a></nav>
 </main>
 <script src="../early.js"></script><script src="../../grid.js"></script><script src="../method.js"></script>
+<script src="../../katex/katex.min.js"></script><script src="../../katex/auto-render.min.js"></script><script src="../formal.js"></script><script src="../diagrams.js"></script>
 </body>
 </html>

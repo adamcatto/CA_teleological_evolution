@@ -147,7 +147,7 @@ Here $a$ is 1 if there is any answer at the output, $g$ is 1 if particles have m
 
 \subsection{Method 6: Learning a Spatial Perceptron}\label{app:perceptron}
 \begin{mechanics}
-\step{One decision.} One forward pass. There are nine kinds of decision with 73 options in all: row, column and type of a neuron, the side on which its axon leaves, the next move of an axon (eight neighbours, a branch, or the output), whether a synapse excites or inhibits, and three kinds of law. The network sees the pixels around the tip of the axon, the places of the neurons, what is connected so far, and the laws so far.
+\step{One decision.} One forward pass. There are nine kinds of decision with 74 options in all: row, column and type of a neuron, the side on which its axon leaves, the next move of an axon (eight neighbours, a branch, or the output), whether a synapse excites or inhibits, and three kinds of law. The network sees the pixels around the tip of the axon, the places of the neurons, what is connected so far, and the laws so far.
 \step{One episode.} The five neurons are placed first. Then the axons grow, first those of the inputs and then those of the neurons in order, each with its branches one after the other. Branches that lead nowhere are erased. The seven laws come last. Together these are about 130 decisions in the relaxed version and 160 with strict layers.
 \step{After each grid.} The answers in the four cases are worked out from the wiring, which gives the same result as running the pixels and is faster. The reward is
 \[ R=w_1\,\alpha+w_2\,\tfrac{\delta}{4}+w_3\,\rho, \]
