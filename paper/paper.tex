@@ -77,6 +77,8 @@ A third, recent, line trains the rule by gradient descent. Neural cellular autom
 Evolving circuits towards a truth table is itself well established \cite{miller}, as is the lesson that evolved hardware may exploit its medium in ways a designer would not \cite{thompson}. We will meet that lesson again.
 
 \section{Materials and Methods}\label{sec:methods}
+Appendix~\ref{app:mech} describes step by step how each of the methods in this paper learns or searches, with all settings.
+
 \subsection{Grid, Cases and the Fixed End}
 A configuration is an $n\times n$ array of tokens, with $n=24$ throughout. The tokens are \textsc{empty}; the truth values \textsc{true} (T) and \textsc{false} (F); four particle types; an input marker; four types of hidden neuron; \textsc{axon}; \textsc{recovering axon}; and \textsc{output}. Two pixels near the upper edge hold $A$ and $B$. Four copies of the grid, one per input case, run side by side under the same rules, separated by boundary rows that no rule matches.
 

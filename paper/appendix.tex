@@ -1,0 +1,174 @@
+% How each method learns or searches. Input by discussion.tex, before the references.
+\appendix
+\titleformat{\section}{\large\bfseries}{Appendix \thesection.}{.5em}{}
+\setcounter{table}{0}\renewcommand{\thetable}{A\arabic{table}}
+\newcommand{\step}[1]{\item \textbf{#1}}
+\newlist{mechanics}{enumerate}{1}
+\setlist[mechanics]{label=\arabic*.,leftmargin=*,itemsep=3pt,topsep=4pt}
+
+\section{How Each Method Learns or Searches}\label{app:mech}
+This appendix describes the learning or search procedure of every method we tried, in the order in which we tried them. Each description follows the course of one run: what a single decision is, how a grid comes about, what happens to it afterwards, where the signal for improvement comes from, when anything is changed because of it, what is kept, and when the run ends. All numbers are the default settings of the code.
+
+\subsection{Terms, and What All Methods Share}\label{app:shared}
+A \emph{candidate} is one initial grid together with one set of rules or laws. Judging it always means the same thing: four copies of the grid, one for each input case, are run or worked out with the same rules, and the result is one number, called reward when a network learns from it and fitness when evolution selects by it. No method receives the correct grid, the correct rules, or an example of either.
+
+The automaton is not differentiated in any method. The learners change their weights with gradients, but these are gradients of the probabilities of the choices that were made. The reward enters only as a number that says how strongly, and in which direction, those probabilities should change.
+
+\emph{Methods 1 and 5--7 learn} (Table~\ref{tab:learners}). What improves is a neural network, the \emph{policy}, that makes the choices from which a grid results. One \emph{episode} is the making of one candidate. A \emph{batch} is the number of episodes made with the same frozen weights. An \emph{optimiser step} is one change of all weights by AdamW (method 1) or Adam \cite{adam} (methods 5--7), computed from one gradient. An \emph{update} is everything that is learned from one batch. In method 1 an update is a single optimiser step. In methods 5--7 it consists of a hundred or several hundred of them, because the decisions in a batch are divided into \emph{minibatches}, each of which gives one step, and are gone through three times.
+
+\emph{Methods 2--4 search} (Table~\ref{tab:searchers}). They have no network, no weights, no gradient, no optimiser and no batch. What improves is an \emph{archive} of candidates. An \emph{evaluation} is the judging of one new candidate, and the archive can change after every single one.
+
+\begin{table}[!htbp]\caption{Settings of the four learners. Steps per update were counted in short runs of the code for methods 6 and 7 and in one complete run for method 5. They vary because the number of decisions in an episode does.}\label{tab:learners}\footnotesize
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{29mm}LLLL@{}}\toprule
+&\textbf{1. REINFORCE}&\textbf{5. Blank grid}&\textbf{6. Perceptron}&\textbf{7. Painter}\\\midrule
+Program&\texttt{train.py}&\texttt{learn.py}&\texttt{perceptron.py}&\texttt{paint.py}\\
+Policy&two generators without input&387 inputs, 64 hidden units&469 inputs, 64 hidden units&1404 inputs, 64 hidden units, direct links\\
+Weights&two separate networks&28,602&34,955&217,636\\
+Decisions per episode&all pixels and rules at once&about 20 at first, 50 later&about 130 to 170&607, plus 2 per jump\\
+Episodes per batch&1&4096&1024, plus 51 remembered&256\\
+Reward given&once, at the end&once, at the end&once, at the end&after each change\\
+Discount; trace&none&none&none&0.99; 0.92\\
+Passes over a batch&1&3&3&3\\
+Decisions per minibatch&whole episode&2048&1024&4096\\
+Optimiser steps per update&1&130 at first, 300 later&410 to 520&about 120\\
+Step size&$10^{-4}$&$10^{-3}$&$10^{-3}$&$10^{-3}$\\
+Limit on gradient norm&1.0; 0.5 with the curriculum&0.5&0.5&0.5\\
+Clipping of PPO&not used&0.2&0.2&0.2\\
+Weight of entropy&0.01&0.01&0.02 or 0.1&0.08, later 0.02\\
+Weight of value loss&no value network&0.5&0.5&1.0\\
+Success when&any grid is right&95\% of a batch&80\% of a batch&95\%, five batches in a row\\
+Episodes at most&17,000&600,000&200,000&256,000\\
+Result&none&\lSolved{} of \lN{} runs&strict \mS{} of \mN, relaxed \mR{} of \mN&one of \qN{} runs\\\bottomrule
+\end{tabularx}\end{table}
+
+\begin{table}[!htbp]\caption{Settings of the three evolutionary searches. The results of methods 2 and 3 come from their development and were not repeated for this paper.}\label{tab:searchers}\footnotesize
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{35mm}LLL@{}}\toprule
+&\textbf{2. Circuits}&\textbf{3. Pixels and $3\times3$ rules}&\textbf{4. Particles}\\\midrule
+Program&commit \texttt{1472aa7}&commit \texttt{8a0c07c}&\texttt{evolve.py}\\
+Candidate&7 nodes, 14 connections, 20 rules&$16\times16$ pixels, 32 rules&$24\times24$ pixels, 24 rules\\
+Grid that is run&$20\times20$, drawn from the circuit&the candidate itself&the candidate itself\\
+Steps of the automaton at most&96&16&72\\
+Random candidates at the start&500&500&300\\
+Niche&what the hidden neurons compute, cases right&what axon and output pixels compute, cases right&answer in each case, cases with a merge, hidden neurons\\
+Niches at most&3000&3000&1620\\
+Candidates per niche&16&16&24\\
+Rules taken from another candidate&15\%&12\%&8\%\\
+Mutations per child&1 to 3, on average 1.8&1 to 3, on average 1.8&1 or more, on average 2\\
+Children of the best, once solved&70\%&60\%, then 90\%&60\%, then 90\%\\
+Evaluations without success&250,000&120,000&160,000\\
+Evaluations after success&60,000&100,000&40,000\\
+Result&34 of 44 attempts&6 of 32 attempts&\nSolved{} of 64 attempts\\\bottomrule
+\end{tabularx}\end{table}
+
+\subsubsection*{How a policy with one hidden layer makes a decision (methods 5--7)}
+One \emph{forward pass} makes one decision, not one grid. The situation is described by a list of features that are either on or off, such as ``the pixel to the left of the pen is an axon''. The rows of input weights that belong to the features that are on are added up, a bias is added, and negative sums are set to zero. This gives the 64 hidden units. From them the network computes one number for each option of the decision at hand, and a softmax turns these numbers into probabilities. In methods 5 and 6 options that the rules of the game forbid are left out first. One option is then drawn at random with these probabilities. The same pass gives one more number, the \emph{value} $V$, which is the network's own estimate of the reward still to come. The features, the option drawn, its probability and $V$ are written to a buffer. No weight changes at this point.
+
+\subsubsection*{How a batch changes the network (methods 5--7)}
+When the batch is complete, every decision $k$ in the buffer has a target $R_k$, the reward that in fact followed. How it is computed differs between the methods and is given below. The learning signal is the \emph{advantage}
+\[ \hat A_k=\frac{R_k-V_k}{s},\qquad s=\sqrt{\operatorname{mean}_j\,(R_j-V_j)^2}+10^{-3}, \]
+that is, how much better or worse things went than the network expected, in units that are typical of the batch. A decision that was followed by more than expected becomes more probable in situations with the same features, and one that was followed by less becomes less probable. The advantages are computed once per batch.
+
+The change itself follows proximal policy optimisation (PPO) \cite{ppo}. PPO is applied after each complete batch and at no other time. The decisions of the batch are shuffled and cut into minibatches. For each minibatch the network, with its current weights $\theta$, is run again on the stored features, which gives the present probability $p_\theta$ of the option that was drawn, and a present value $V_\theta$. With $q_k=p_\theta/p_{\mathrm{old}}$ the loss is
+\[ L=\operatorname{mean}_k\Bigl[-\min\bigl(q_k\hat A_k,\ \operatorname{clip}(q_k,0.8,1.2)\,\hat A_k\bigr)-c_H H_k+\tfrac{c_V}{2}\,(V_\theta-R_k)^2\Bigr]. \]
+The first term moves probabilities in the direction of the advantage, and stops doing so for a decision whose probability has already moved by 20\%, because the batch was made by the old network and says little about a very different one. The second is a bonus for the entropy $H_k$ of the choice, which keeps the network from becoming certain too early. The third trains the value. In method 7 the error in the third term is also divided by $s$. The gradient of $L$ is computed by backpropagation through the policy, shortened if its norm exceeds 0.5, and given to Adam, which makes one optimiser step. Then comes the next minibatch, for which the network has already changed. After the last one the decisions are shuffled again, and after three passes the update is over. Decisions that do not fill a last minibatch are left out of that pass.
+
+\subsubsection*{What is thrown away}
+After an update the next batch overwrites the buffer. Its grids, laws and decisions are then gone as far as learning is concerned, even if some of them solved XOR, and the next episode starts from a blank grid. A grid is never improved, only the network that makes grids. What stays are the weights and the running averages of Adam. The exception is method 6, which also remembers a few episodes. Programs may save grids to a file for figures, but nothing is learned from the file.
+
+\subsubsection*{How the archive works (methods 2--4)}
+The archive is divided into \emph{niches}, and a candidate belongs to the niche that corresponds to its behaviour. Candidates compete only within a niche. After the random candidates of the start have been judged and inserted, the following is repeated:
+\begin{mechanics}
+\step{Choose a parent.} A niche is drawn at random from those that are occupied. In half of the cases four are drawn, and the one whose best member is fittest is taken. Within the niche three members are drawn at random, with repetition, and the fittest is the parent. Once a solution with the required number of necessary neurons is known (in method 2, any solution), most children descend from the best candidate instead (Table~\ref{tab:searchers}).
+\step{Make a child.} The parent is copied. With a small probability its whole list of rules is replaced by that of another candidate from the archive. Then one or several random mutations are applied.
+\step{Discard what is not admissible.} A child that breaks the constraints on layouts is dropped without being judged.
+\step{Judge it.} The child is run in the four cases and gets its fitness and its niche. If all four are right, it is run again with each hidden neuron disabled in turn, to count those that are necessary.
+\step{Keep it or not.} If its niche has room, the child is added. If the niche is full, three members are drawn at random, and the child takes the place of the least fit of them, unless it is less fit itself, in which case it is thrown away. The parent stays in the archive.
+\step{Update the best.} If the child is at least as fit as the best candidate so far (in method 2, fitter), it becomes the best.
+\end{mechanics}
+The signal is therefore a comparison of fitness, and it acts in two places: when a parent is chosen and when a full niche decides who stays. Mutations themselves are blind to fitness. An attempt that finds no solution within its budget is abandoned with its whole archive, and the next one starts from new random candidates with the next seed. After a success the search goes on for a fixed number of evaluations, which mostly serve to remove what is superfluous. Budgets are checked every 2000 evaluations.
+
+\subsection{Method 1: REINFORCE With Two Generators}\label{app:reinforce}
+\begin{mechanics}
+\step{The policy.} Two networks without any input. For the grid, a learned vector of 32 numbers is expanded by a convolutional decoder to $16\times16$ pixels with one number for each of the 13 tokens. For the rules, 64 learned vectors, one per rule, pass through a transformer (two layers, four heads, width 128), which gives one number per token for each of the 18 pixels of a rule, nine before and nine after.
+\step{Forward pass.} One pass of both networks gives the probabilities of the whole grid and of all rules at once. To the numbers for the grid a fixed preference is added for some kinds of token, and tokens that are not allowed at the present stage are ruled out. The numbers are divided by a temperature, which rises from 0.08 to 0.5 during the first 500 steps and then falls slowly. Each of the 256 pixels and 1152 rule pixels is drawn independently of all others, so the network cannot react to what it has already drawn.
+\step{One episode.} The drawn grid and rules are one candidate. Rules that would create a truth value or an output from nothing are removed. The four cases run for 16 steps.
+\step{Reward.} It is a sum over the run. At the start the layout gets a weighted score $\Phi$ for looking like a network, times one half, minus penalties for too many or too few pixels of some kinds. Each step adds the change of $\Phi$, a small term for signals that move to the right and outputs that stay stable, up to 5 for truth values at the output, where a wrong one counts half, and 10 if all four cases are right. Small terms for the rules and for pixels that move between episodes are added or subtracted.
+\step{Signal.} The advantage is the reward $R$ minus a baseline $b$, limited to $\pm12$. The baseline is a running mean of earlier rewards that moves 5\% of the way to each new one. There is no value network.
+\step{Optimiser step.} It comes after \emph{every} episode. The loss is $-(R-b)\log p-0.01\,H$, where $p$ is the probability of the whole grid and all rules together, and $H$ the entropy. AdamW makes one step on both networks. All 1408 choices thus receive the same signal, although most had nothing to do with the reward. PPO is not used.
+\step{What is kept.} The weights, a running average of them for later use, the baseline and the temperature. The grid and the rules are thrown away after their one step, except that the next grid is compared with this one for the small penalty on change.
+\step{End.} The standard run trains only the grid generator. It draws no rules and takes no step of the automaton, so that only the layout is scored. It goes through seven stages, each of which allows more tokens and rewards more features, with 1000, 5000, 3000 and four times 2000 episodes, 17,000 in all and as many optimiser steps. A second setting trains both networks for 1000 episodes with 16 steps of the automaton. No solution was found. In the joint run examined, no rule ever changed a pixel (Section~\ref{sec:history}), so the reward could not distinguish good rules from bad ones.
+\end{mechanics}
+
+\subsection{Method 2: Evolved Circuits}\label{app:circuits}
+\begin{mechanics}
+\step{The candidate.} It is a circuit and not yet a grid: the two inputs, the output and up to four hidden neurons, each with a type and a place, up to 14 connections, and up to 20 ordered rules. The search starts from 500 random circuits with one to three hidden neurons, four to eight connections and no rules.
+\step{From circuit to grid.} A fixed procedure places the neurons on a $20\times20$ grid and draws each connection as a shortest path of axon pixels. A circuit whose neurons do not fit is not admissible.
+\step{Mutation.} A child gets one to three changes. Of these, 54\% concern rules (22\% insert a rule for a situation that occurs in a run of the parent, 12\% give one type of neuron a complete new response, the rest delete, swap or alter a rule), 21\% move, add, remove or recolour neurons, and 25\% add, remove, reorder or re-route connections.
+\step{Judging.} The four cases run for at most 96 steps. The fitness is
+\[ f=\tfrac{c}{4}+0.3\,\ell+0.25\min(m,2)-0.02\,u-0.0008\,w-0.002\,r-0.01\,x, \]
+where $c$ is the number of right cases, $\ell$ the share of tissue that a signal reaches, $m$ the number of necessary neurons, $u$ the number of the others, $w$ the number of axon pixels, $r$ the number of rules and $x$ the number of connections that could not be drawn. The terms with $m$ and $u$ count only if $c=4$. A neuron is necessary if XOR fails both when its output is fixed at T and when it is fixed at F.
+\step{Selection.} The niche is the set of different functions of $A$ and $B$ that the hidden neurons compute, together with $c$. A circuit with a useful hidden neuron is thus kept even while its output is wrong.
+\step{End.} An attempt succeeds when $c=4$ and $m\geq2$. It stops after 250,000 evaluations without success, or 60,000 evaluations after it.
+\end{mechanics}
+
+\subsection{Method 3: Evolved Pixels and \texorpdfstring{$3\times3$}{3x3} Rules}\label{app:spread}
+\begin{mechanics}
+\step{The candidate.} It is the $16\times16$ grid itself, pixel by pixel, and up to 32 ordered rules. A rule names a $3\times3$ window, in which pixels may be left open, and the new state of its centre. It also applies to the rotated and mirrored window. The search starts from 500 random grids with one to three hidden neurons, a few random axons and no rules.
+\step{Mutation.} A child gets one to three changes. In 10\% a neuron is added, in 45\% the grid is changed (single pixels, axons drawn, erased or re-routed, neurons moved or recoloured, input pixels), and in 45\% the rules are changed. Four in ten changes to rules insert one for a situation that occurs in a run of the parent.
+\step{Judging.} The four cases run for 16 steps. A child in which axon or input pixels compute something, instead of passing a signal on, is discarded. Otherwise the fitness is
+\[ f=\tfrac{c}{4}+0.3\,\ell+0.3\,[\text{some axon or output pixel holds XOR}]+0.25\min(m,2)-0.05\,u-t, \]
+with $c$, $\ell$, $m$ and $u$ as before, except that a necessary neuron must here also combine signals into a new function that is not yet XOR. The last term, $t$, is 0.003 for each axon or neuron pixel, 0.002 for each rule and 0.001 for each place where a signal runs backwards in one of the cases. Before XOR is solved, only a tenth of $t$ is subtracted, since grids would otherwise shrink to nothing.
+\step{Selection.} The niche is the set of functions of $A$ and $B$ found on axon and output pixels, together with $c$.
+\step{End.} An attempt succeeds when $c=4$ and $m\geq2$. It stops after 120,000 evaluations without success, or 100,000 evaluations after it.
+\end{mechanics}
+
+\subsection{Method 4: Evolved Particles}\label{app:particles}
+This is the search of the main text, whose physics is described in Section~\ref{sec:methods}.
+\begin{mechanics}
+\step{The candidate.} It is the $24\times24$ grid and up to 24 ordered rules, each of one of six kinds. The search starts from 300 random grids with three to six random axons, up to three hidden neurons and no rules, so that nothing moves at first.
+\step{Mutation.} Each change concerns the grid or the rules with equal probability, and after each there is an even chance of a further one. On the grid, 20\% of the changes draw an axon, 20\% re-route one, 10\% erase one, 15\% change a single pixel, 10\% shift one, 5\% move the output, and 20\% add or change a hidden neuron. Among the rules, half of the changes insert one, and three quarters of these are taken from a situation that occurs in a run of the parent. The others delete (15\%), swap (10\%) or alter (25\%) a rule.
+\step{Judging.} The four cases run until nothing changes any more, for at most 72 steps. A case is right if the XOR value stands at the output and no particle is left. The fitness is
+\[ f=\tfrac{c}{4}+0.06\sum_{\text{cases}}\Bigl(a+g-(1-g)\,\tfrac{d}{n}-\tfrac{e}{n}\Bigr)+0.25\min(m,2)-0.05\,u-t. \]
+Here $a$ is 1 if there is any answer at the output, $g$ is 1 if particles have merged, $d$ is the smallest distance that two particles had during the run, $e$ the smallest distance of a particle from the output, and $n=24$. These are the stepping stones. The terms with $m$, the neurons without which XOR fails, and $u$, the others, count only if $c=4$. The last term, $t$, is 0.002 for each axon pixel, 0.004 for each rule and 0.0005 for each step, summed over the cases. Before XOR is solved, only a tenth of it is subtracted.
+\step{Selection.} The niche is given by the answer in each case (T, F or none, 81 combinations), the number of cases in which particles merge (0 to 4) and the number of hidden neurons (0 to 3 or more; for solutions, of necessary ones). That makes $81\cdot5\cdot4=1620$ niches with room for 24 candidates each.
+\step{End.} An attempt succeeds when $c=4$ and $m\geq2$. It stops after 160,000 evaluations without success, or 40,000 evaluations after it. The numbers in Section~\ref{sec:success} count attempts and not grids: \nSolved{} of 64 attempts ended with such a solution, and each of them judged tens or hundreds of thousands of grids.
+\end{mechanics}
+
+\subsection{Method 5: Learning From a Blank Grid}\label{app:learn}
+\begin{mechanics}
+\step{One decision.} One forward pass, as described in Section~\ref{app:shared}. While the grid is drawn, the network sees the $5\times5$ pixels around the pen and the place of the pen, and chooses among moves to the eight neighbours, a hidden neuron on one of eight sides, and the output. When a law is asked for, it sees the situation and the laws so far. There are eight kinds of decision with 56 options in all.
+\step{One episode.} It makes one grid and one set of laws together, by about 20 decisions in an untrained network and about 50 later. First the axon from $A$ is drawn, then that from $B$. If the pen has nowhere to go, the episode ends with reward 0. Otherwise the four cases run one after the other, and whenever a situation without a law comes up, the network decides on it. That law then holds for the rest of the episode and for all cases.
+\step{After each grid.} The reward is the number of right cases divided by four. It is written beside every decision of the episode as its target $R_k$, without discount: the first pixel and the last law receive the same number. No weight changes. The next episode starts from a blank grid.
+\step{After 4096 episodes.} The weights were the same for all of them. The program counts how many solved XOR. If these are 95\%, or if 600,000 episodes have been played, the run ends here. Otherwise the network learns.
+\step{The update.} The batch holds about 90,000 decisions at first and about 200,000 later. They are gone through three times in minibatches of 2048, which gives about 130 optimiser steps at first and about 300 later. The value learns to predict how many cases will be right, so the advantage is positive for decisions in grids that did better than was to be expected from the situation. At the start this mostly separates grids that got two cases right from the many that got none.
+\step{What is kept.} The weights and the averages of Adam. All 4096 grids are thrown away, including solved ones, and the next batch is made by the changed network.
+\step{End.} In the run with seed 0 that we counted, there were 40 batches, 163,840 episodes and 39 updates with 10,911 optimiser steps in all. The last batch is only judged. (The run in Figure~\ref{fig:learning} has the same seed but was made with another installation, and it took one batch more.) As a final test the trained network makes one more grid, always taking its most probable option, and this grid is run in the reference implementation.
+\end{mechanics}
+
+\subsection{Method 6: Learning a Spatial Perceptron}\label{app:perceptron}
+\begin{mechanics}
+\step{One decision.} One forward pass. There are nine kinds of decision with 73 options in all: row, column and type of a neuron, the side on which its axon leaves, the next move of an axon (eight neighbours, a branch, or the output), whether a synapse excites or inhibits, and three kinds of law. The network sees the pixels around the tip of the axon, the places of the neurons, what is connected so far, and the laws so far.
+\step{One episode.} The five neurons are placed first. Then the axons grow, first those of the inputs and then those of the neurons in order, each with its branches one after the other. Branches that lead nowhere are erased. The seven laws come last. Together these are about 130 decisions in the relaxed version and 160 with strict layers.
+\step{After each grid.} The answers in the four cases are worked out from the wiring, which gives the same result as running the pixels and is faster. The reward is
+\[ R=w_1\,\alpha+w_2\,\tfrac{\delta}{4}+w_3\,\rho, \]
+where $\alpha$ is the share of the ten connections (an input and an output for each of five neurons) that are there, $\delta$ is the number of different responses that the hidden neurons give (a constant one does not count, and a response and its opposite count as one), and $\rho$ depends on the right answers. For four, $\rho$ is 1, or 0.5 if a neuron is unconnected. For three it is 0.25, or 0.1 with strict layers. For fewer it is 0. The weights $w_1,w_2,w_3$ are 0.2, 0.5 and 0.3 in the relaxed version and 0.5, 0.3 and 0.2 with strict layers. Every decision of the episode receives $R$ as its target, without discount.
+\step{After 1024 episodes.} The program counts the episodes that solve XOR with every neuron connected. If they are 80\%, or if 200,000 episodes have been played, the run ends.
+\step{The memory.} Unlike the other learners, this one keeps some episodes, because a first success would otherwise be learned from once and lost. The batch is played in eight parts, and the best episode of each part is offered to a memory that holds the 128 best of the run. Then 51 episodes are drawn from the memory, the better ones more often, and are added to the batch. Their probabilities and values are computed again with the present weights, as if the network had just played them. Their reward is the one they had.
+\step{The update.} PPO as above, on the 1024 new and up to 51 remembered episodes, in minibatches of 1024 decisions. In short runs with seed 0 we counted 411 to 444 optimiser steps per update in the relaxed version and 489 to 522 with strict layers. The entropy bonus is 0.02 for places and axons and 0.1 for types, synapses and laws.
+\step{What is kept.} The weights, the averages of Adam and the memory. All other grids are thrown away.
+\step{End.} A strict run of median length (\mEpS{} episodes) consists of about a hundred batches. At the end the network makes one grid from its most probable options, and the run counts as a success if this one, too, solves XOR with every neuron connected in the reference implementation.
+\end{mechanics}
+
+\subsection{Method 7: Painting Every Pixel}\label{app:paint}
+\begin{mechanics}
+\step{One decision.} One forward pass. Here the features also act on the outputs directly, beside the path through the hidden units. The kinds of decision are what to paint (ten kinds of pixel, or nothing), where to move (eight neighbours, stay, or jump), the row and the column of a jump, and the seven laws. The network sees the $5\times5$ pixels around the pen and what they carry, the places of the nuclei, the direction of the output and of synapses that wait, and how far things have come. For the laws it sees how the neurons are wired. No option is ruled out. Painting on one of the three fixed pixels has no effect.
+\step{One episode.} The pen starts at a random place on a grid that is blank except for the inputs and the output. It paints and moves 300 times, and then the laws are chosen, one after the other. That makes 607 decisions, plus two for each jump. An untrained network makes about 665.
+\step{Reward after each change.} The candidate has a score at every moment, the sum of the terms for shape, wiring, function and answer that Section~\ref{sec:paint} describes. As long as laws are open, the score is that of the best laws for the grid. Painting a pixel is rewarded with the change of the score that it causes, which may be negative, and so is choosing a law, which can only keep the score or lower it. Moves and jumps get 0. The score is read off the wiring. The automaton is not run during learning.
+\step{After each grid.} The rewards $r_k$ are turned into targets from the last decision to the first by generalised advantage estimation \cite{gae}:
+\[ \delta_k=r_k+0.99\,V_{k+1}-V_k,\qquad G_k=\delta_k+0.99\cdot0.92\;G_{k+1},\qquad R_k=G_k+V_k, \]
+with $V$ and $G$ equal to 0 after the last decision. A decision is thus credited with what happens in the next ten or so decisions, more weakly with what follows later, and with what the value expects beyond that. Methods 5 and 6 do not need this, since they have a single reward at the end.
+\step{After 256 episodes.} The program counts the grids that solve XOR according to their wiring. The run ends when these are at least 95\% in five batches in a row, or after 256,000 episodes. Otherwise the network learns.
+\step{The update.} About 170,000 decisions are gone through three times in minibatches of 4096, which gave 123 optimiser steps for an untrained network. The entropy bonus is 0.08 during the first 300 updates and falls to 0.02 during the next 100. It is 2.5 times as large for the row and column of a jump and half as large for laws, and it shrinks as more grids are right, down to a tenth.
+\step{What is kept.} The weights and the averages of Adam. The 256 grids are thrown away. They are saved to a file for the figures, but not learned from again.
+\step{End.} The successful run (seed \qSeed) ended after 533 batches, or 136,448 grids. The other three were stopped at the limit of 256,000. Solutions are then run pixel by pixel in the reference implementation.
+\end{mechanics}
