@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>REINFORCE: finding a cellular automaton that computes XOR</title>
+<meta name="description" content="Two neural networks write down a grid and a list of rules in one shot, and are rewarded mostly for how the grid looks. This was the starting point of the project. It learned to paint tidy layouts, but never one that computes.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@500;700&family=Literata:opsz,wght@7..72,400;7..72,600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../style.css">
+</head>
+<body class="method">
+<canvas id="axon" aria-hidden="true"></canvas>
+<main>
+<header>
+  <p class="up"><a href="../../">Fix the end. Find the beginning.</a> Method 1 of 7</p>
+  <h1>REINFORCE</h1>
+  <p class="lede">Two neural networks write down a grid and a list of rules in one shot, and are rewarded mostly for how the grid looks. This was the starting point of the project. It learned to paint tidy layouts, but never one that computes.</p>
+</header>
+
+<nav class="toc" aria-label="Contents">
+  <div><h2>On this page</h2><ol><li><a href="#glance">At a glance</a></li><li><a href="#why">The idea</a></li><li><a href="#works">How it works</a></li><li><a href="#results">Results</a></li><li><a href="#why-not">Why it did not work</a></li><li><a href="#run">Run it</a></li></ol></div>
+  <div><h2>All methods</h2><ol><li><b aria-current="page">REINFORCE</b></li><li><a href="../circuits/">Evolved circuits</a></li><li><a href="../pixels/">Evolved pixels and 3&times;3 rules</a></li><li><a href="../particles/">Evolved particles</a></li><li><a href="../blank-grid/">RL from a blank grid</a></li><li><a href="../perceptron/">RL perceptron</a></li><li><a href="../painter/">RL that paints every pixel</a></li></ol></div>
+</nav>
+
+<section id="glance">
+  <h2>At a glance</h2>
+  <dl>
+    <dt>Result</dt><dd>No solution. In the two runs shown here, none of 24,000 episodes had all four cases right.</dd>
+    <dt>Actor</dt><dd>Two networks that take no input; each turns a learned vector into probabilities. A convolutional decoder produces the grid, and a transformer (2 layers, 4 heads, width 128) produces the rules. Trained with REINFORCE and a running-average baseline, one episode per update. The default run trains only the grid, without rules; <code>default_session.json</code> trains both.</dd>
+    <dt>Action space</dt><dd>Everything at once, in a single shot: one of 13 tokens for each of the 16&times;16 pixels, and 64 rules, each a 3&times;3 pattern before and a 3&times;3 pattern after (18 tokens per rule).</dd>
+    <dt>Reward</dt><dd>A sum of many terms. <b>Looks:</b> a weighted score of what the layout should look like (one output, inputs near the truth values, neuron sizes, synapses beside neurons and so on), minus large penalties for too many or too few of some pixels. <b>Function:</b> at each step up to 5 for truth values at the output, where a wrong one counts half, and 10 when all four cases turn right in the same step. Small extras for signals that move to the right and for layouts that change little between episodes.</dd>
+    <dt>Vocabulary</dt><dd>13 tokens: <code>IGNORE</code>, <code>EMPTY</code>, <code>TRUE</code>, <code>FALSE</code>, <code>INTERMEDIATE_TRUTH_VALUE</code>, <code>INPUT_NEURON</code>, <code>HIDDEN_NEURON_1</code> to <code>4</code> (only the first may appear in the grid by default), <code>SYNAPSE</code>, <code>OUTPUT_NEURON</code>, <code>VERTICAL_BOUNDARY</code>. <code>IGNORE</code> is an ordinary token here, not a wildcard.</dd>
+    <dt>Hardcoded</dt><dd>The two truth values, in neighbouring pixels; 16 time steps; a bias towards empty pixels at the start; a seven-stage curriculum that says which tokens are allowed and which looks are rewarded. Rules that create a truth value or an output from nothing are removed.</dd>
+  </dl>
+</section>
+
+<section id="why">
+  <h2>The idea</h2>
+  <p>Treat the whole beginning as one big sample. One network says, for each pixel, how likely each kind of pixel is. Another does the same for every entry of 64 rules. Draw a grid and rules from these probabilities, run the four input cases, give a score, and shift the probabilities towards draws that scored better than usual. That is REINFORCE, the simplest policy gradient method.</p>
+  <p>A correct XOR is far too rare to be found by chance, so the score also describes what a neural circuit should look like. The hope was that a grid that looks right is a step towards one that works.</p>
+</section>
+
+<section id="works">
+  <h2>How it works</h2>
+  <h3>The world</h3>
+  <p>A 16&times;16 grid with 13 kinds of pixel. The two truth values sit in the third column, two pixels in neighbouring rows, and the same grid runs in all four cases. A rule replaces one 3&times;3 pattern by another. It applies only where all nine pixels match exactly: <code>IGNORE</code> is one more kind of pixel here and not a wildcard.</p>
+  <h3>One step of learning</h3>
+  <ol>
+    <li>The grid network turns a learned vector into 13 numbers per pixel. The rule network does the same for 64 rules with 18 entries each. Neither gets any input, and they do not see each other&rsquo;s output.</li>
+    <li>One grid and one set of rules are drawn at random from these probabilities. Rules that would create a truth value or an output from nothing are removed.</li>
+    <li>The four cases run for 16 steps, and the score is added up.</li>
+    <li>The score is compared with a running average of earlier scores (each new one counts 5%). The difference, limited to &plusmn;12, says how good this draw was.</li>
+    <li>One AdamW step (rate 0.0001) makes all choices of this draw together more likely, or less likely if it was worse than average. A small bonus rewards staying random.</li>
+    <li>The grid and rules are thrown away. The next draw comes from the changed networks. One episode, one step.</li>
+  </ol>
+  <p>A temperature makes the draws sharper or more random. It rises over 500 steps and then falls, and starts again at each stage of the curriculum.</p>
+  <h3>The curriculum</h3>
+  <p>Seven stages add kinds of pixel and wishes about the layout. A wish stays once it has been made.</p>
+  <div class="wide"><table><thead><tr><th>Stage</th><th>Episodes</th><th>Pixels that may be drawn</th><th>What is added to the score</th></tr></thead><tbody>
+  <tr><td>1</td><td>1,000</td><td>empty, output</td><td>one output in the right half, mostly empty grid</td></tr>
+  <tr><td>2</td><td>5,000</td><td>and input neurons</td><td>one cluster of at least four input pixels, on the left, near the truth values, apart from the output</td></tr>
+  <tr><td>3</td><td>3,000</td><td>and synapses, hidden neurons</td><td>every kind of neuron is present</td></tr>
+  <tr><td>4</td><td>2,000</td><td>and the remaining kinds, except true and false</td><td>all types of hidden neuron, a sensible number of them</td></tr>
+  <tr><td>5</td><td>2,000</td><td>the same</td><td>size and clustering of hidden neurons</td></tr>
+  <tr><td>6</td><td>2,000</td><td>the same</td><td>types do not touch; neurons are linked by synapse paths</td></tr>
+  <tr><td>7</td><td>2,000</td><td>the same</td><td>the output is reached from hidden neurons</td></tr></tbody></table></div>
+  <p>The score subtracts large penalties: up to 320 for a grid that is too full or too empty, 80 for each case without an input, 180 and 650 for the share of pixels of a forbidden kind. Being right earns at most 5 per step, plus 10 when all four cases are right at once.</p>
+</section>
+
+<section id="results">
+  <h2>Results</h2>
+  <p>For this page we ran the trainer twice with seed 0 and wrote down every episode.</p>
+  <h3>The default run: only the grid</h3>
+  <p><code>python train.py</code> trains the grid network alone, with no rules, for 17,000 episodes. Nothing can move, so it can only learn what a grid should look like.</p>
+  <figure><div class="learn" data-curve="reinforce"><div class="chart"></div><div class="now"><canvas></canvas><p aria-live="polite"></p></div></div>
+  <figcaption>Average score over blocks of 170 episodes, and the last grid of each block. Drag across the chart. Dashed lines mark the stages of the curriculum; the score is defined anew at each of them, so its level can only be compared within a stage.</figcaption></figure>
+  <figure><div class="stages" data-stages="reinforce"></div><figcaption>Top row: the first four grids. Bottom rows: the last grid of each of the seven stages. Blue and red are the two truth values of the case A true, B false.</figcaption></figure>
+  <p>It learns the first two lessons and then stays there. The grid at the end is ten input pixels, one output pixel and nothing else. From the third stage on it may paint hidden neurons and synapses and is paid for them, but only about one grid in ten has any, mostly when the temperature is raised at the start of a stage. Then it goes back to what it knows. The reason is that the choices lose their randomness: at the end of the second, the third and the last stage, the last 170 grids are all identical. A learner that draws the same grid again and again has nothing to compare, and nothing more to learn.</p>
+  <h3>Grid and rules together</h3>
+  <p><code>default_session.json</code> trains both networks. We gave it 7,000 episodes, 1,000 for each stage.</p>
+  <div class="watch" role="group" aria-label="Animation on the four input cases">
+    <div class="bar">
+      <div class="seg" role="group" aria-label="Which run" hidden><button data-run="reinforce_rulesFilm" aria-pressed="true"></button></div>
+      <button class="play">Pause</button>
+      <label class="scrub"><span class="sr">Time step</span><input type="range" min="0" value="0"></label>
+      <output></output>
+    </div>
+    <div class="cases"></div>
+    <ul class="key" aria-label="Colours"><li><i style="background:#4060ff"></i>true</li><li><i style="background:#ff3c3c"></i>false</li><li><i style="background:#465482"></i>input neuron</li><li><i style="background:#3e7d23"></i>synapse</li><li><i style="background:linear-gradient(90deg,#962424 25%,#804218 25% 50%,#7a265e 50% 75%,#58388c 75%)"></i>hidden neuron, four types</li><li><i style="background:#fff028"></i>output</li></ul>
+    <p class="cap">The last episode of that run, on the four input cases. Nothing moves: no rule fits anywhere, so the grid stays as it was painted.</p>
+  </div>
+  <figure><div class="learn" data-curve="reinforce_rules"><div class="chart"></div><div class="now"><canvas></canvas><p aria-live="polite"></p></div></div>
+  <figcaption>Average score over blocks of 70 episodes, and the last grid of each block.</figcaption></figure>
+  <p>The layouts are more varied than in the default run. From the third stage on more than 40% of the grids have hidden neuron pixels, and in the last stage all of them have synapses. But <b>in none of the 7,000 episodes did a rule change a single pixel</b>. No truth value ever reached an output, so not one case was ever right. The rule network was never told anything useful, because all of its rules did the same: nothing.</p>
+</section>
+
+<section id="why-not">
+  <h2>Why it did not work</h2>
+  <ul>
+    <li><b>Rules almost never apply.</b> All nine pixels of a pattern must match, with 13 possibilities each. A random rule fits a given place with a probability of about one in ten billion. As long as no rule applies, nothing tells the rule network which rules are better.</li>
+    <li><b>It stops exploring.</b> In the default run, a stage often ends with the network painting nearly the same grid every time. A kind of pixel that comes later is then hardly ever tried.</li>
+    <li><b>Looks outweigh function.</b> The penalties for a wrong layout are up to a hundred times larger than the reward for a right answer. The networks learned what was paid for.</li>
+    <li><b>All choices share one score.</b> A draw has 256 pixels and 1,152 rule entries, and one number says how good it was. That makes it hard to find out which choice mattered.</li>
+    <li><b>The networks are blind.</b> They choose all pixels and rules at once and never see what they have built so far.</li>
+  </ul>
+  <p>Every one of these was changed later. <a href="../blank-grid/">RL from a blank grid</a> draws one pixel at a time, sees what it is building, is asked for a rule only in situations that occur, and is rewarded only for right answers.</p>
+</section>
+
+<section id="run">
+  <h2>Run it</h2>
+<pre><code>pip install torch numpy
+python train.py                                # grid only, 17,000 episodes, about 4 minutes
+python train.py --config default_session.json --steps 7000   # grid and rules</code></pre>
+  <p>Code: <a href="https://github.com/adamcatto/CA_teleological_evolution/blob/main/train.py"><code>train.py</code></a>, <a href="https://github.com/adamcatto/CA_teleological_evolution/blob/main/backend/network.py"><code>backend/network.py</code></a>, <a href="https://github.com/adamcatto/CA_teleological_evolution/blob/main/backend/rewards/composer.py"><code>backend/rewards/composer.py</code></a>, <a href="https://github.com/adamcatto/CA_teleological_evolution/blob/main/backend/curriculum.py"><code>backend/curriculum.py</code></a>. The two runs on this page: <a href="https://github.com/adamcatto/CA_teleological_evolution/blob/main/paper/analysis/site_early.py"><code>paper/analysis/site_early.py</code></a>. There is no video of the initial grids as for the other methods, because this one never solved XOR; the first chart shows the same thing.</p>
+</section>
+
+<nav class="turn" aria-label="Previous and next method"><a rel="next" href="../circuits/">2. Evolved circuits &rarr;</a></nav>
+</main>
+<script src="../early.js"></script><script src="../../grid.js"></script><script src="../method.js"></script>
+</body>
+</html>

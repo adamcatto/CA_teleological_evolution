@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RL that paints every pixel: finding a cellular automaton that computes XOR</title>
+<meta name="description" content="Only three pixels are fixed: the two inputs and the output. A network paints everything else with a pen, one pixel at a time, and then chooses the laws. This is the version closest to &ldquo;from nothing&rdquo;, and the hardest: one of four runs got there.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@500;700&family=Literata:opsz,wght@7..72,400;7..72,600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../style.css">
+</head>
+<body class="method">
+<canvas id="axon" aria-hidden="true"></canvas>
+<main>
+<header>
+  <p class="up"><a href="../../">Fix the end. Find the beginning.</a> Method 7 of 7</p>
+  <h1>RL that paints every pixel</h1>
+  <p class="lede">Only three pixels are fixed: the two inputs and the output. A network paints everything else with a pen, one pixel at a time, and then chooses the laws. This is the version closest to &ldquo;from nothing&rdquo;, and the hardest: one of four runs got there.</p>
+</header>
+
+<nav class="toc" aria-label="Contents">
+  <div><h2>On this page</h2><ol><li><a href="#glance">At a glance</a></li><li><a href="#watch">Painted grids at work</a></li><li><a href="#why">The idea</a></li><li><a href="#works">How it works</a></li><li><a href="#results">Results</a></li><li><a href="#failed">What failed first</a></li><li><a href="#trials">The initial grids, trial after trial</a></li><li><a href="#limits">What is built in</a></li><li><a href="#run">Run it</a></li></ol></div>
+  <div><h2>All methods</h2><ol><li><a href="../reinforce/">REINFORCE</a></li><li><a href="../circuits/">Evolved circuits</a></li><li><a href="../pixels/">Evolved pixels and 3&times;3 rules</a></li><li><a href="../particles/">Evolved particles</a></li><li><a href="../blank-grid/">RL from a blank grid</a></li><li><a href="../perceptron/">RL perceptron</a></li><li><b aria-current="page">RL that paints every pixel</b></li></ol></div>
+</nav>
+
+<section id="glance">
+  <h2>At a glance</h2>
+  <dl>
+    <dt>Result</dt><dd>One of four runs solves XOR (seed 41), after 136,000 grids. The other three stop one step before, with three of four cases right.</dd>
+    <dt>Actor</dt><dd>One network: 1,404 on/off inputs, one hidden layer of 64 units plus direct links from inputs to outputs, 86 outputs for choices and one that estimates the reward (217,636 weights). It sees the 5&times;5 pixels around its pen and the signals they carry, where the nuclei are, the direction of the nearest synapse that still waits and of the output, and its progress. When it chooses the laws, it sees how the neurons are wired. Trained with PPO.</dd>
+    <dt>Action space</dt><dd>One choice at a time, for 300 moves of a pen. <b>Paint</b> the pixel under the pen with one of 10 kinds of pixel, or leave it. <b>Move</b> to one of 8 neighbours, stay, or jump to any row and column. <b>Laws:</b> the same seven as for the <a href="../perceptron/#glance">perceptron</a>, after the last move.</dd>
+    <dt>Reward</dt><dd>After each painted pixel, the change in a score. The score adds up <b>shape</b> (complete neurons, set apart, thin axons), <b>wiring</b> (neurons that hear two signals they can combine and have an axon), <b>function</b> (two neurons that combine A and B in ways that XOR can be made from, a third that hears both, a neuron that computes XOR) and <b>the answer</b> at the output (1 for three right cases, 20 for four). Until the laws are chosen, the score assumes the best ones. All weights are in <code>Rewards</code> in <code>backend/neural/painter.py</code>.</dd>
+    <dt>Vocabulary</dt><dd>The 26 tokens of the <a href="../perceptron/#glance">perceptron</a>. The pen has ten: <code>EMPTY</code>, three types of neuron body, <code>NUCLEUS</code>, <code>EXCITING</code>, <code>INHIBITING</code>, <code>HILLOCK</code>, <code>SYNAPSE</code> (axon) and the input marker.</dd>
+    <dt>Hardcoded</dt><dd>Three pixels: the two inputs and the output. Also the physics of the <a href="../perceptron/#works">perceptron</a> and the size of the grid (24&times;24). No neuron or axon is ever drawn for the network, but the rewards describe much of the design, including how many neurons are paid for (up to six).</dd>
+  </dl>
+</section>
+
+<section id="watch">
+  <h2>Painted grids at work</h2>
+  <div class="watch" role="group" aria-label="Animation on the four input cases" data-net data-painter>
+    <div class="bar">
+      <div class="seg" role="group" aria-label="Which run"></div>
+      <button class="play">Pause</button>
+      <label class="scrub"><span class="sr">Time step</span><input type="range" min="0" value="0"></label>
+      <output></output>
+    </div>
+    <div class="cases"></div>
+    <ul class="key" aria-label="Colours"><li><i style="background:#4060ff"></i>true</li><li><i style="background:#ff3c3c"></i>false</li><li><i style="background:#3e7d23"></i>axon</li><li><i style="background:#fff"></i>excited</li><li><i style="background:#00e1ff"></i>quiet</li><li><i style="background:linear-gradient(90deg,#b02626 33%,#961e3e 33% 66%,#a84216 66%)"></i>neuron, three types</li><li><i style="background:#5c1010"></i>nucleus</li><li><i style="background:#78d250"></i>exciting synapse</li><li><i style="background:#ff8c28"></i>inhibiting synapse</li><li><i style="background:#d76969"></i>where its axon leaves</li><li><i style="background:#fff028"></i>output</li></ul>
+    <p class="cap">Four grids painted by the trained network of seed 41. The same grid and the same laws run on all four input cases; the answers may arrive at different times.</p>
+  </div>
+  <p>In grid A the six neurons have divided the work like this. Nobody assigned these roles.</p>
+  <div class="wide"><table><thead><tr><th>Neuron</th><th>Excited by</th><th>Inhibited by</th><th>Is excited when</th></tr></thead><tbody>
+  <tr><td>1</td><td>A</td><td></td><td>A is true</td></tr>
+  <tr><td>2</td><td>A, B</td><td></td><td>A or B is true</td></tr>
+  <tr><td>3</td><td>neuron 2</td><td>B</td><td>only A is true</td></tr>
+  <tr><td>4</td><td>neuron 1</td><td></td><td>A is true; tells no one</td></tr>
+  <tr><td>5</td><td>neuron 2</td><td>neuron 1</td><td>only B is true</td></tr>
+  <tr><td>6</td><td>neurons 3 and 5</td><td></td><td>A xor B</td></tr></tbody></table></div>
+</section>
+
+<section id="why">
+  <h2>The idea</h2>
+  <p>In the <a href="../perceptron/">perceptron</a> the network still placed finished neurons, and its axons grew as connected lines. Here we removed these aids. The physics is the same, but nothing marks a group of pixels as a neuron. A nucleus with a ring around it works as one because of what each of these pixels does to its neighbours, wherever it was painted.</p>
+</section>
+
+<section id="works">
+  <h2>How it works</h2>
+  <h3>One episode</h3>
+  <ol>
+    <li>The grid is blank except for the two inputs and the output.</li>
+    <li>A pen makes 300 moves. In each it first paints the pixel under it with one of ten kinds of pixel, or leaves it. It can paint over what is there.</li>
+    <li>Then it moves to one of the eight neighbours, stays, or jumps to any row and column.</li>
+    <li>After the last move the network chooses seven laws: which particle true and false become, the threshold of each type of neuron, and how the output is read (two each for truth values and output, three thresholds).</li>
+  </ol>
+  <p>The network has 217,636 weights. It sees the 5&times;5 pixels around the pen and the signals they carry, where the nuclei are, the direction of the output and of the nearest synapse that still waits for a signal, and how far along it is.</p>
+  <h3>Reward</h3>
+  <p>An untrained network paints scattered pixels in which no signal goes anywhere, so credit for right answers alone would give it nothing to learn from. Instead it is paid, after each pixel, for the change in a score that describes what a working circuit looks like. As long as the laws are open, the score assumes the best ones for the grid.</p>
+  <div class="wide"><table><thead><tr><th>What the score counts</th><th>Weight</th></tr></thead><tbody>
+  <tr><td>Shape: complete neurons, up to six and set apart; thin axons; no stray pixels</td><td>up to about 6 for each neuron</td></tr>
+  <tr><td>The marker above each input, without which the input stays where it is</td><td>0.5</td></tr>
+  <tr><td>A neuron that hears two signals it can combine</td><td>5</td></tr>
+  <tr><td>A neuron with an axon of its own, at least four pixels long</td><td>1</td></tr>
+  <tr><td>A synapse at which nothing arrives</td><td>&minus;1</td></tr>
+  <tr><td>A neuron that depends on both A and B; a second one that fits it</td><td>4.4 each</td></tr>
+  <tr><td>Each different thing that is said</td><td>1</td></tr>
+  <tr><td>Two neurons from which one more could make XOR</td><td>8</td></tr>
+  <tr><td>A neuron that hears exactly these two</td><td>20</td></tr>
+  <tr><td>A neuron that computes XOR</td><td>14</td></tr>
+  <tr><td>The output hears a neuron</td><td>4</td></tr>
+  <tr><td>Three right answers at the output; four</td><td>1; 20</td></tr></tbody></table></div>
+  <h3>How it learns</h3>
+  <ol>
+    <li>The network paints 256 grids without changing. That is at least 600 decisions for each, and two more for each jump.</li>
+    <li>Each decision gets credit for the changes in the score that follow it, the near ones more than the far ones, compared with what the network had expected.</li>
+    <li>PPO goes through all decisions three times in groups of 4,096, with one Adam step for each group. A bonus for staying random falls after 300 rounds.</li>
+    <li>Only the network is carried over. Every grid is saved to disk, but none is learned from again.</li>
+    <li>The run is finished when 95% of the grids are right five times in a row, and given up after 256,000 grids.</li>
+  </ol>
+  <p>The score is worked out from the wiring, which is fast. Grids that count as solutions are also run in the reference automaton.</p>
+</section>
+
+<section id="results">
+  <h2>Results</h2>
+  <h3>Step through the learning</h3>
+  <div class="learn way" data-way>
+    <div><div class="bar"><label class="scrub"><span class="sr">Learning step</span><input type="range" min="0" value="0"></label></div><p aria-live="polite"></p></div>
+    <canvas role="img" aria-label="Grid painted at this point of the learning"></canvas>
+  </div>
+  <p class="cap">Every position shows a grid that the network painted at that point of the run with seed 41. These are ordinary grids, not the best ones.</p>
+  <figure><div class="stages" data-stages="painter"></div><figcaption>Top row: the first four grids, painted by an untrained network. Bottom row: four grids that the network painted after training, as different from each other as we could find.</figcaption></figure>
+  <h3>Four runs, one success</h3>
+  <figure><img class="paper" src="../figures/painterlearn.svg" alt="Learning curves of the four runs" loading="lazy"><figcaption>Gray: complete neurons, as a share of the six that are paid for. Orange: progress towards XOR in three stages, namely a neuron that combines A and B, two from which XOR can be made, and a neuron that computes XOR. Blue: grids that solve XOR at the output pixel.</figcaption></figure>
+  <div class="wide"><table><thead><tr><th>Seed</th><th>Grids painted</th><th>How it ended</th></tr></thead><tbody>
+  <tr><td>40</td><td>256,000</td><td>two neurons that could be joined into XOR, never joined</td></tr>
+  <tr><td>41</td><td>136,448</td><td>XOR</td></tr>
+  <tr><td>42</td><td>256,000</td><td>a neuron computes XOR, but the output listens to another one</td></tr>
+  <tr><td>43</td><td>256,000</td><td>two neurons that could be joined into XOR, never joined</td></tr></tbody></table></div>
+  <p>With one success in four, the true rate is hardly known (95% interval 5&ndash;70%).</p>
+  <h3>What the successful network paints</h3>
+  <ul>
+    <li>Of 1,000 grids that it then paints, 968 are wired so that they solve XOR, and 877 of these differ from each other.</li>
+    <li>We ran 100 of them pixel by pixel. All give four right answers; in four, a particle is left over somewhere afterwards.</li>
+    <li>In all 100, exactly five of the six neurons are necessary. In 90 of them the division of labour is the one in the table above.</li>
+  </ul>
+</section>
+
+<section id="failed">
+  <h2>What failed first</h2>
+  <p>Sixteen runs with four earlier versions of the reward were stopped without a solution. Each time we changed what had held them up:</p>
+  <ul>
+    <li>The laws were chosen before the painting, and the network committed itself before anything was wired. Now they come last.</li>
+    <li>Two neurons that combine A and B were paid for even if one says exactly the opposite of the other, which is of no use for XOR. Now the second counts only if XOR can be made from the pair.</li>
+    <li>Five neurons were paid for in full even when two of them only passed on A and B, which leaves too few to finish. Now up to six are welcome.</li>
+  </ul>
+  <p>One trap is still open. The reward pays the output for hearing any neuron, not only the one that computes XOR. That is where seed 42 got stuck.</p>
+</section>
+
+<section id="trials">
+  <h2>The initial grids, trial after trial</h2>
+  <p>Every frame is the beginning of another trial, an initial grid before anything has moved. On the left is the grid of one trial. On the right, the last 2,000 initial grids lie on top of each other: what keeps coming back stands out, and what is given up fades. The strip below shows how many trials solve XOR over the whole run. <a href="../../#plasticity">What this has to do with plasticity</a></p>
+  <figure><video controls muted playsinline preload="none" width="1280" height="720" poster="../../plasticity/painter.jpg" src="../../plasticity/painter.mp4"></video><figcaption>From coloured noise to neurons, then axons, then a circuit that is right in three of four cases for a long time. Only the last part of the run solves XOR. Seed 41: 136,448 initial grids; number 129,991 is the first that solves XOR.</figcaption></figure>
+</section>
+
+<section id="limits">
+  <h2>What is built in</h2>
+  <p>What we took out of the moves we had to put into the reward. The network is never handed a neuron or an axon, but it is told, pixel by pixel, that something with the shape and the connections of one is worth having. The help has not disappeared. It has become advice instead of a building block, and the network has to work out how to follow it.</p>
+  <p>The physics, the size of the grid and what the network can see are also given.</p>
+</section>
+
+<section id="run">
+  <h2>Run it</h2>
+<pre><code>pip install -r requirements-evolve.txt
+python paint.py --seed 41       # about 40 minutes on one core; saves every grid</code></pre>
+  <p>Code: <a href="https://github.com/adamcatto/CA_teleological_evolution/blob/main/paint.py"><code>paint.py</code></a>, <a href="https://github.com/adamcatto/CA_teleological_evolution/blob/main/backend/neural/painter.py"><code>backend/neural/painter.py</code></a>, <a href="https://github.com/adamcatto/CA_teleological_evolution/blob/main/backend/neural/painter_net.py"><code>backend/neural/painter_net.py</code></a>. Measurements: <a href="https://github.com/adamcatto/CA_teleological_evolution/blob/main/paper/analysis/painter_runs.py"><code>paper/analysis/painter_runs.py</code></a>. More detail in the <a href="https://github.com/adamcatto/CA_teleological_evolution/blob/main/paper/paper.pdf">paper</a>, Section 5.4. The animation as a file: <a href="../../images/painter.gif">painted grid</a>.</p>
+</section>
+
+<nav class="turn" aria-label="Previous and next method"><a rel="prev" href="../perceptron/">&larr; 6. RL perceptron</a></nav>
+</main>
+<script src="../../data.js"></script><script src="../../grid.js"></script><script src="../method.js"></script>
+</body>
+</html>

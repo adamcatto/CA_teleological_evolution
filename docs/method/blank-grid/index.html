@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RL from a blank grid: finding a cellular automaton that computes XOR</title>
+<meta name="description" content="An untrained network gets a blank grid and no rules. It draws the axons and neurons, writes the rules, and is told only how many of the four cases came out right. It solved XOR in every one of 64 runs.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@500;700&family=Literata:opsz,wght@7..72,400;7..72,600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../style.css">
+</head>
+<body class="method">
+<canvas id="axon" aria-hidden="true"></canvas>
+<main>
+<header>
+  <p class="up"><a href="../../">Fix the end. Find the beginning.</a> Method 5 of 7</p>
+  <h1>RL from a blank grid</h1>
+  <p class="lede">An untrained network gets a blank grid and no rules. It draws the axons and neurons, writes the rules, and is told only how many of the four cases came out right. It solved XOR in every one of 64 runs.</p>
+</header>
+
+<nav class="toc" aria-label="Contents">
+  <div><h2>On this page</h2><ol><li><a href="#glance">At a glance</a></li><li><a href="#watch">A solution at work</a></li><li><a href="#why">The idea</a></li><li><a href="#works">How it works</a></li><li><a href="#results">Results</a></li><li><a href="#damage">Building is robust, what is built is not</a></li><li><a href="#trials">The initial grids, trial after trial</a></li><li><a href="#limits">What is built in</a></li><li><a href="#run">Run it</a></li></ol></div>
+  <div><h2>All methods</h2><ol><li><a href="../reinforce/">REINFORCE</a></li><li><a href="../circuits/">Evolved circuits</a></li><li><a href="../pixels/">Evolved pixels and 3&times;3 rules</a></li><li><a href="../particles/">Evolved particles</a></li><li><b aria-current="page">RL from a blank grid</b></li><li><a href="../perceptron/">RL perceptron</a></li><li><a href="../painter/">RL that paints every pixel</a></li></ol></div>
+</nav>
+
+<section id="glance">
+  <h2>At a glance</h2>
+  <dl>
+    <dt>Result</dt><dd>64 of 64 learning runs succeed (95% interval 94&ndash;100%), after about 164,000 episodes and 72 seconds on one core.</dd>
+    <dt>Actor</dt><dd>One small network: 387 on/off inputs, one hidden layer of 64 units, 56 outputs for choices and one that estimates the reward (28,602 weights). It sees the 5&times;5 pixels around its pen and the pen&rsquo;s place, or the situation and the laws so far. Trained with PPO.</dd>
+    <dt>Action space</dt><dd>One choice at a time. <b>Pen:</b> move to one of 8 neighbours, put a hidden neuron on one of 8 sides (then pick one of 4 types), or make this pixel the output. <b>Laws</b>, asked for only when a situation comes up: which particle a truth value becomes, what happens at the output, when two particles meet and beside a neuron, whether to move on, and which way to turn at a fork.</dd>
+    <dt>Reward</dt><dd>Right cases&nbsp;/&nbsp;4, given once at the end. Nothing else is rewarded, apart from PPO&rsquo;s usual small bonus for staying random.</dd>
+    <dt>Vocabulary</dt><dd>The same 17 tokens as for the <a href="../particles/#glance">evolved particles</a>.</dd>
+    <dt>Hardcoded</dt><dd>The physics and limits of the <a href="../particles/#works">evolved particles</a>. The pen starts at each input in turn, so axons are always connected lines; hidden neurons (at most 4) come ready-made and always beside an axon; the order of the rules is fixed.</dd>
+  </dl>
+</section>
+
+<section id="watch">
+  <h2>A solution at work</h2>
+  <div class="watch" role="group" aria-label="Animation on the four input cases">
+    <div class="bar">
+      <div class="seg" role="group" aria-label="Which run" hidden><button data-run="learned" aria-pressed="true"></button></div>
+      <button class="play">Pause</button>
+      <label class="scrub"><span class="sr">Time step</span><input type="range" min="0" value="0"></label>
+      <output></output>
+    </div>
+    <div class="cases"></div>
+    <ul class="key" aria-label="Colours"><li><i style="background:#4060ff"></i>true</li><li><i style="background:#ff3c3c"></i>false</li><li><i style="background:#3e7d23"></i>axon</li><li><i style="background:#224416"></i>axon, recovering</li><li><i style="background:linear-gradient(90deg,#fff 25%,#00e1ff 25% 50%,#ffa500 50% 75%,#ff82e1 75%)"></i>particles, four types</li><li><i style="background:linear-gradient(90deg,#962424 25%,#804218 25% 50%,#7a265e 50% 75%,#58388c 75%)"></i>hidden neuron, four types</li><li><i style="background:#fff028"></i>output</li></ul>
+    <p class="cap">What the network draws after training (seed 0). The particles are the same as in the <a href="../particles/">evolved solutions</a>.</p>
+  </div>
+  <p>Only one hidden neuron does the work here: it is where the two particles merge. The others are ornament. Nothing speaks for or against them, so the network has no reason to leave them out.</p>
+</section>
+
+<section id="why">
+  <h2>The idea</h2>
+  <p>Evolution changes grids that already exist. Could a learner that has no grid to start from find out how to make one? We treat it as a game for one player, in the spirit of programs that learn chess or Go from the rules alone, though without their tree search. The rules of the game are the physics of the <a href="../particles/">evolved particles</a>.</p>
+</section>
+
+<section id="works">
+  <h2>How it works</h2>
+  <h3>One episode</h3>
+  <ol>
+    <li><b>Growth.</b> A pen leaves input A and paints one axon pixel per move. It can put a hidden neuron beside itself, up to four in all, and in the lower quarter it can turn its last pixel into the output. A second pen leaves input B and is done when it touches the first axon.</li>
+    <li><b>Laws.</b> The four cases run. When a truth value or particle gets into a situation for which there is no rule yet, the network decides what happens. That is a rule from then on, in all four cases.</li>
+    <li><b>Outcome.</b> The score is the share of the four cases that are right: 0, 1/4, 1/2, 3/4 or 1. A pen that gets stuck scores 0. Nothing else is rewarded.</li>
+  </ol>
+  <h3>What the network does</h3>
+  <p>Each decision is one pass through a small network: 387 on/off inputs, one hidden layer of 64 units, and a probability for each option. It sees the 5&times;5 pixels around the pen and the pen&rsquo;s place, or the situation and the laws written so far. One option is drawn at random from the probabilities. A second output guesses what the score will be.</p>
+  <h3>How it learns</h3>
+  <ol>
+    <li>The network plays 4,096 episodes without changing, each from a blank grid. That is about 50 decisions per episode and about 200,000 in all.</li>
+    <li>If 95% of these episodes solve XOR, the run is finished.</li>
+    <li>Otherwise each decision gets a mark: the score of its episode minus the score the network had guessed at that point. Choices that turned out better than expected should become more likely.</li>
+    <li>PPO goes through all decisions three times in groups of 2,048 and changes the weights a little after each group, about 300 times in all (Adam, rate 0.001). Once a choice has become 20% more or less likely than it was, it is not pushed any further.</li>
+    <li>The decisions are thrown away, and the next 4,096 episodes begin on blank grids. Only the network is carried over, never a grid or a rule.</li>
+  </ol>
+  <p>Nothing is learned from the inside of the automaton. It only supplies the score.</p>
+</section>
+
+<section id="results">
+  <h2>Results</h2>
+  <figure><div class="learn" data-curve="blank"><div class="chart"></div><div class="now"><canvas></canvas><p aria-live="polite"></p></div></div>
+  <figcaption>One run (seed 0). Drag across the chart to see a grid the network drew at that point: an ordinary episode, not the best one.</figcaption></figure>
+  <figure><div class="stages" data-stages="blank"></div><figcaption>Top row: the first episodes, played by the untrained network. Bottom row: later in the same run. The network first learns after 4,096 episodes, so the grid at 4k is still untrained work.</figcaption></figure>
+  <div class="wide"><table><thead><tr><th>Grid</th><th>Runs that succeed</th><th>Episodes</th><th>Seconds, one core</th></tr></thead><tbody>
+  <tr><td>16&times;16</td><td>7 of 7</td><td>123,000 to 143,000</td><td>23 to 29</td></tr>
+  <tr><td>24&times;24 (default)</td><td>20 of 20</td><td>152,000 to 176,000</td><td>50 to 85</td></tr>
+  <tr><td>32&times;32</td><td>4 of 4</td><td>197,000 to 266,000</td><td>84 to 98</td></tr></tbody></table></div>
+  <p>For the paper we ran 64 more seeds at 24&times;24. All succeeded, after 143,000 to 201,000 episodes. In each, the network&rsquo;s most probable choices give a grid and rules that the separate reference automaton confirms.</p>
+  <ul>
+    <li><b>Chance does not get there.</b> Four million episodes of untrained networks contain no solution. About one in 1,480 gets any case right, and that is where learning starts.</li>
+    <li><b>Partial credit is needed.</b> When only a perfect score was rewarded, none of 20 runs learned anything in a million episodes each. A full solution came up once in 20 million episodes.</li>
+    <li><b>One neuron is usually enough.</b> 52 of the 64 solutions need one hidden neuron and 12 need two, although the network draws 3.3 on average.</li>
+    <li><b>Only one kind of answer.</b> In all 64 the answer is in <em>what</em> the merged particle is. The &ldquo;where or when&rdquo; kind, 14 of the 37 evolved solutions, never appears.</li>
+  </ul>
+</section>
+
+<section id="damage">
+  <h2>Building is robust, what is built is not</h2>
+  <p>Erase one axon pixel of a finished grid, and in nearly every case nothing works any more. But change one of the trained network&rsquo;s choices while it is still drawing, and it carries on from there and usually ends with a different grid that also solves XOR. It does so without any further learning.</p>
+  <div class="wide"><table><thead><tr><th>What is disturbed</th><th>XOR still solved</th></tr></thead><tbody>
+  <tr><td>Finished grid: one axon pixel erased</td><td>4 of 1,485 trials</td></tr>
+  <tr><td>While building: one choice about the grid changed</td><td>96% of 9,840 trials</td></tr>
+  <tr><td>While building: one choice about a rule changed</td><td>45% of 5,830 trials</td></tr></tbody></table></div>
+  <figure><img class="paper" src="../figures/build.svg" alt="Three bar charts of the number of right cases after each kind of disturbance" loading="lazy"><figcaption>Right cases at the end, over all 64 runs. (a) One axon pixel of the finished grid erased. (b) One choice about the grid replaced by a random other one. (c) The same for one choice about a rule, which cannot be taken back.</figcaption></figure>
+  <p>Nor does a trained network repeat itself. Of 500 episodes, a median of 478 solve XOR, and in no run did two of these have the same grid.</p>
+</section>
+
+<section id="trials">
+  <h2>The initial grids, trial after trial</h2>
+  <p>Every frame is the beginning of another trial, an initial grid before anything has moved. On the left is the grid of one trial. On the right, the last 2,000 initial grids lie on top of each other: what keeps coming back stands out, and what is given up fades. The strip below shows how many trials solve XOR over the whole run. <a href="../../#plasticity">What this has to do with plasticity</a></p>
+  <figure><video controls muted playsinline preload="none" width="1280" height="720" poster="../../plasticity/blank.jpg" src="../../plasticity/blank.mp4"></video><figcaption>Nothing is kept from one grid to the next. At first most drawings get stuck near input A. The axons then become fixed near the inputs, while the neurons further down stay blurred, as little depends on where they are. Seed 0: 167,936 initial grids; number 34,403 is the first that solves XOR.</figcaption></figure>
+</section>
+
+<section id="limits">
+  <h2>What is built in</h2>
+  <p>&ldquo;From nothing&rdquo; means without content, not without form. The physics, the kinds of rule and their order, the places of the inputs, the shape of a neuron and the region of the output are given. Axons are drawn as connected lines, and neurons come ready-made and always beside an axon. The network is asked for a rule only in situations that occur.</p>
+  <p>A merge rule is a small table, so one neuron can do all the work, and XOR is no harder than any other function. <a href="../perceptron/">The next method</a> asks for neurons that can only count.</p>
+</section>
+
+<section id="run">
+  <h2>Run it</h2>
+<pre><code>pip install -r requirements-evolve.txt
+python learn.py                 # about 40 seconds on 4 cores
+python learn.py --reward win    # pays only for a perfect score, and does not learn</code></pre>
+  <p>Code: <a href="https://github.com/adamcatto/CA_teleological_evolution/blob/main/learn.py"><code>learn.py</code></a>, <a href="https://github.com/adamcatto/CA_teleological_evolution/blob/main/backend/neural/rl.py"><code>backend/neural/rl.py</code></a>. Measurements: <a href="https://github.com/adamcatto/CA_teleological_evolution/blob/main/paper/analysis/learning.py"><code>paper/analysis/learning.py</code></a>. More detail in the <a href="https://github.com/adamcatto/CA_teleological_evolution/blob/main/paper/paper.pdf">paper</a>.</p>
+</section>
+
+<nav class="turn" aria-label="Previous and next method"><a rel="prev" href="../particles/">&larr; 4. Evolved particles</a><a rel="next" href="../perceptron/">6. RL perceptron &rarr;</a></nav>
+</main>
+<script src="../../data.js"></script><script src="../../grid.js"></script><script src="../method.js"></script>
+</body>
+</html>

@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Evolved circuits: finding a cellular automaton that computes XOR</title>
+<meta name="description" content="Evolution works on neurons and connections, and a router draws them as pixels. This was the first version that solved XOR, with circuits that look like small neural networks. But the neurons fired as units, so it was not yet a cellular automaton.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@500;700&family=Literata:opsz,wght@7..72,400;7..72,600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../style.css">
+</head>
+<body class="method">
+<canvas id="axon" aria-hidden="true"></canvas>
+<main>
+<header>
+  <p class="up"><a href="../../">Fix the end. Find the beginning.</a> Method 2 of 7</p>
+  <h1>Evolved circuits</h1>
+  <p class="lede">Evolution works on neurons and connections, and a router draws them as pixels. This was the first version that solved XOR, with circuits that look like small neural networks. But the neurons fired as units, so it was not yet a cellular automaton.</p>
+</header>
+
+<nav class="toc" aria-label="Contents">
+  <div><h2>On this page</h2><ol><li><a href="#glance">At a glance</a></li><li><a href="#watch">A solution at work</a></li><li><a href="#why">The idea</a></li><li><a href="#works">How it works</a></li><li><a href="#results">Results</a></li><li><a href="#trials">The initial grids, trial after trial</a></li><li><a href="#limits">What it left open</a></li><li><a href="#run">Run it</a></li></ol></div>
+  <div><h2>All methods</h2><ol><li><a href="../reinforce/">REINFORCE</a></li><li><b aria-current="page">Evolved circuits</b></li><li><a href="../pixels/">Evolved pixels and 3&times;3 rules</a></li><li><a href="../particles/">Evolved particles</a></li><li><a href="../blank-grid/">RL from a blank grid</a></li><li><a href="../perceptron/">RL perceptron</a></li><li><a href="../painter/">RL that paints every pixel</a></li></ol></div>
+</nav>
+
+<section id="glance">
+  <h2>At a glance</h2>
+  <dl>
+    <dt>Result</dt><dd>34 of 44 attempts solve XOR with two necessary hidden neurons on the default 20&times;20 grid.</dd>
+    <dt>Actor</dt><dd>No neural network. An evolutionary search mutates circuits and keeps the best of each kind in an archive, sorted by what their hidden neurons compute and how many cases are right.</dd>
+    <dt>Action space</dt><dd>Mutations: add, move, retype or remove a hidden neuron (at most 4); add, remove or re-route a connection (at most 14); add, change, reorder or delete a rule (at most 20).</dd>
+    <dt>Reward</dt><dd>Right cases&nbsp;/&nbsp;4, plus 0.3 &times; the share of tissue that signals reach, plus 0.25 for each hidden neuron that XOR depends on (at most two count, and only once all four cases are right). Small costs for wiring, rules, idle neurons and connections that could not be drawn.</dd>
+    <dt>Vocabulary</dt><dd>11 of the 13 tokens of <a href="../reinforce/#glance">REINFORCE</a>, without <code>INTERMEDIATE_TRUTH_VALUE</code> and <code>VERTICAL_BOUNDARY</code>. <code>IGNORE</code> is now a wildcard. Signals are the tokens <code>TRUE</code> and <code>FALSE</code> themselves.</dd>
+    <dt>Hardcoded</dt><dd>A router that draws each axon as a shortest path; 3&times;3 neurons that fire as one unit, once, after all inputs have arrived; axons that only hear their own neuron; synapses that only copy; every neuron type a threshold unit; inputs in the left half, output in the right third. Because neurons fired as units, this was not a true pixel automaton.</dd>
+  </dl>
+</section>
+
+<section id="watch">
+  <h2>A solution at work</h2>
+  <div class="watch" role="group" aria-label="Animation on the four input cases">
+    <div class="bar">
+      <div class="seg" role="group" aria-label="Which run" hidden><button data-run="circuitsFilm" aria-pressed="true"></button></div>
+      <button class="play">Pause</button>
+      <label class="scrub"><span class="sr">Time step</span><input type="range" min="0" value="0"></label>
+      <output></output>
+    </div>
+    <div class="cases"></div>
+    <ul class="key" aria-label="Colours"><li><i style="background:#4060ff"></i>true</li><li><i style="background:#ff3c3c"></i>false</li><li><i style="background:#465482"></i>input neuron</li><li><i style="background:#3e7d23"></i>synapse</li><li><i style="background:linear-gradient(90deg,#962424 25%,#804218 25% 50%,#7a265e 50% 75%,#58388c 75%)"></i>hidden neuron, four types</li><li><i style="background:#fff028"></i>output</li></ul>
+    <p class="cap">Seed 3. The input neurons at the left hold the two truth values. Signals run along the synapses, and a neuron answers when all of its inputs have arrived. The single output pixel ends as A xor B.</p>
+  </div>
+  <p>Three hidden neurons are at work here, and XOR breaks if any one of them is frozen. They split the problem in a way that could be in a textbook:</p>
+  <div class="wide"><table><thead><tr><th>Neuron</th><th>Hears</th><th>Is true when</th></tr></thead><tbody>
+  <tr><td>1</td><td>A, B</td><td>neither A nor B is true</td></tr>
+  <tr><td>2</td><td>A, B</td><td>A and B are not both true</td></tr>
+  <tr><td>3</td><td>neurons 1 and 2</td><td>A or B is true</td></tr>
+  <tr><td>Output</td><td>neurons 2 and 3</td><td>both are true, that is A xor B</td></tr></tbody></table></div>
+</section>
+
+<section id="why">
+  <h2>The idea</h2>
+  <p>REINFORCE had to discover everything at once. So we gave up the neural networks and let evolution work on a more convenient description: a list of neurons with their places, a list of connections, and a list of rules. Drawing the axons is left to a router. A change to the description then nearly always gives a grid that makes sense.</p>
+  <p>The physics only lets circuits work. A single neuron is a threshold unit and cannot compute XOR, so hidden neurons are needed.</p>
+</section>
+
+<section id="works">
+  <h2>How it works</h2>
+  <h3>The world</h3>
+  <ul>
+    <li><b>Tissue carries the signals.</b> Signals are the pixels <code>TRUE</code> and <code>FALSE</code>. They exist only on neurons and synapses, and a pixel that has one keeps it.</li>
+    <li><b>Synapses only conduct.</b> A synapse pixel copies a signal of its own neuron from a neighbour, if a 3&times;3 rule says so. It cannot change a signal.</li>
+    <li><b>Neurons fire once, as a whole.</b> A 3&times;3 neuron waits until all axons that touch it have a signal. Its rule depends only on how many of them are true and how many false.</li>
+    <li><b>Every type of neuron is a threshold unit.</b></li>
+  </ul>
+  <h3>The search</h3>
+  <ol>
+    <li>Start from 500 random circuits: two inputs, an output, one to three hidden neurons, four to eight random connections and no rules.</li>
+    <li>Keep them in an archive. Circuits compete only with others whose hidden neurons compute the same functions and that have the same number of right cases, 16 to a group. A useful part can survive while the output is still wrong.</li>
+    <li>Pick a parent, more often from promising groups. Sometimes give it the rules of another circuit.</li>
+    <li>Change it one to three times: add, delete, swap or edit rules, move a neuron, add or remove one, change a connection or the side at which it arrives.</li>
+    <li>Draw it, run the four cases, compute its fitness and put it into its group if it is better than one that is there.</li>
+    <li>Once XOR is solved, seven of ten changes start from the best circuit. The search continues for 60,000 evaluations to shorten the wiring, or stops after 250,000 without success.</li>
+  </ol>
+  <p>Two of the changes are informed. One proposes a rule for a situation that occurred in a run. The other gives a neuron type a complete threshold response, because a neuron with only some of its rules stays silent.</p>
+  <h3>Fitness</h3>
+  <div class="wide"><table><thead><tr><th>Term</th><th>Amount</th></tr></thead><tbody>
+  <tr><td>Right cases</td><td>1/4 each</td></tr>
+  <tr><td>Tissue that signals reach</td><td>up to 0.3</td></tr>
+  <tr><td>Hidden neurons that XOR depends on, once all cases are right</td><td>0.25 each, at most two</td></tr>
+  <tr><td>Hidden neurons it does not depend on</td><td>&minus;0.02 each</td></tr>
+  <tr><td>Synapse pixels, rules, connections that could not be drawn</td><td>&minus;0.0008, &minus;0.002, &minus;0.01 each</td></tr></tbody></table></div>
+  <p>A neuron counts as necessary if XOR breaks both when it is frozen at true and when it is frozen at false.</p>
+</section>
+
+<section id="results">
+  <h2>Results</h2>
+  <div class="wide"><table><thead><tr><th>Attempts that succeed</th><th>16&times;16</th><th>20&times;20 (default)</th><th>24&times;24</th></tr></thead><tbody>
+  <tr><td>Two necessary hidden neurons</td><td>22 of 56</td><td>34 of 44</td><td>10 of 12</td></tr>
+  <tr><td>Three necessary hidden neurons</td><td>2 of 36</td><td>6 of 24</td><td></td></tr></tbody></table></div>
+  <p>An attempt takes 10 to 30 seconds on one core. Small grids are cramped: there is less room for axons that must not touch each other.</p>
+  <figure><div class="learn" data-curve="circuits"><div class="chart"></div><div class="now"><canvas></canvas><p aria-live="polite"></p></div></div>
+  <figcaption>The attempt with seed 3. The curve is the best fitness so far; the grid is the best one at that point. The search is stuck at three right cases for more than 100,000 evaluations. When the fourth case is solved, the bonus for necessary neurons comes with it.</figcaption></figure>
+</section>
+
+<section id="trials">
+  <h2>The initial grids, trial after trial</h2>
+  <p>Every frame is the beginning of another trial, an initial grid before anything has moved. On the left is the grid of one trial. On the right, the last 2,000 initial grids lie on top of each other: what keeps coming back stands out, and what is given up fades. The strip below shows how many trials solve XOR over the whole run. <a href="../../#plasticity">What this has to do with plasticity</a></p>
+  <figure><video controls muted playsinline preload="none" width="1280" height="720" poster="../../plasticity/circuits.jpg" src="../../plasticity/circuits.mp4"></video><figcaption>The right side stays a mixture of layouts until the first circuit works. Then its descendants take over. Seed 3: 159,282 initial grids; number 108,774 is the first that solves XOR.</figcaption></figure>
+</section>
+
+<section id="limits">
+  <h2>What it left open</h2>
+  <p>This solved XOR reliably, but not in the way the project asks for. Three things are not local:</p>
+  <ul>
+    <li>A neuron fires as one unit. Nine pixels change together because they belong to the same neuron.</li>
+    <li>An axon pixel knows which neuron it belongs to. That is not written on the grid.</li>
+    <li>The router, and not evolution, decides where the pixels of an axon go.</li>
+  </ul>
+  <p>The next version therefore gave up neurons and connections and let evolution work on <a href="../pixels/">the pixels themselves</a>.</p>
+</section>
+
+<section id="run">
+  <h2>Run it</h2>
+<pre><code>git checkout 1472aa7
+pip install -r requirements-evolve.txt -r requirements-viewer.txt
+python evolve.py --workers 1 --seed 3</code></pre>
+  <p>This version is no longer in the code; the <a href="https://github.com/adamcatto/CA_teleological_evolution/tree/1472aa7">commit 1472aa7</a> holds it. Search: <a href="https://github.com/adamcatto/CA_teleological_evolution/blob/1472aa7/backend/neural/engine.py"><code>backend/neural/engine.py</code></a>. Physics: <a href="https://github.com/adamcatto/CA_teleological_evolution/blob/1472aa7/backend/neural/physics.py"><code>backend/neural/physics.py</code></a>. The run on this page: <a href="https://github.com/adamcatto/CA_teleological_evolution/blob/main/paper/analysis/site_early.py"><code>paper/analysis/site_early.py</code></a>.</p>
+</section>
+
+<nav class="turn" aria-label="Previous and next method"><a rel="prev" href="../reinforce/">&larr; 1. REINFORCE</a><a rel="next" href="../pixels/">3. Evolved pixels and 3&times;3 rules &rarr;</a></nav>
+</main>
+<script src="../early.js"></script><script src="../../grid.js"></script><script src="../method.js"></script>
+</body>
+</html>
