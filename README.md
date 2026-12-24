@@ -30,6 +30,10 @@ Each method in detail, on the website, with its results, pictures and animations
 6. [RL perceptron](https://adamcatto.github.io/CA_teleological_evolution/method/perceptron/)
 7. [RL that paints every pixel](https://adamcatto.github.io/CA_teleological_evolution/method/painter/)
 
+Each page defines its states, laws, actions and reward formally, and draws the network and what is hardcoded. The notation is on the
+page [Definitions](https://adamcatto.github.io/CA_teleological_evolution/method/), and the
+[sitemap](https://adamcatto.github.io/CA_teleological_evolution/sitemap/) lists every page and section.
+
 ## A network paints the whole beginning
 
 The newest version, and the one closest to "from nothing". The grid is blank except for three fixed pixels: the two inputs
@@ -81,6 +85,11 @@ The rewards read the wiring off the grid, which is fast. Finished solutions also
 ![Learning curves](docs/images/painter-learning.png)
 
 ## How a grid computes
+
+Formally, a beginning is a pair $(g, L)$: a grid $g: \{0,\dots,n-1\}^2 \to \Sigma$ that puts one token of a fixed vocabulary $\Sigma$ at
+every place, and a list of laws $L$. A law is a pair of 3x3 windows $(p, q)$, what must be there and what will be there. The laws
+define one time step $x_{t+1} = F_L(x_t)$. The end is fixed: for all four $(A,B)$, the output pixel must hold $A \oplus B$. The beginning
+is what has to be found.
 
 This and the next two sections are about the first, simpler system.
 
@@ -401,7 +410,7 @@ no longer in the code; the links lead to the commits that hold them.
 
 ### 5. RL from a blank grid
 
-- **Actor.** One small network: 387 on/off inputs, one hidden layer of 64 units, 56 outputs for choices and one that
+- **Actor.** One small network: 387 on/off inputs, one hidden layer of 64 units, 57 outputs for choices and one that
   estimates the reward (28,602 weights). It sees the 5x5 pixels around its pen and the pen's place, or the situation
   and the laws so far. Trained with PPO.
 - **Action space.** One choice at a time. **Pen:** move to one of 8 neighbours, put a hidden neuron on one of 8 sides
@@ -416,7 +425,7 @@ no longer in the code; the links lead to the commits that hold them.
 
 ### 6. RL perceptron
 
-- **Actor.** One small network: 469 on/off inputs, one hidden layer of 64 units, 73 outputs for choices and one that
+- **Actor.** One small network: 469 on/off inputs, one hidden layer of 64 units, 74 outputs for choices and one that
   estimates the reward (34,955 weights). It sees the pixels around the growing tip, where the neurons are, what is
   connected so far, and the laws. Trained with PPO, and again on some of its 128 best episodes.
 - **Action space.** One choice at a time. **Neurons:** row, column and one of 3 types for each. **Axons:** the side

@@ -48,18 +48,50 @@ def evolved(name):
         report, runs = check(net), run_cases(net)
         steps = max(len(r.history) for r in runs)
         film = [[r.history[min(t, len(r.history) - 1)] for r in runs] for t in range(steps)]
-        rules, grid = len(net.rules), lambda g: engine.develop(g, n)[1]
+        rules, grid = net.rules, lambda g: engine.develop(g, n)[1]
         assert report.correct == 4 and not report.violations
     else:
         from backend.neural.solution import check, decode, run
         base, listed = decode(result.genome, n)
         report, ca = check(base, listed), run(base, listed)
         film = [[frame[s] for s in ca._subgrid_row_slices] for frame in ca.history]
-        rules, grid = len(listed), lambda g: g[:n * n].reshape(n, n)
+        rules, grid = listed, lambda g: g[:n * n].reshape(n, n)
         assert report.correct == 4 and not report.problems
-    print(name, result.evals, "evaluations,", rules, "rules,", len(film) - 1, "steps\n", report)
-    save(name, dict(film=[[enc(g) for g in f] for f in film], evals=result.evals,
+    print(name, result.evals, "evaluations,", len(rules), "rules,", len(film) - 1, "steps\n", report)
+    windows = {}                                            # one window for all rotations and reflections of a rule
+    for r in rules:
+        same = [np.rot90(w, k) for w in (r.input_grid, r.input_grid.T) for k in range(4)]
+        windows.setdefault((max(enc(w) for w in same), enc(r.output_grid[1, 1])), None)
+    save(name, dict(film=[[enc(g) for g in f] for f in film], evals=result.evals, rules=[list(w) for w in windows],
+                    moves=mutations(name, engine, result.genome, n), genome=result.genome[:engine.RULE_OFF].tolist() if name == "circuits" else [],
                     best=[dict(e=e, f=round(float(f), 3), c=c, g=enc(grid(g))) for e, f, c, g in best]))
+
+
+def mutations(name, engine, genome, n):
+    """For each kind of change to the solution's grid, the first one that the search's own code draws and that changes at least four pixels."""
+    out = {}
+    for seed in range(4000):
+        engine.seed_rng(seed)
+        new = genome.copy()
+        if name == "circuits":
+            engine._mutate_once(new, n)
+            split = engine.EDGE_OFF, engine.RULE_OFF
+            nodes, edges = (new[:split[0]] != genome[:split[0]]).reshape(-1, 3), (new[split[0]:split[1]] != genome[split[0]:split[1]]).reshape(-1, 4)
+            hidden = np.count_nonzero(new[:split[0]:3]) - np.count_nonzero(genome[:split[0]:3])
+            links = int(new[split[0]:split[1]:4].sum() - genome[split[0]:split[1]:4].sum())
+            kind = "add neuron" if hidden > 0 else "remove neuron" if hidden < 0 else "move neuron" if nodes[:, 1:].any() and not edges.any() \
+                else "add connection" if links == 1 else "remove connection" if links == -1 and edges.sum() == 1 else "change port" if edges.sum() == 1 and edges[:, 3].any() else None
+            before, after = engine.develop(genome, n), engine.develop(new, n)
+            fine, before, after = after[0], before[1], after[1]
+        else:
+            kinds = {"draw wire": engine._random_wire, "erase wire": engine._erase_wire, "move neuron": engine._move_neuron}
+            kind = list(kinds)[seed % 3]
+            before, after = genome[:n * n].reshape(n, n), new[:n * n].reshape(n, n)
+            kinds[kind](after, n)
+            fine = engine.viable(after, n, 3)
+        if kind and kind not in out and fine and (before != after).sum() > 3:
+            out[kind] = [enc(before), enc(after)]
+    return out
 
 
 def reinforce(name):

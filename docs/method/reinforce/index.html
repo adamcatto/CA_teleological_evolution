@@ -7,7 +7,7 @@
 <meta name="description" content="Two neural networks write down a grid and a list of rules in one shot, and are rewarded mostly for how the grid looks. This was the starting point of the project. It learned to paint tidy layouts, but never one that computes.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@500;700&family=Literata:opsz,wght@7..72,400;7..72,600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="../../style.css">
+<link rel="stylesheet" href="../../katex/katex.min.css"><link rel="stylesheet" href="../../style.css">
 </head>
 <body class="method">
 <canvas id="axon" aria-hidden="true"></canvas>
@@ -19,19 +19,20 @@
 </header>
 
 <nav class="toc" aria-label="Contents">
-  <div><h2>On this page</h2><ol><li><a href="#glance">At a glance</a></li><li><a href="#why">The idea</a></li><li><a href="#works">How it works</a></li><li><a href="#results">Results</a></li><li><a href="#why-not">Why it did not work</a></li><li><a href="#run">Run it</a></li></ol></div>
-  <div><h2>All methods</h2><ol><li><b aria-current="page">REINFORCE</b></li><li><a href="../circuits/">Evolved circuits</a></li><li><a href="../pixels/">Evolved pixels and 3&times;3 rules</a></li><li><a href="../particles/">Evolved particles</a></li><li><a href="../blank-grid/">RL from a blank grid</a></li><li><a href="../perceptron/">RL perceptron</a></li><li><a href="../painter/">RL that paints every pixel</a></li></ol></div>
+  <div><h2>On this page</h2><ol><li><a href="#glance">At a glance</a></li><li><a href="#why">The idea</a></li><li><a href="#works">State and laws</a></li><li><a href="#actions">The action</a></li><li><a href="#network">The networks</a></li><li><a href="#reward">The reward</a></li><li><a href="#learning">The learning rule</a></li><li><a href="#fixed">What is hardcoded</a></li><li><a href="#results">Results</a></li><li><a href="#why-not">Why it did not work</a></li><li><a href="#run">Run it</a></li></ol></div>
+  <div><h2>All methods</h2><ol><li><b aria-current="page">REINFORCE</b></li><li><a href="../circuits/">Evolved circuits</a></li><li><a href="../pixels/">Evolved pixels and 3&times;3 rules</a></li><li><a href="../particles/">Evolved particles</a></li><li><a href="../blank-grid/">RL from a blank grid</a></li><li><a href="../perceptron/">RL perceptron</a></li><li><a href="../painter/">RL that paints every pixel</a></li></ol><p class="also"><a href="../">Definitions</a><br><a href="../../sitemap/">Sitemap</a></p></div>
 </nav>
 
 <section id="glance">
   <h2>At a glance</h2>
   <dl>
     <dt>Result</dt><dd>No solution. In the two runs shown here, none of 24,000 episodes had all four cases right.</dd>
-    <dt>Actor</dt><dd>Two networks that take no input; each turns a learned vector into probabilities. A convolutional decoder produces the grid, and a transformer (2 layers, 4 heads, width 128) produces the rules. Trained with REINFORCE and a running-average baseline, one episode per update. The default run trains only the grid, without rules; <code>default_session.json</code> trains both.</dd>
-    <dt>Action space</dt><dd>Everything at once, in a single shot: one of 13 tokens for each of the 16&times;16 pixels, and 64 rules, each a 3&times;3 pattern before and a 3&times;3 pattern after (18 tokens per rule).</dd>
-    <dt>Reward</dt><dd>A sum of many terms. <b>Looks:</b> a weighted score of what the layout should look like (one output, inputs near the truth values, neuron sizes, synapses beside neurons and so on), minus large penalties for too many or too few of some pixels. <b>Function:</b> at each step up to 5 for truth values at the output, where a wrong one counts half, and 10 when all four cases turn right in the same step. Small extras for signals that move to the right and for layouts that change little between episodes.</dd>
-    <dt>Vocabulary</dt><dd>13 tokens: <code>IGNORE</code>, <code>EMPTY</code>, <code>TRUE</code>, <code>FALSE</code>, <code>INTERMEDIATE_TRUTH_VALUE</code>, <code>INPUT_NEURON</code>, <code>HIDDEN_NEURON_1</code> to <code>4</code> (only the first may appear in the grid by default), <code>SYNAPSE</code>, <code>OUTPUT_NEURON</code>, <code>VERTICAL_BOUNDARY</code>. <code>IGNORE</code> is an ordinary token here, not a wildcard.</dd>
-    <dt>Hardcoded</dt><dd>The two truth values, in neighbouring pixels; 16 time steps; a bias towards empty pixels at the start; a seven-stage curriculum that says which tokens are allowed and which looks are rewarded. Rules that create a truth value or an output from nothing are removed.</dd>
+    <dt>Find</dt><dd>a grid \(g\in\Sigma^{16\times16}\) and 64 rules \(\rho_i=(p_i,q_i)\in\Sigma^{3\times3}\times\Sigma^{3\times3}\), with \(|\Sigma|=13\)</dd>
+    <dt>Chooser</dt><dd>two networks without input, \(\pi_\theta(g)\) (156,333 weights) and \(\pi_\phi(\rho)\) (285,258 weights)</dd>
+    <dt>Action</dt><dd>one draw \(a=(g,\rho_1,\dots,\rho_{64})\); an episode has a single action</dd>
+    <dt>Reward</dt><dd>\(R=\) score of the layout \(+\) score of the rules \(+\sum_{t=1}^{16} r_t\)</dd>
+    <dt>Learning</dt><dd>REINFORCE with a running-average baseline, one gradient step per episode</dd>
+    <dt>Given</dt><dd>two input pixels, 16 time steps, a curriculum of seven stages</dd>
   </dl>
 </section>
 
@@ -42,30 +43,90 @@
 </section>
 
 <section id="works">
-  <h2>How it works</h2>
-  <h3>The world</h3>
-  <p>A 16&times;16 grid with 13 kinds of pixel. The two truth values sit in the third column, two pixels in neighbouring rows, and the same grid runs in all four cases. A rule replaces one 3&times;3 pattern by another. It applies only where all nine pixels match exactly: <code>IGNORE</code> is one more kind of pixel here and not a wildcard.</p>
-  <h3>One step of learning</h3>
-  <ol>
-    <li>The grid network turns a learned vector into 13 numbers per pixel. The rule network does the same for 64 rules with 18 entries each. Neither gets any input, and they do not see each other&rsquo;s output.</li>
-    <li>One grid and one set of rules are drawn at random from these probabilities. Rules that would create a truth value or an output from nothing are removed.</li>
-    <li>The four cases run for 16 steps, and the score is added up.</li>
-    <li>The score is compared with a running average of earlier scores (each new one counts 5%). The difference, limited to &plusmn;12, says how good this draw was.</li>
-    <li>One AdamW step (rate 0.0001) makes all choices of this draw together more likely, or less likely if it was worse than average. A small bonus rewards staying random.</li>
-    <li>The grid and rules are thrown away. The next draw comes from the changed networks. One episode, one step.</li>
+  <h2>State and laws</h2>
+  <p>The general setting is on the page <a href="../">Definitions</a>. Here the grid has side \(n=16\), and the vocabulary has 13 tokens:</p>
+  <ul class="tokens" data-tokens="abcdefghijklm"></ul>
+  <div class="def"><p><b>Law.</b> A rule \(\rho=(p,q)\) with \(p,q\in\Sigma^{3\times3}\) acts at pixel \(c\) if all nine pixels agree, and then overwrites all nine:</p>
+  \[ W_c(x)=p\ \Longrightarrow\ W_c(x)\leftarrow q \]
+  <code>IGNORE</code> is an ordinary token here. It matches only itself.</div>
+  <div class="rules">
+    <div data-win="bbbbcbbkb>bbbbbbbcb"><p>An example of a rule in this format, written by hand: a true value moves down onto a synapse pixel. A dot-free window like this fits one arrangement of nine pixels and no other.</p></div>
+  </div>
+  <div class="def"><p><b>One time step.</b> Rules are applied in the order \(\rho_1,\dots,\rho_{64}\), each to every place of the current grid where it matches; where windows overlap, the last one written wins:</p>
+  \[ x_{t+1}=(\rho_{64}\circ\dots\circ\rho_1)(x_t),\qquad t=0,\dots,15 \]</div>
+  <p>A pattern drawn uniformly fits a given place with probability \(13^{-9}\approx 9\cdot10^{-11}\).</p>
+</section>
+
+<section id="actions">
+  <h2>The action</h2>
+  <p>There is no sequence of decisions. The whole beginning is one action, and every pixel and every rule entry is drawn on its own:</p>
+\[ a=(g,\rho)\in\Sigma^{256}\times\big(\Sigma^{9}\times\Sigma^{9}\big)^{64},\qquad \pi(a)=\prod_{c\in\Lambda}\pi_\theta(g(c))\ \prod_{i=1}^{64}\prod_{k=1}^{18}\pi_\phi(\rho_{i,k}) \]
+\[ \pi_\theta(g(c)=\sigma)=\operatorname{softmax}\Big(\frac{z_c+b+m}{\tau}\Big)_{\!\sigma} \]
+  <p>Here \(z_c\in\mathbb R^{13}\) are the outputs of the network at pixel \(c\), \(b\) is a fixed preference (input and output \(+0.45\), synapse \(+0.22\), hidden \(+0.20\), others \(-0.12\)), and \(m=-10^9\) for tokens that the stage does not allow. The temperature \(\tau\) rises from 0.08 to 0.5 over 500 steps, then shrinks by 0.1% per step to no less than 0.05, and starts again at each stage.</p>
+  <p>After the draw, the two truth values are written over the grid, and rules that would create a truth value or an output from nothing are removed. That is all the action does.</p>
+</section>
+
+<section id="network">
+  <h2>The networks</h2>
+  <p>Neither network has an input. Each turns numbers that are themselves learned into probabilities.</p>
+  <h3>Grid network, 156,333 weights</h3>
+  <ol class="flow">
+    <li><b>Latent</b>\(z\in\mathbb R^{32}\), learned, starts at 0</li>
+    <li><b>Two linear layers</b>32 → 16 → 512, GELU, LayerNorm; read as 128 channels of 2×2</li>
+    <li><b>Three up-blocks</b>each: upsample ×2, then twice (3×3 convolution, GroupNorm, GELU)<br>2×2×128 → 4×4×64 → 8×8×32 → 16×16×16</li>
+    <li><b>1×1 convolution</b>16×16×13 logits</li>
+    <li><b>Softmax and draw</b>one token for each of 256 pixels</li>
   </ol>
-  <p>A temperature makes the draws sharper or more random. It rises over 500 steps and then falls, and starts again at each stage of the curriculum.</p>
-  <h3>The curriculum</h3>
-  <p>Seven stages add kinds of pixel and wishes about the layout. A wish stays once it has been made.</p>
-  <div class="wide"><table><thead><tr><th>Stage</th><th>Episodes</th><th>Pixels that may be drawn</th><th>What is added to the score</th></tr></thead><tbody>
-  <tr><td>1</td><td>1,000</td><td>empty, output</td><td>one output in the right half, mostly empty grid</td></tr>
-  <tr><td>2</td><td>5,000</td><td>and input neurons</td><td>one cluster of at least four input pixels, on the left, near the truth values, apart from the output</td></tr>
-  <tr><td>3</td><td>3,000</td><td>and synapses, hidden neurons</td><td>every kind of neuron is present</td></tr>
-  <tr><td>4</td><td>2,000</td><td>and the remaining kinds, except true and false</td><td>all types of hidden neuron, a sensible number of them</td></tr>
-  <tr><td>5</td><td>2,000</td><td>the same</td><td>size and clustering of hidden neurons</td></tr>
-  <tr><td>6</td><td>2,000</td><td>the same</td><td>types do not touch; neurons are linked by synapse paths</td></tr>
-  <tr><td>7</td><td>2,000</td><td>the same</td><td>the output is reached from hidden neurons</td></tr></tbody></table></div>
-  <p>The score subtracts large penalties: up to 320 for a grid that is too full or too empty, 80 for each case without an input, 180 and 650 for the share of pixels of a forbidden kind. Being right earns at most 5 per step, plus 10 when all four cases are right at once.</p>
+  <h3>Rule network, 285,258 weights</h3>
+  <ol class="flow">
+    <li><b>Queries</b>64 learned vectors in \(\mathbb R^{128}\), one for each rule</li>
+    <li><b>Transformer encoder</b>2 layers, 4 heads, feed-forward width 256: the rules can see each other</li>
+    <li><b>Linear layers</b>128 → 32 → 234</li>
+    <li><b>Reshape</b>64 × (2 × 3 × 3) × 13 logits: before and after</li>
+    <li><b>Softmax and draw</b>one token for each of 1,152 rule entries</li>
+  </ol>
+</section>
+
+<section id="reward">
+  <h2>The reward</h2>
+\[ R=\underbrace{\tfrac12\Phi(g)-\lambda\sum_i w_i\,\nu_i(g)}_{\text{how the grid looks}}+\underbrace{\tfrac12\,\Phi_\rho(\rho)}_{\text{how the rules look}}+\sum_{t=1}^{16} r_t \]
+\[ \begin{aligned} r_t=\ &\Phi(x_t)-\Phi(x_{t-1})+\underbrace{\tfrac{5}{4}\textstyle\sum_{\kappa}\big(\mathbf 1[\text{right}]+\tfrac12\mathbf 1[\text{wrong truth value}]\big)}_{\text{output pixel at step }t}\\ &+10\cdot\mathbf 1[\text{all four right}]+\text{small terms for movement} \end{aligned} \]
+  <p>\(\Phi(x)\in[0,1]\) is a weighted mean of wishes about the layout, and grows with the stage (table below). The \(\nu_i\) are violations, with these weights; \(\lambda=1\), and \(\tfrac14\) in the run that trains the grid alone. That run has no rules, so only the first bracket is left of \(R\).</p>
+  <div class="wide"><table><thead><tr><th>Violation \(\nu_i\)</th><th>Weight \(w_i\)</th></tr></thead><tbody>
+  <tr><td>share of pixels of a forbidden kind</td><td>180</td></tr>
+  <tr><td>share of boundary pixels</td><td>650</td></tr>
+  <tr><td>too full or too empty</td><td>320</td></tr>
+  <tr><td>cases without an input</td><td>80</td></tr>
+  <tr><td>wrong number of truth values or outputs</td><td>25</td></tr>
+  <tr><td>inputs far from the truth values; oversized or dominant kinds</td><td>12 each</td></tr>
+  <tr><td>number of input pixels outside 2 to 10</td><td>4</td></tr></tbody></table></div>
+  <p>The seven stages add kinds of pixel and wishes. A wish stays once it has been made.</p>
+  <div class="wide"><table><thead><tr><th>Stage</th><th>Episodes</th><th>Tokens allowed</th><th>Added to \(\Phi\), with weights</th></tr></thead><tbody>
+  <tr><td>1</td><td>1,000</td><td>empty, output</td><td>output in the right half 1.5; mostly empty 1.35; one output 1</td></tr>
+  <tr><td>2</td><td>5,000</td><td>and input neurons</td><td>inputs near their usual centre 2.2, next to the truth values 2, in the left half 1.9, apart from the output 1.6, at least four 1.5, in one cluster 1; both input and output present 1</td></tr>
+  <tr><td>3</td><td>3,000</td><td>and synapses, hidden neurons</td><td>every kind present 1.5</td></tr>
+  <tr><td>4</td><td>2,000</td><td>and the rest, except true and false</td><td>all types of hidden neuron 1.2; a sensible number 0.6</td></tr>
+  <tr><td>5</td><td>2,000</td><td>the same</td><td>size of neurons 0.9; clusters 0.5</td></tr>
+  <tr><td>6</td><td>2,000</td><td>the same</td><td>types do not touch 1; neurons joined by synapse paths 1; synapses beside neurons 0.3</td></tr>
+  <tr><td>7</td><td>2,000</td><td>the same</td><td>output reached from two hidden neurons 1; synapses beside the output 0.6</td></tr></tbody></table></div>
+</section>
+
+<section id="learning">
+  <h2>The learning rule</h2>
+\[ A=\operatorname{clip}(R-\bar R,-12,12),\qquad \bar R\leftarrow 0.95\,\bar R+0.05\,R \]
+\[ \mathcal L(\theta,\phi)=-A\,\log\pi_{\theta,\phi}(a)-0.01\,\mathcal H(\pi_{\theta,\phi}) \]
+  <ol>
+    <li>Draw one action \(a\) and run the four cases for 16 steps.</li>
+    <li>Compute \(R\) and compare it with the running average \(\bar R\) of earlier episodes.</li>
+    <li>One AdamW step on \(\mathcal L\), rate \(10^{-4}\). If the draw was better than usual, all its 1,408 choices become more likely together.</li>
+    <li>Throw the grid and the rules away.</li>
+  </ol>
+</section>
+
+<section id="fixed">
+  <h2>What is hardcoded</h2>
+  <div class="beside" data-fixed="reinforce"></div>
+  <p>On the grid only the two input pixels are fixed, at (7, 2) and (8, 2). They are written over whatever was drawn there. The curriculum decides which tokens may be drawn at all, and the score \(\Phi\) describes the layout in detail: what is not hardcoded in the grid is in the reward.</p>
 </section>
 
 <section id="results">
@@ -116,7 +177,9 @@ python train.py --config default_session.json --steps 7000   # grid and rules</c
 </section>
 
 <nav class="turn" aria-label="Previous and next method"><a rel="next" href="../circuits/">2. Evolved circuits &rarr;</a></nav>
+<nav class="foot" aria-label="Site"><a href="../../">Start</a><a href="../">Definitions</a><a href="../reinforce/">1. REINFORCE</a><a href="../circuits/">2. Evolved circuits</a><a href="../pixels/">3. Evolved pixels and 3&times;3 rules</a><a href="../particles/">4. Evolved particles</a><a href="../blank-grid/">5. RL from a blank grid</a><a href="../perceptron/">6. RL perceptron</a><a href="../painter/">7. RL that paints every pixel</a><a href="../../sitemap/">Sitemap</a><a href="https://github.com/adamcatto/CA_teleological_evolution">Code</a></nav>
 </main>
 <script src="../early.js"></script><script src="../../grid.js"></script><script src="../method.js"></script>
+<script src="../../katex/katex.min.js"></script><script src="../../katex/auto-render.min.js"></script><script src="../formal.js"></script><script src="../diagrams.js"></script>
 </body>
 </html>

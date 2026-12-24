@@ -7,7 +7,7 @@
 <meta name="description" content="We fix how a cellular automaton must end, and let evolution or reinforcement learning find the starting grid and local rules that get it there.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@500;700&family=Literata:opsz,wght@7..72,400;7..72,600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="katex/katex.min.css"><link rel="stylesheet" href="style.css">
 </head>
 <body>
 <canvas id="axon" aria-hidden="true"></canvas>
@@ -19,7 +19,7 @@
 
 <nav class="toc" aria-label="Contents">
   <div><h2>On this page</h2><ol><li><a href="#painted">From a blank grid, pixel by pixel</a></li><li><a href="#watch">Where it started: a simpler world</a></li><li><a href="#how">How it works</a></li><li><a href="#evolution">First way: evolution</a></li><li><a href="#learning">Second way: learning from nothing</a></li><li><a href="#perceptron">Third way: a real perceptron</a></li><li><a href="#approaches">Every approach, side by side</a></li><li><a href="#plasticity">Neural/synaptic plasticity</a></li><li><a href="#meaning">What it means</a></li><li><a href="#builtin">What was built in</a></li><li><a href="#run">Read it, run it</a></li></ol></div>
-  <div><h2>Each method in detail</h2><ol><li><a href="method/reinforce/">REINFORCE</a></li><li><a href="method/circuits/">Evolved circuits</a></li><li><a href="method/pixels/">Evolved pixels and 3&times;3 rules</a></li><li><a href="method/particles/">Evolved particles</a></li><li><a href="method/blank-grid/">RL from a blank grid</a></li><li><a href="method/perceptron/">RL perceptron</a></li><li><a href="method/painter/">RL that paints every pixel</a></li></ol></div>
+  <div><h2>Each method in detail</h2><ol><li><a href="method/reinforce/">REINFORCE</a></li><li><a href="method/circuits/">Evolved circuits</a></li><li><a href="method/pixels/">Evolved pixels and 3&times;3 rules</a></li><li><a href="method/particles/">Evolved particles</a></li><li><a href="method/blank-grid/">RL from a blank grid</a></li><li><a href="method/perceptron/">RL perceptron</a></li><li><a href="method/painter/">RL that paints every pixel</a></li></ol><p class="also"><a href="method/">Definitions</a><br><a href="sitemap/">Sitemap</a></p></div>
 </nav>
 
 <section id="painted">
@@ -67,6 +67,9 @@
 <section id="how">
   <h2>How it works</h2>
   <p>Every pixel changes only according to its own 3&times;3 neighbourhood. No pixel knows what the goal is. The rules come in six kinds: a truth value leaves its input as a particle, a particle moves, and next to a hidden neuron it can change type, wait or merge; at the output it is read out as true or false.</p>
+  <p>Formally, the beginning is a pair \((g,L)\): a grid \(g:\{0,\dots,n-1\}^2\to\Sigma\) that puts one token of a fixed vocabulary \(\Sigma\) at every place, and a list of laws \(L\). A law is a pair of 3&times;3 windows \((p,q)\), what must be there and what will be there. The laws define one time step \(x_{t+1}=F_L(x_t)\), and the end we fix is</p>
+  \[ x^{(A,B)}_{\text{end}}(\text{output})=A\oplus B\quad\text{for all four }(A,B)\in\{T,F\}^2. \]
+  <p>Everything else is what has to be found. The <a href="method/">definitions</a> spell this out, and the page of each method gives its actions as mappings, its reward and its network.</p>
   <p>The network look is an analogy. There are no weights in the grid, only pixels and an ordered list of local rules. The grid and the rules are what has to be found.</p>
 </section>
 
@@ -167,7 +170,7 @@
     <dt>Code</dt><dd><code>evolve.py</code></dd>
   </dl><p class="more"><a href="method/particles/">Everything about this method</a></p></details>
   <details><summary><b>5. RL from a blank grid</b> <span>A network draws axons and writes rules. 64 of 64 runs.</span></summary><dl>
-    <dt>Actor</dt><dd>One small network: 387 on/off inputs, one hidden layer of 64 units, 56 outputs for choices and one that estimates the reward (28,602 weights). It sees the 5&times;5 pixels around its pen and the pen&rsquo;s place, or the situation and the laws so far. Trained with PPO.</dd>
+    <dt>Actor</dt><dd>One small network: 387 on/off inputs, one hidden layer of 64 units, 57 outputs for choices and one that estimates the reward (28,602 weights). It sees the 5&times;5 pixels around its pen and the pen&rsquo;s place, or the situation and the laws so far. Trained with PPO.</dd>
     <dt>Action space</dt><dd>One choice at a time. <b>Pen:</b> move to one of 8 neighbours, put a hidden neuron on one of 8 sides (then pick one of 4 types), or make this pixel the output. <b>Laws</b>, asked for only when a situation comes up: which particle a truth value becomes, what happens at the output, when two particles meet and beside a neuron, whether to move on, and which way to turn at a fork.</dd>
     <dt>Reward</dt><dd>Right cases&nbsp;/&nbsp;4, given once at the end. Nothing else is rewarded, apart from PPO&rsquo;s usual small bonus for staying random.</dd>
     <dt>Vocabulary</dt><dd>The same 17 tokens as in 4.</dd>
@@ -175,7 +178,7 @@
     <dt>Code</dt><dd><code>learn.py</code></dd>
   </dl><p class="more"><a href="method/blank-grid/">Everything about this method</a></p></details>
   <details><summary><b>6. RL perceptron</b> <span>A network places neurons and grows axons. Strict layers 20 of 20 runs, relaxed 14 of 20.</span></summary><dl>
-    <dt>Actor</dt><dd>One small network: 469 on/off inputs, one hidden layer of 64 units, 73 outputs for choices and one that estimates the reward (34,955 weights). It sees the pixels around the growing tip, where the neurons are, what is connected so far, and the laws. Trained with PPO, and again on some of its 128 best episodes.</dd>
+    <dt>Actor</dt><dd>One small network: 469 on/off inputs, one hidden layer of 64 units, 74 outputs for choices and one that estimates the reward (34,955 weights). It sees the pixels around the growing tip, where the neurons are, what is connected so far, and the laws. Trained with PPO, and again on some of its 128 best episodes.</dd>
     <dt>Action space</dt><dd>One choice at a time. <b>Neurons:</b> row, column and one of 3 types for each. <b>Axons:</b> the side they leave from, then a move to one of 8 neighbours, a branch, or the output; at each contact, exciting or inhibiting. <b>Laws:</b> which particle TRUE and FALSE become, a threshold of 0, 1 or 2 for each neuron type, and how the output is read.</dd>
     <dt>Reward</dt><dd>Three parts, given once at the end: neurons that have an input and an output, hidden neurons that tell different things, and right answers. The weights are 0.5, 0.3 and 0.2 with strict layers and 0.2, 0.5 and 0.3 in the relaxed version. For right answers, four cases count 1 (half if a neuron is unconnected), three count 0.1 (strict) or 0.25 (relaxed), two or fewer count 0.</dd>
     <dt>Vocabulary</dt><dd>26 tokens. New are <code>NUCLEUS</code>, <code>EXCITING</code>, <code>INHIBITING</code> and <code>HILLOCK</code>, each in three states: empty, holding an excited particle, holding a quiet one. Only two particles (excited, quiet) and three neuron types remain.</dd>
@@ -238,7 +241,10 @@ python perceptron.py --layers 2,2   # the perceptron with strict layers</code></
   <p>The animations as files: <a href="images/xor-particles.gif">evolved solution</a>, <a href="images/learned-xor.gif">learned solution</a>, <a href="images/perceptron-strict.gif">perceptron with strict layers</a>, <a href="images/perceptron.gif">relaxed perceptron</a>.</p>
   <p class="by">Adam Catto, 2026. Code, experiments and text were made with Claude (Anthropic).</p>
 </section>
+<nav class="foot" aria-label="Site"><b>Start</b> <a href="method/">Definitions</a><a href="method/reinforce/">1. REINFORCE</a><a href="method/circuits/">2. Evolved circuits</a><a href="method/pixels/">3. Evolved pixels and 3&times;3 rules</a><a href="method/particles/">4. Evolved particles</a><a href="method/blank-grid/">5. RL from a blank grid</a><a href="method/perceptron/">6. RL perceptron</a><a href="method/painter/">7. RL that paints every pixel</a><a href="sitemap/">Sitemap</a><a href="https://github.com/adamcatto/CA_teleological_evolution">Code</a></nav>
 </main>
 <script src="data.js"></script><script src="grid.js"></script><script src="site.js"></script><script src="plasticity.js"></script>
+<script src="katex/katex.min.js"></script><script src="katex/auto-render.min.js"></script>
+<script>renderMathInElement(document.querySelector('#how'), {delimiters: [{left: '\\[', right: '\\]', display: true}, {left: '\\(', right: '\\)', display: false}]});</script>
 </body>
 </html>

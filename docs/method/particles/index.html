@@ -7,7 +7,7 @@
 <meta name="description" content="Each truth value becomes one particle that travels along axons. Nothing may be copied: two particles must meet, merge into one, and arrive as the right answer. Evolution found 37 ways to do it, of two quite different kinds.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@500;700&family=Literata:opsz,wght@7..72,400;7..72,600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="../../style.css">
+<link rel="stylesheet" href="../../katex/katex.min.css"><link rel="stylesheet" href="../../style.css">
 </head>
 <body class="method">
 <canvas id="axon" aria-hidden="true"></canvas>
@@ -19,19 +19,19 @@
 </header>
 
 <nav class="toc" aria-label="Contents">
-  <div><h2>On this page</h2><ol><li><a href="#glance">At a glance</a></li><li><a href="#watch">A solution at work</a></li><li><a href="#why">The idea</a></li><li><a href="#works">How it works</a></li><li><a href="#results">Results</a></li><li><a href="#kinds">Two ways to carry the answer</a></li><li><a href="#damage">What damage does</a></li><li><a href="#trials">The initial grids, trial after trial</a></li><li><a href="#limits">What is built in</a></li><li><a href="#run">Run it</a></li></ol></div>
-  <div><h2>All methods</h2><ol><li><a href="../reinforce/">REINFORCE</a></li><li><a href="../circuits/">Evolved circuits</a></li><li><a href="../pixels/">Evolved pixels and 3&times;3 rules</a></li><li><b aria-current="page">Evolved particles</b></li><li><a href="../blank-grid/">RL from a blank grid</a></li><li><a href="../perceptron/">RL perceptron</a></li><li><a href="../painter/">RL that paints every pixel</a></li></ol></div>
+  <div><h2>On this page</h2><ol><li><a href="#glance">At a glance</a></li><li><a href="#watch">A solution at work</a></li><li><a href="#why">The idea</a></li><li><a href="#works">State and laws</a></li><li><a href="#actions">Actions: mutations of grid and rules</a></li><li><a href="#reward">The objective</a></li><li><a href="#network">The search</a></li><li><a href="#fixed">What is hardcoded</a></li><li><a href="#results">Results</a></li><li><a href="#kinds">Two ways to carry the answer</a></li><li><a href="#damage">What damage does</a></li><li><a href="#trials">The initial grids, trial after trial</a></li><li><a href="#run">Run it</a></li></ol></div>
+  <div><h2>All methods</h2><ol><li><a href="../reinforce/">REINFORCE</a></li><li><a href="../circuits/">Evolved circuits</a></li><li><a href="../pixels/">Evolved pixels and 3&times;3 rules</a></li><li><b aria-current="page">Evolved particles</b></li><li><a href="../blank-grid/">RL from a blank grid</a></li><li><a href="../perceptron/">RL perceptron</a></li><li><a href="../painter/">RL that paints every pixel</a></li></ol><p class="also"><a href="../">Definitions</a><br><a href="../../sitemap/">Sitemap</a></p></div>
 </nav>
 
 <section id="glance">
   <h2>At a glance</h2>
   <dl>
     <dt>Result</dt><dd>37 of 64 attempts solve XOR with two necessary hidden neurons (58%, 95% interval 46&ndash;69%). 55 of 64 solve XOR if one is enough.</dd>
-    <dt>Actor</dt><dd>No neural network. An evolutionary search with an archive sorted by the answers a grid gives, how often its particles meet, and how many neurons it has.</dd>
-    <dt>Action space</dt><dd>Mutations: draw, erase, re-route or shift axon pixels, move the output, add, move, retype or erase a hidden neuron; add, delete, reorder or change a rule (at most 24). A rule is one of six kinds: leave the input, move, change type, merge, wait, read out.</dd>
-    <dt>Reward</dt><dd>Right cases&nbsp;/&nbsp;4. For each case small amounts (up to 0.06 each) for particles that approach each other and merge, and that approach and reach the output. Once all four cases are right, 0.25 for each hidden neuron that XOR depends on (at most two), minus 0.05 for each other one. Small costs for pixels, rules and steps.</dd>
-    <dt>Vocabulary</dt><dd>17 tokens: those of <a href="../reinforce/#glance">REINFORCE</a> without <code>INTERMEDIATE_TRUTH_VALUE</code>, plus <code>PARTICLE_1</code> to <code>4</code> and <code>SYNAPSE_RECOVERING</code>, an axon pixel that a particle has just left. All four types of hidden neuron are used.</dd>
-    <dt>Hardcoded</dt><dd>The six kinds of rule, none of which can copy anything; the places of the two inputs, with a marker pixel above each; the shape of a hidden neuron (4&times;4 without corners); axons one pixel wide, drawn as shortest paths; output in the lower quarter; used axon pixels recover for one step.</dd>
+    <dt>Find</dt><dd>a grid \(g\in\Sigma^{24\times24}\), \(|\Sigma|=17\), and an ordered list of at most 24 rules of six kinds</dd>
+    <dt>Chooser</dt><dd>evolution with an archive; no neural network</dd>
+    <dt>Action</dt><dd>a mutation \(\mu:(g,\rho)\mapsto(g^\prime,\rho^\prime)\)</dd>
+    <dt>Objective</dt><dd>fitness \(f=c/4+0.06\sum_\kappa(\dots)+\dots\)</dd>
+    <dt>Given</dt><dd>the inputs, the kinds of rule, the shape of a neuron, the region of the output</dd>
   </dl>
 </section>
 
@@ -59,27 +59,73 @@
 </section>
 
 <section id="works">
-  <h2>How it works</h2>
-  <h3>The world</h3>
-  <p>Evolution can use six kinds of rule. It decides which rules exist, in which order, and for which types of particle and neuron. A seventh is always there: an axon pixel that a particle has just left recovers for one step, so that particles do not turn back.</p>
-  <figure><img class="paper" src="../figures/rules.svg" alt="The seven kinds of rule, each as a 3 by 3 window before and after" loading="lazy"><figcaption>The kinds of rule, each with one example of a window before and after. All rules see the grid as it was at the start of the step, and an update happens as a whole or not at all.</figcaption></figure>
-  <p>A case is right if the run comes to rest within 72 steps, the output pixel holds A xor B, and no other truth value or particle is left.</p>
-  <h3>The search</h3>
-  <ol>
-    <li>Start from 300 random grids, each with an output in the lower quarter, a few random axons, up to three hidden neurons and no rules. At first nothing moves.</li>
-    <li>Keep them in an archive, 24 to a group. Grids compete only with others that give the same answers, whose particles merge in the same number of cases and that have the same number of neurons.</li>
-    <li>Pick a parent, more often from promising groups. In 8% of cases it gets the rule list of another grid.</li>
-    <li>Change grid or rules, once or several times: draw, erase, re-route or shift axons, move the output, add, move, recolour or erase a hidden neuron; insert, delete, swap or change a rule. Three quarters of the new rules are proposed for a situation that occurs in a run.</li>
-    <li>Run the four cases, compute the fitness, and put the grid into its group if it is better than one that is there.</li>
-    <li>Stop after 160,000 evaluations without success. After success, tidy up for another 40,000.</li>
+  <h2>State and laws</h2>
+  <p>Side \(n=24\); notation as in <a href="../">Definitions</a>. The vocabulary has 17 tokens. A <em>carrier</em> is a truth value or a particle.</p>
+  <ul class="tokens" data-tokens="abcdfghijklmnopqr"></ul>
+  <div class="def"><p><b>Law.</b> A law is a pair of windows \(\rho=(p,q)\in\Sigma_*^{3\times3}\times\Sigma_*^{3\times3}\). It says what must be there and what will be there; \(*\) means any token in \(p\) and unchanged in \(q\):</p>
+  \[ W_c(x)\ \text{fits}\ p\ \Longrightarrow\ x(c+\delta)\leftarrow q(\delta)\ \text{ for all }\delta\text{ with }q(\delta)\ne * \]
+  <p>Each kind of law is a family of such pairs, one for each direction (and place of the neuron). Six kinds can be chosen. The seventh is always there.</p></div>
+  <div class="rules" data-rules="kinds"></div>
+  <p class="cap">One member of each family, taken from the code. Symbols after the arrow are written; dots are left alone.</p>
+  <div class="def"><p><b>One time step.</b> All laws look at \(x_t\). They take their turns in order, and a match is carried out as a whole or not at all: it is skipped if any pixel of its pattern has already been written in this step. So a particle cannot be used twice.</p></div>
+  <div class="def"><p><b>Conservation.</b> No law has more carriers in \(q\) than in \(p\). With \(N(x)\) the number of carriers,</p>
+  \[ N(x_{t+1})\le N(x_t),\qquad N(x_0)=2,\quad N(x_{\text{end}})=1 \]
+  <p>so every solution contains exactly one <span class="nobr">MERGE</span> in each case.</p></div>
+  <p>A case is right if the run comes to rest within 72 steps, \(x(o)=A\oplus B\), and no other carrier is left.</p>
+  <h3>A law as it is stored</h3>
+  <p>\((\text{kind},a,b,H,\text{out},\text{turn})\): the particles it needs, the neuron type beside them, what comes out, and in which order the directions are tried, \(d_i=(\text{turn}+i)\bmod 8\) or, for turn \(\ge8\), \((\text{turn}-i)\bmod8\). At a fork, the turn decides which way a particle goes. These are all laws of the solution with seed 211, in order:</p>
+  <div data-genes></div>
+</section>
+
+<section id="actions">
+  <h2>Actions: mutations of grid and rules</h2>
+  <p>A child is \(\mu_k\circ\dots\circ\mu_1(g,\rho)\). Each \(\mu\) changes the grid or the rules with equal probability, and after each one another follows with probability \(\tfrac12\).</p>
+  <div class="wide"><table><thead><tr><th>On the grid</th><th>Mapping</th><th>Share</th></tr></thead><tbody>
+  <tr><td>draw an axon</td><td>\(g(c)\leftarrow X\) along a shortest path between two end points</td><td>0.20</td></tr>
+  <tr><td>erase, re-route an axon</td><td>\(g(c)\leftarrow\varnothing\) up to the next junctions; then draw another</td><td>0.10, 0.20</td></tr>
+  <tr><td>one axon pixel</td><td>\(\varnothing\leftrightarrow X\) beside an axon</td><td>0.15</td></tr>
+  <tr><td>shift an axon pixel</td><td>\(X\) moves to an empty neighbour</td><td>0.10</td></tr>
+  <tr><td>move the output</td><td>\(O\) moves to a neighbour</td><td>0.05</td></tr>
+  <tr><td>add a neuron</td><td>stamp \(H_i\) beside an axon</td><td>0.10</td></tr>
+  <tr><td>change a neuron</td><td>erase, recolour, or shift by \(\delta\in\{-2,\dots,2\}^2\)</td><td>0.10</td></tr></tbody></table></div>
+  <div class="wide"><table><thead><tr><th>On the rules</th><th>Mapping</th><th>Share</th></tr></thead><tbody>
+  <tr><td>insert a rule</td><td>\(\rho\mapsto(\dots,\rho_i,\rho_{\text{new}},\dots)\), 3 in 4 for a situation that occurs in a run</td><td>0.50</td></tr>
+  <tr><td>alter a rule</td><td>one field of a stored law</td><td>0.25</td></tr>
+  <tr><td>delete, swap</td><td>\(\rho\setminus\{\rho_i\}\); \(\rho_i\leftrightarrow\rho_j\)</td><td>0.15, 0.10</td></tr></tbody></table></div>
+  <div class="pairs" data-changes="formal"></div>
+  <p class="cap">Four mutations of the solution with seed 211, drawn by the program&rsquo;s own code. White frames mark the pixels that change.</p>
+</section>
+
+<section id="reward">
+  <h2>The objective</h2>
+\[ f=\frac c4+0.06\sum_{\kappa}\Big(\underbrace{m_\kappa}_{\text{merged}}-(1-m_\kappa)\underbrace{\tfrac{d_\kappa}{n}}_{\text{apart}}+\underbrace{h_\kappa}_{\text{arrived}}-\!\!\underbrace{\tfrac{e_\kappa}{n}}_{\text{to the output}}\!\!\Big)+\mathbf 1[c=4]\big(\tfrac14\min(m,2)-\tfrac1{20}u\big)-\epsilon \]
+\[ \epsilon=0.002\,\#X+0.004\,|\rho|+0.0005\,(\text{steps of all four cases}) \]
+  <p>The sum over the four cases holds the stepping stones. \(m_\kappa=1\) if the two particles merge; otherwise \(d_\kappa\) is the smallest distance they came to. \(h_\kappa=1\) if the output pixel gets a truth value, right or wrong, and \(e_\kappa\) is the smallest distance to the output that was reached. \(m\) counts hidden neurons that XOR depends on, \(u\) the others. Until \(c=4\), only a tenth of \(\epsilon\) is charged.</p>
+</section>
+
+<section id="network">
+  <h2>The search</h2>
+  <p>The niche of a pair \((g,\rho)\) is its behaviour: the answer in each case (true, false or none, so \(3^4=81\)), the number of cases with a merge (5), and the number of hidden neurons (0 to 3 or more; once \(c=4\), only the necessary ones). That gives \(81\cdot5\cdot4=1620\) niches of 24.</p>
+  <ol class="flow">
+    <li><b>Start</b>300 random grids: an output, a few axons, up to three neurons, no rules</li>
+    <li><b>Select</b>a random occupied niche; half of the time the best of four; there the best of 3 members. With probability 0.08 it gets the rules of another grid</li>
+    <li><b>Mutate</b>\((g^\prime,\rho^\prime)=\mu_k\circ\dots\circ\mu_1(g,\rho)\)</li>
+    <li><b>Check</b>the limits below</li>
+    <li><b>Run</b>the four cases, at most 72 steps; compute \(f\)</li>
+    <li><b>Insert</b>in place of the worst of 3 random members of its niche, unless that is better; back to 2</li>
   </ol>
-  <h3>Fitness</h3>
-  <div class="wide"><table><thead><tr><th>Term</th><th>Amount</th></tr></thead><tbody>
-  <tr><td>Right cases</td><td>1/4 each</td></tr>
-  <tr><td>Stepping stones, for each case: particles come closer and merge, come closer to the output and reach it</td><td>up to 0.06 each</td></tr>
-  <tr><td>Hidden neurons that XOR depends on, once all cases are right</td><td>0.25 each, at most two</td></tr>
-  <tr><td>Other hidden neurons</td><td>&minus;0.05 each</td></tr>
-  <tr><td>Axon pixels, rules, steps</td><td>&minus;0.002, &minus;0.004, &minus;0.0005 each</td></tr></tbody></table></div>
+  <p>After success the search tidies up for another 40,000 evaluations. Without success it stops after 160,000.</p>
+</section>
+
+<section id="fixed">
+  <h2>What is hardcoded</h2>
+  <div class="beside" data-fixed="particles"></div>
+  <p>Four pixels are fixed, and a margin of one pixel stays empty. There is one output, in the lower quarter. Axons are one pixel wide. A hidden neuron always has this shape:</p>
+  <div class="rules">
+    <div data-win="bggbggggggggbggb"><p>hidden neuron: 4×4 without corners, one of four types, two pixels clear of others</p></div>
+  </div>
+  <p>Also given: the seven kinds of law, none of which can copy. The physics makes one hidden neuron necessary, because MERGE needs a neuron beside it; the second is there because \(f\) asks for it. The stepping stones say that particles should meet, which is a hint about the means and not only about the end.</p>
+  <p>Evolution always changes grids that already exist. <a href="../blank-grid/">The next method</a> asks whether a network can learn to make such a grid from nothing.</p>
 </section>
 
 <section id="results">
@@ -119,12 +165,6 @@
   <figure><video controls muted playsinline preload="none" width="1280" height="720" poster="../../plasticity/particles.jpg" src="../../plasticity/particles.mp4"></video><figcaption>Many different layouts coexist until one solves XOR with two hidden neurons. From then on most trials are small variations of the best one. Seed 211: 88,300 initial grids; number 47,236 is the first that solves XOR.</figcaption></figure>
 </section>
 
-<section id="limits">
-  <h2>What is built in</h2>
-  <p>The six kinds of rule, the places of the inputs, the shape of a hidden neuron, thin axons and the region of the output are given. The physics makes one hidden neuron necessary, and the second is there because the fitness asks for it. The stepping stones tell the search that particles should meet, which is a hint about the means and not only about the end.</p>
-  <p>Evolution always changes grids that already exist. <a href="../blank-grid/">The next method</a> asks whether a network can learn to make such a grid from nothing.</p>
-</section>
-
 <section id="run">
   <h2>Run it</h2>
 <pre><code>pip install -r requirements-evolve.txt -r requirements-viewer.txt
@@ -134,7 +174,9 @@ uvicorn viewer_server:app --port 8765    # shows every pixel and every rule that
 </section>
 
 <nav class="turn" aria-label="Previous and next method"><a rel="prev" href="../pixels/">&larr; 3. Evolved pixels and 3&times;3 rules</a><a rel="next" href="../blank-grid/">5. RL from a blank grid &rarr;</a></nav>
+<nav class="foot" aria-label="Site"><a href="../../">Start</a><a href="../">Definitions</a><a href="../reinforce/">1. REINFORCE</a><a href="../circuits/">2. Evolved circuits</a><a href="../pixels/">3. Evolved pixels and 3&times;3 rules</a><a href="../particles/">4. Evolved particles</a><a href="../blank-grid/">5. RL from a blank grid</a><a href="../perceptron/">6. RL perceptron</a><a href="../painter/">7. RL that paints every pixel</a><a href="../../sitemap/">Sitemap</a><a href="https://github.com/adamcatto/CA_teleological_evolution">Code</a></nav>
 </main>
 <script src="../../data.js"></script><script src="../../grid.js"></script><script src="../method.js"></script>
+<script src="../../katex/katex.min.js"></script><script src="../../katex/auto-render.min.js"></script><script src="../formal.js"></script><script src="../diagrams.js"></script>
 </body>
 </html>

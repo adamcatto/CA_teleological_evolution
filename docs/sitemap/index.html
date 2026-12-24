@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sitemap: finding a cellular automaton that computes XOR</title>
+<meta name="description" content="Every page of this site with its sections.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@500;700&family=Literata:opsz,wght@7..72,400;7..72,600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../style.css">
+</head>
+<body class="method">
+<canvas id="axon" aria-hidden="true"></canvas>
+<main>
+<header>
+  <p class="up"><a href="../">Fix the end. Find the beginning.</a> Sitemap</p>
+  <h1>Sitemap</h1>
+  <p class="lede">Every page of this site with its sections, and what lies outside it.</p>
+</header>
+
+<section class="sitemap" id="pages">
+  <h2>Overview</h2>
+  <ul>
+    <li><a href="../"><b>Start</b></a> The project in one page.
+      <ul><li><a href="../#painted">From a blank grid, pixel by pixel</a></li><li><a href="../#watch">Where it started: a simpler world</a></li><li><a href="../#how">How it works</a></li><li><a href="../#evolution">First way: evolution</a></li><li><a href="../#learning">Second way: learning from nothing</a></li><li><a href="../#perceptron">Third way: a real perceptron</a></li><li><a href="../#approaches">Every approach, side by side</a></li><li><a href="../#plasticity">Neural/synaptic plasticity</a></li><li><a href="../#meaning">What it means</a></li><li><a href="../#builtin">What was built in</a></li><li><a href="../#run">Read it, run it</a></li></ul></li>
+    <li><a href="../method/"><b>Definitions</b></a> The formal setting that all methods share.
+      <ul><li><a href="../method/#grid">The grid</a></li><li><a href="../method/#laws">Laws</a></li><li><a href="../method/#goal">The end that is fixed</a></li><li><a href="../method/#search">Two ways to find a beginning</a></li><li><a href="../method/#table">The methods, formally</a></li><li><a href="../method/#given">What is given, limited and found</a></li></ul></li>
+  </ul>
+</section>
+
+<section class="sitemap" id="methods">
+  <h2>The seven methods</h2>
+  <ul>
+    <li><a href="../method/reinforce/"><b>1. REINFORCE</b></a> XOR not solved.
+      <ul><li><a href="../method/reinforce/#glance">At a glance</a></li><li><a href="../method/reinforce/#why">The idea</a></li><li><a href="../method/reinforce/#works">State and laws</a></li><li><a href="../method/reinforce/#actions">The action</a></li><li><a href="../method/reinforce/#network">The networks</a></li><li><a href="../method/reinforce/#reward">The reward</a></li><li><a href="../method/reinforce/#learning">The learning rule</a></li><li><a href="../method/reinforce/#fixed">What is hardcoded</a></li><li><a href="../method/reinforce/#results">Results</a></li><li><a href="../method/reinforce/#why-not">Why it did not work</a></li><li><a href="../method/reinforce/#run">Run it</a></li></ul></li>
+    <li><a href="../method/circuits/"><b>2. Evolved circuits</b></a> XOR solved: 34 of 44 attempts.
+      <ul><li><a href="../method/circuits/#glance">At a glance</a></li><li><a href="../method/circuits/#watch">A solution at work</a></li><li><a href="../method/circuits/#why">The idea</a></li><li><a href="../method/circuits/#works">State and laws</a></li><li><a href="../method/circuits/#actions">Actions: mutations of the genome</a></li><li><a href="../method/circuits/#reward">The objective</a></li><li><a href="../method/circuits/#network">The search</a></li><li><a href="../method/circuits/#fixed">What is hardcoded</a></li><li><a href="../method/circuits/#results">Results</a></li><li><a href="../method/circuits/#trials">The initial grids, trial after trial</a></li><li><a href="../method/circuits/#limits">What it left open</a></li><li><a href="../method/circuits/#run">Run it</a></li></ul></li>
+    <li><a href="../method/pixels/"><b>3. Evolved pixels and 3&times;3 rules</b></a> XOR solved: 6 of 32 attempts.
+      <ul><li><a href="../method/pixels/#glance">At a glance</a></li><li><a href="../method/pixels/#watch">A solution at work</a></li><li><a href="../method/pixels/#why">The idea</a></li><li><a href="../method/pixels/#works">State and laws</a></li><li><a href="../method/pixels/#actions">Actions: mutations of pixels and rules</a></li><li><a href="../method/pixels/#reward">The objective</a></li><li><a href="../method/pixels/#network">The search</a></li><li><a href="../method/pixels/#fixed">What is hardcoded</a></li><li><a href="../method/pixels/#results">Results</a></li><li><a href="../method/pixels/#trials">The initial grids, trial after trial</a></li><li><a href="../method/pixels/#limits">What it left open</a></li><li><a href="../method/pixels/#run">Run it</a></li></ul></li>
+    <li><a href="../method/particles/"><b>4. Evolved particles</b></a> XOR solved: 37 of 64 attempts.
+      <ul><li><a href="../method/particles/#glance">At a glance</a></li><li><a href="../method/particles/#watch">A solution at work</a></li><li><a href="../method/particles/#why">The idea</a></li><li><a href="../method/particles/#works">State and laws</a></li><li><a href="../method/particles/#actions">Actions: mutations of grid and rules</a></li><li><a href="../method/particles/#reward">The objective</a></li><li><a href="../method/particles/#network">The search</a></li><li><a href="../method/particles/#fixed">What is hardcoded</a></li><li><a href="../method/particles/#results">Results</a></li><li><a href="../method/particles/#kinds">Two ways to carry the answer</a></li><li><a href="../method/particles/#damage">What damage does</a></li><li><a href="../method/particles/#trials">The initial grids, trial after trial</a></li><li><a href="../method/particles/#run">Run it</a></li></ul></li>
+    <li><a href="../method/blank-grid/"><b>5. RL from a blank grid</b></a> XOR solved: 64 of 64 runs.
+      <ul><li><a href="../method/blank-grid/#glance">At a glance</a></li><li><a href="../method/blank-grid/#watch">A solution at work</a></li><li><a href="../method/blank-grid/#why">The idea</a></li><li><a href="../method/blank-grid/#works">State and laws</a></li><li><a href="../method/blank-grid/#actions">Actions, as mappings</a></li><li><a href="../method/blank-grid/#reward">The reward</a></li><li><a href="../method/blank-grid/#network">The network</a></li><li><a href="../method/blank-grid/#learning">The learning rule</a></li><li><a href="../method/blank-grid/#fixed">What is hardcoded</a></li><li><a href="../method/blank-grid/#results">Results</a></li><li><a href="../method/blank-grid/#damage">Building is robust, what is built is not</a></li><li><a href="../method/blank-grid/#trials">The initial grids, trial after trial</a></li><li><a href="../method/blank-grid/#run">Run it</a></li></ul></li>
+    <li><a href="../method/perceptron/"><b>6. RL perceptron</b></a> XOR solved: 20 of 20 and 14 of 20 runs.
+      <ul><li><a href="../method/perceptron/#glance">At a glance</a></li><li><a href="../method/perceptron/#watch">Two solutions at work</a></li><li><a href="../method/perceptron/#why">The idea</a></li><li><a href="../method/perceptron/#works">State and laws</a></li><li><a href="../method/perceptron/#actions">Actions, as mappings</a></li><li><a href="../method/perceptron/#reward">The reward</a></li><li><a href="../method/perceptron/#network">The network</a></li><li><a href="../method/perceptron/#learning">The learning rule</a></li><li><a href="../method/perceptron/#fixed">What is hardcoded</a></li><li><a href="../method/perceptron/#results">Results</a></li><li><a href="../method/perceptron/#tuning">Tight laws, loose beginnings</a></li><li><a href="../method/perceptron/#trials">The initial grids, trial after trial</a></li><li><a href="../method/perceptron/#run">Run it</a></li></ul></li>
+    <li><a href="../method/painter/"><b>7. RL that paints every pixel</b></a> XOR solved: 1 of 4 runs.
+      <ul><li><a href="../method/painter/#glance">At a glance</a></li><li><a href="../method/painter/#watch">Painted grids at work</a></li><li><a href="../method/painter/#why">The idea</a></li><li><a href="../method/painter/#works">State and laws</a></li><li><a href="../method/painter/#actions">Actions, as mappings</a></li><li><a href="../method/painter/#reward">The reward</a></li><li><a href="../method/painter/#network">The network</a></li><li><a href="../method/painter/#learning">The learning rule</a></li><li><a href="../method/painter/#fixed">What is hardcoded</a></li><li><a href="../method/painter/#results">Results</a></li><li><a href="../method/painter/#failed">What failed first</a></li><li><a href="../method/painter/#trials">The initial grids, trial after trial</a></li><li><a href="../method/painter/#run">Run it</a></li></ul></li>
+  </ul>
+</section>
+
+<section class="sitemap" id="outside">
+  <h2>Paper and code</h2>
+  <ul>
+    <li><a href="https://github.com/adamcatto/CA_teleological_evolution/blob/main/paper/paper.pdf"><b>Paper</b></a> The draft, as a PDF. Its Appendix A explains the learning of every method.</li>
+    <li><a href="https://github.com/adamcatto/CA_teleological_evolution"><b>Code</b></a> The repository, with a README that covers the same ground.</li>
+    <li><a href="https://github.com/adamcatto/CA_teleological_evolution/tree/main/paper"><b>Data and analysis</b></a> Measurements, figures, and the scripts that make the data of this site.</li>
+  </ul>
+</section>
+
+<nav class="foot" aria-label="Site"><a href="../">Start</a><a href="../method/">Definitions</a><a href="../method/reinforce/">1. REINFORCE</a><a href="../method/circuits/">2. Evolved circuits</a><a href="../method/pixels/">3. Evolved pixels and 3&times;3 rules</a><a href="../method/particles/">4. Evolved particles</a><a href="../method/blank-grid/">5. RL from a blank grid</a><a href="../method/perceptron/">6. RL perceptron</a><a href="../method/painter/">7. RL that paints every pixel</a><b>Sitemap</b> <a href="https://github.com/adamcatto/CA_teleological_evolution">Code</a></nav>
+</main>
+<script src="../grid.js"></script>
+</body>
+</html>
