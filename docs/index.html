@@ -170,6 +170,19 @@
   <p class="cap">The success rates are not a ranking: the physics, the definition of success and the amount of help differ.</p>
 </section>
 
+<section id="plasticity">
+  <h2>Neural/synaptic plasticity</h2>
+  <p>The animations above show what happens within one trial: a grid is given, and particles run through it until nothing changes any more. The videos here show what happens across trials. Every frame is the beginning of another trial, an initial grid before anything has moved.</p>
+  <p>In a brain, activity runs along connections within fractions of a second, while the connections themselves change slowly with experience. That slow change is called synaptic plasticity. Our methods have the same two time scales. Within a trial the wiring is fixed and only signals move. From trial to trial the wiring changes, because how earlier trials ended shapes which grid is tried next. The end is fixed, and you can watch the beginnings being drawn towards it.</p>
+  <figure>
+    <div class="bar" role="group" aria-label="Which method"><button data-video="circuits" data-text="The right side stays a mixture of layouts until the first circuit works. Then its descendants take over. Seed 3: 159,282 initial grids; number 108,774 is the first that solves XOR." aria-pressed="false">Evolved circuits</button><button data-video="pixels" data-text="The first working grids come early but do not yet use two hidden neurons as asked. Later the search finds a layout that does, and spends the rest of the run removing pixels. Seed 0: 204,500 initial grids; number 17,085 is the first that solves XOR." aria-pressed="false">Evolved pixels and 3x3 rules</button><button data-video="particles" data-text="Many different layouts coexist until one solves XOR with two hidden neurons. From then on most trials are small variations of the best one. Seed 211: 88,300 initial grids; number 47,236 is the first that solves XOR." aria-pressed="false">Evolved particles</button><button data-video="blank" data-text="Nothing is kept from one grid to the next. At first most drawings get stuck near input A. The axons then become fixed near the inputs, while the neurons further down stay blurred, as little depends on where they are. Seed 0: 167,936 initial grids; number 34,403 is the first that solves XOR." aria-pressed="false">RL from a blank grid</button><button data-video="strict" data-text="The two neurons of the first layer settle below the inputs long before anything works. The rest of the wiring becomes sharp only once XOR has been found. Seed 0: 93,184 initial grids; number 57,226 is the first that solves XOR." aria-pressed="false">RL perceptron, strict layers</button><button data-video="relaxed" data-text="The same game without layers. The picture stays blurred for most of the run and then condenses quickly. Seed 0: 98,304 initial grids; number 70,759 is the first that solves XOR." aria-pressed="false">RL perceptron, relaxed</button><button data-video="painter" data-text="From coloured noise to neurons, then axons, then a circuit that is right in three of four cases for a long time. Only the last part of the run solves XOR. Seed 41: 136,448 initial grids; number 129,991 is the first that solves XOR." aria-pressed="true">RL that paints every pixel</button></div>
+    <video id="plasticvideo" controls muted playsinline preload="none" width="1280" height="720" poster="plasticity/painter.jpg" src="plasticity/painter.mp4" aria-describedby="plastictext"></video>
+    <figcaption id="plastictext" aria-live="polite">From coloured noise to neurons, then axons, then a circuit that is right in three of four cases for a long time. Only the last part of the run solves XOR. Seed 41: 136,448 initial grids; number 129,991 is the first that solves XOR.</figcaption>
+  </figure>
+  <p>Each video follows one run that solves XOR. On the left is the initial grid of one trial. On the right, the last 2,000 initial grids lie on top of each other: a connection that keeps coming back stands out, and one that is given up fades. The strip below shows how many trials solve XOR over the whole run. The first trials come one by one, then the video skips more and more of them, but the right side always includes the skipped ones.</p>
+  <p>It is an analogy. No grid rewires itself, and no pixel knows about earlier trials. The memory is outside the grid: in evolution it is the archive of grids that are mutated further, in learning the weights of the network that draws the next grid. The first approach, REINFORCE, is missing because it never solved XOR.</p>
+</section>
+
 <section>
   <h2>What it means</h2>
   <h3>A toy version of the fine-tuning question.</h3>
@@ -202,6 +215,6 @@ python perceptron.py --layers 2,2   # the perceptron with strict layers</code></
   <p class="by">Adam Catto, 2026. Code, experiments and text were made with Claude (Anthropic).</p>
 </section>
 </main>
-<script src="data.js"></script><script src="site.js"></script>
+<script src="data.js"></script><script src="site.js"></script><script src="plasticity.js"></script>
 </body>
 </html>
