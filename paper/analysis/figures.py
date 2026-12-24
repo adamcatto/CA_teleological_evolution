@@ -267,6 +267,20 @@ def f_plearn():
     for ax in axs: ax.set_ylim(0,102); ax.grid(axis='y',color='#eee',lw=.5); ax.set_xlabel('episodes played (thousands)',labelpad=1); ax.legend(loc='upper left',fontsize=6.6)
     f.savefig(O+'plearn.pdf',bbox_inches='tight',pad_inches=.03); plt.close(f)
 def f_perceptron(): f_psteps('relaxed'); f_psteps('strict'); f_pfilm(); f_plearn()
+# the network that paints whole grids (painter_runs.py)
+def f_painter():
+    from backend.neural import painter as Q
+    D=load('painter'); S=D['shown']; P_=[(f'grid {k}: {c}/4 correct',g) for k,c,g in D['first']]+[(f"seed {r['seed']}, grid {r['episodes']/1000:.0f}k: 4/4 correct",r['solution'][0]) for r in S]
+    f,axs=plt.subplots(2,4,figsize=(6.6,3.75),gridspec_kw=dict(wspace=.05,hspace=.16,left=0,right=1,top=.945,bottom=0)); [ax.axis('off') for ax in axs.ravel()[len(P_):]]
+    for ax,(t,g) in zip(axs.ravel(),P_): pdraw(ax,g,True); ax.set_title(t,fontsize=6.9,loc='center',pad=3,fontweight='normal')
+    f.savefig(O+'painter.pdf',bbox_inches='tight',pad_inches=.03); plt.close(f)
+    R=D['runs']; f,axs=plt.subplots(1,len(R),figsize=(6.6,2.1),sharey=True,squeeze=False,gridspec_kw=dict(wspace=.12,left=.07,right=.99,top=.78,bottom=.19))
+    for ax,r in zip(axs[0],R):
+        x=np.array([e for e,_,_ in r['log']])/1000; m=np.array([v for _,v,_ in r['log']])
+        for y,c,n in ((m[:,Q.FORMED]/Q.NEURONS,'#999999','complete neurons (of 6)'),(m[:,Q.COMBINE]/3,ORG,'stages towards a neuron that computes XOR (of 3)'),([t[4]/t.sum() for _,_,t in r['log']],BLUE,'grids that compute XOR')): ax.plot(x,100*np.array(y),color=c,lw=1.6,label=n)
+        ax.set_xlim(0,x[-1]); ax.set_ylim(0,102); ax.grid(axis='y',color='#eee',lw=.5); ax.set_title(f"seed {r['seed']}",fontsize=7.2); ax.set_xlabel('grids painted (thousands)',labelpad=1)
+    axs[0,0].set_ylabel('%'); f.legend(*axs[0,0].get_legend_handles_labels(),ncol=3,loc='upper center',fontsize=6.8,frameon=False)
+    f.savefig(O+'painterlearn.pdf',bbox_inches='tight',pad_inches=.03); plt.close(f)
 if __name__=='__main__':
     C=('default',1012)
-    f_concept(); f_rules(); f_versions(); f_film(); f_world(C); f_info(C); f_gallery(); f_lineage(); f_search(); f_damage(); f_learning(); f_stages(); f_build(); f_perceptron()
+    f_concept(); f_rules(); f_versions(); f_film(); f_world(C); f_info(C); f_gallery(); f_lineage(); f_search(); f_damage(); f_learning(); f_stages(); f_build(); f_perceptron(); f_painter()

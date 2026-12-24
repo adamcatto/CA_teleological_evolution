@@ -16,8 +16,8 @@ def curve(runs, path):
     for ax, run in zip(axes[0], runs):
         x = np.array([e for e, _, _ in run["log"]]) / 1000
         facts = np.array([f for _, f, _ in run["log"]])
-        for y, color, label in ((facts[:, Q.FORMED] / 5, "#8a8f86", "neurons complete (of 5)"),
-                                (facts[:, Q.COMBINE] / 3, "#f47230", "neurons that combine A and B (of 3)"),
+        for y, color, label in ((facts[:, Q.FORMED] / Q.NEURONS, "#8a8f86", "complete neurons (of 6)"),
+                                (facts[:, Q.COMBINE] / 3, "#f47230", "stages towards a neuron that computes XOR (of 3)"),
                                 (np.array([t[4] / t.sum() for _, _, t in run["log"]]), "#257de0", "grids that compute XOR")):
             ax.plot(x, 100 * y, color=color, lw=1.8, label=label)
         ax.set_title(f"seed {run['seed']}", fontsize=10, color="#333333")
@@ -39,7 +39,7 @@ def curve(runs, path):
 if __name__ == "__main__":
     with lzma.open(os.path.join(DATA, "painter.pkl.xz")) as f:
         data = pickle.load(f)
-    shown = [r for r in data["runs"] if r["solution"]][:4]
+    shown = data["shown"]
     rows(dict(first=data["first"], runs=shown), os.path.join(IMAGES, "painter-steps.png"))
     grid, laws = shown[0]["solution"]
     animation(check(grid, laws, examine=False)[0], grid, os.path.join(IMAGES, "painter.gif"))

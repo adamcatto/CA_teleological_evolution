@@ -12,42 +12,52 @@ each version.
 ## A network paints the whole beginning
 
 The newest version, and the one closest to "from nothing". The grid is blank except for three fixed pixels: the two inputs
-and the output. An untrained network paints everything else, pixel by pixel, and chooses the laws. The same grid and laws
-then run on all four input cases.
+and the output. An untrained network paints everything else, pixel by pixel, and then chooses the laws. The same grid and
+laws run on all four input cases.
 
-![First row: the first four grids of an untrained network. Second row: four learned grids](docs/images/painter-steps.png)
+![First row: the first four grids of an untrained network. Second row: grids of trained networks](docs/images/painter-steps.png)
 
-First row: the first four grids that an untrained network paints. Second row: learned grids that compute XOR. Inputs blue,
-output yellow, axons dark green, neurons red with a dark nucleus. Light green pixels on a neuron are exciting synapses,
-orange ones inhibiting, and pink is where its axon leaves. *These four grids come from one line of training whose rewards
-were adjusted on the way, so they look alike. Separate runs from a blank start are in progress.*
+First row: the first four grids that an untrained network paints (a step is one grid). Second row: four grids
+of the network after training (seed 41). Inputs blue, output yellow, axons dark green, neurons red with a dark nucleus. Light green
+pixels on a neuron are exciting synapses, orange ones inhibiting, and pink is where its axon leaves.
 
 ![A painted grid running on the four input cases](docs/images/painter.gif)
 
-One of them at work. White is an excited particle, cyan a quiet one. The answers may arrive at different steps.
+Seed 41 at work. White is an excited particle, cyan a quiet one. One neuron tells "A or B", the next two "A and not B" and
+"B and not A", and the last one fires if either of these does. Nobody assigned these roles, but the rewards asked for two
+neurons that can be joined into XOR.
 
 ```bash
 pip install -r requirements-evolve.txt
-python paint.py                          # saves every grid that is painted on the way
+python paint.py --seed 41                # about 40 minutes on one core; saves every grid that is painted on the way
 ```
 
 **How it paints.** The network has a pen and 300 moves. In each move it paints the pixel under the pen with any of ten
 kinds of pixel, or leaves it, and then moves the pen to a neighbouring pixel or makes it jump. No neuron is ever stamped
-and no axon is routed for it.
+and no axon is routed for it. The laws come last: which particle TRUE and FALSE become, the threshold of each type of
+neuron, and how the output is read.
 
 **What is still given:**
 
 - The physics of the [spatial perceptron](#a-spatial-multilayer-perceptron): what a nucleus, a synapse or an axon does to
   the pixels next to it. A nucleus with a ring works as a neuron wherever it was painted.
-- The rewards, and they contain much of the design. After each pixel the network is paid for getting closer to: five
-  neurons with a complete ring and some distance between them, thin axons, neurons that hear two different things, two of
-  them from which XOR can be made, a third that hears both, and the right answer at the output. The full list is
-  `Rewards` in `backend/neural/painter.py`.
+- The rewards, and they contain much of the design. After each pixel the network is paid for getting closer to: up to six
+  neurons with a complete ring and some distance between them, thin axons, neurons that hear two signals they can combine,
+  two neurons from which XOR can be made, a third that hears both, and the right answer at the output. While the laws are
+  open, the score assumes the best ones for the grid. The full list is `Rewards` in `backend/neural/painter.py`.
 - What the network sees: the pixels around the pen, where the nuclei are, and the way to the nearest synapse that still
   waits for a signal.
 
+**How often it works.** We ran four seeds (40 to 43) for at most 256,000 grids each, and one of them succeeded: seed 41, after
+136,000 grids. Of 1,000 grids that its network then paints, 968 solve XOR according to their wiring. We ran 100 of these in
+`NeuralXORAutomaton`, and all get the four cases right; in 4 a particle is left over afterwards. The other three runs got
+stuck one step before XOR, with at most three of four cases right. Sixteen runs with earlier versions of the rewards did not
+succeed either; what held them up is described in the [paper](paper/paper.pdf).
+
 The rewards read the wiring off the grid, which is fast. Finished solutions also run in `NeuralXORAutomaton` with explicit
 3x3 rules (`painter_solution.py`).
+
+![Learning curves](docs/images/painter-learning.png)
 
 ## How a grid computes
 
@@ -295,7 +305,7 @@ input cases, and we chose the goal, XOR.
 | 4. Evolved particles (`evolve.py`) | evolutionary search, no network | 37 of 64 attempts |
 | 5. RL from a blank grid (`learn.py`) | policy network, PPO | 64 of 64 runs |
 | 6. RL perceptron (`perceptron.py`) | policy network, PPO | strict layers 20 of 20 runs, relaxed 14 of 20 |
-| 7. RL that paints every pixel (`paint.py`) | policy network, PPO | still being tested |
+| 7. RL that paints every pixel (`paint.py`) | policy network, PPO | 1 of 4 runs |
 
 The rates are not a ranking: the physics, the definition of success and the amount of help differ. Approaches 2 and 3 are
 no longer in the code; the links lead to the commits that hold them.
@@ -405,26 +415,23 @@ no longer in the code; the links lead to the commits that hold them.
 
 ### 7. RL that paints every pixel
 
-- **Actor.** One network: 1,271 on/off inputs, one hidden layer of 64 units plus direct links from inputs to outputs,
-  86 outputs for choices and one that estimates the reward (197,553 weights). It sees the 5x5 pixels around its pen
+- **Actor.** One network: 1,404 on/off inputs, one hidden layer of 64 units plus direct links from inputs to outputs,
+  86 outputs for choices and one that estimates the reward (217,636 weights). It sees the 5x5 pixels around its pen
   and the signals they carry, where the nuclei are, the direction of the nearest synapse that still waits and of the
-  output, its progress, and the laws. Trained with PPO.
+  output, and its progress. When it chooses the laws, it sees how the neurons are wired. Trained with PPO.
 - **Action space.** One choice at a time, for 300 moves of a pen. **Paint** the pixel under the pen with one of 10
-  kinds of pixel, or leave it. **Move** to one of 8 neighbours, stay, or jump to any row and column. **Laws:** the
-  same seven as in 6.
+  kinds of pixel, or leave it. **Move** to one of 8 neighbours, stay, or jump to any row and column. **Laws:** the same seven as in 6, after the last move.
 - **Reward.** After each painted pixel, the change in a score. The score adds up **shape** (complete neurons, set
-  apart, thin axons), **wiring** (neurons that hear two different things and have an axon), **function** (two neurons
+  apart, thin axons), **wiring** (neurons that hear two signals they can combine and have an axon), **function** (two neurons
   that combine A and B in ways that XOR can be made from, a third that hears both, a neuron that computes XOR) and
-  **the answer** at the output (1 for three right cases, 20 for four). All weights are in `Rewards` in
+  **the answer** at the output (1 for three right cases, 20 for four). Until the laws are chosen, the score assumes the best ones. All weights are in `Rewards` in
   `backend/neural/painter.py`.
 - **Vocabulary.** The 26 tokens of 6. The pen has ten: `EMPTY`, three types of neuron body, `NUCLEUS`, `EXCITING`,
   `INHIBITING`, `HILLOCK`, `SYNAPSE` (axon) and the input marker.
 - **Hardcoded.** Three pixels: the two inputs and the output. Also the physics of 6 and the size of the grid (24x24).
-  No neuron or axon is ever drawn for the network, but the rewards describe much of the design, including how many
-  neurons there should be (five).
+  No neuron or axon is ever drawn for the network, but the rewards describe much of the design, including how many neurons are paid for (up to six).
 
-This describes the version on `main`. Later runs, not merged yet, choose the laws after painting, allow six neurons
-and use corrected rewards.
+**Result.** One of four runs solved XOR (seed 41), within 256,000 grids each. Sixteen runs with earlier rewards did not.
 
 ## REINFORCE trainer
 

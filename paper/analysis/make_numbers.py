@@ -87,4 +87,10 @@ def lawset(r):
     l,used=r['solution'][1],{int(t) for t in r['solution'][2][:5]}; assert l[0]!=l[1]; return tuple(sorted(int(l[2+t]) for t in used))+tuple(int(v) for v in l[-2:])
 print('law sets',Counter(map(lawset,G))); same=lambda q:set(q[:-2])=={1} and q[-2:]==(0,1); P['mLawSame']=sum(same(lawset(r)) for r in G); assert [lawset(r) for r in G if not same(lawset(r))]==[(0,1,0)]; assert len({r['solution'][0].tobytes() for r in G})==len(G)
 P['mSamp']=int(np.median([r['sampled'][0] for r in G])); print('repeated grids',sum(r['sampled'][0]!=r['sampled'][1] for r in G))
+# the network that paints whole grids (painter_runs.py)
+B=load('painter'); BR=[r for r in B['runs'] if r['seed'] in range(40,44)]; assert len(BR)==4; g,=[r for r in BR if r['solved']]; P['qN']=w(4); P['qCI']='--'.join(f"{100*v:.0f}" for v in wilson(1,4))+'\\%'
+P['qSeed']=g['seed']; P['qEp']=f"{round(g['episodes'],-3):,}"; P['qRight']=g['right']; P['qDiff']=g['different']; P['qRun']=g['checked'][1]; P['qLeft']=w(g['checked'][1]-g['checked'][0]); assert P['qRun']==100
+assert all(sum(h['necessary'] for h in q)==5 and len(q)==6 for _,q in g['reports']); P['qSame']=sum(sorted(h['computes'] for h in q)==sorted(['A','A','A or B','A and not B','B and not A','A xor B']) for _,q in g['reports'])
+for r in BR:
+    if not r['solved']: from backend.neural import painter as Q; f,t=r['log'][-1][1:]; print('painter',r['seed'],r['episodes'],'right',t.tolist(),'best',f[Q.BEST],'pair',f[Q.PAIR],'join',f[Q.JOIN]); assert t[3]>.9*t.sum() or r['seed']==40; assert not any(q[4] for _,_,q in r['log'])
 open(os.path.join(PAPER,'numbers.tex'),'w').write('\n'.join(f'\\newcommand{{\\{k}}}{{{v}}}' for k,v in P.items())+'\n'); print({k:v for k,v in P.items() if k!='ablateRows'})

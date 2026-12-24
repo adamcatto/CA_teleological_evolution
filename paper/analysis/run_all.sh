@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Repeats every experiment in the paper (about two and a half hours on 4 cores), then the figures and the numbers.
+# Repeats every experiment in the paper (about four hours on 4 cores), then the figures and the numbers.
 set -e; cd "$(dirname "$0")"
 python make_variants.py
 python attempts.py base show211 211 1 2 160000 40000 1
@@ -14,5 +14,6 @@ python random_baseline.py 3200000
 python learning.py
 python perceptron_runs.py
 python perceptron_images.py collect
+python painter_runs.py 40 41 42 43 && python painter_runs.py collect
 python figures.py
 python make_numbers.py

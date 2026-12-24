@@ -3,11 +3,11 @@
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:400 1.09rem/1.62 Literata,Georgia,serif}
 main{max-width:860px;margin:0 auto;padding:clamp(2.5rem,7vw,6rem) 20px 5rem}
-h1,h2,button,.key,output,figcaption,.now p,.case p,.by,.stages p{font-family:"Familjen Grotesk","Helvetica Neue",Arial,sans-serif}
+h1,h2,button,.key,output,figcaption,.now p,#waytext,.case p,.by,.stages p{font-family:"Familjen Grotesk","Helvetica Neue",Arial,sans-serif}
 h1{font-size:clamp(2.7rem,9.2vw,6rem);line-height:.95;letter-spacing:-.035em;margin:0 0 1.6rem;font-weight:700;text-wrap:balance}
 h2{font-size:clamp(1.6rem,4vw,2.2rem);line-height:1.1;letter-spacing:-.02em;margin:0 0 1rem;font-weight:700}
 p{margin:0 0 1.05rem;max-width:64ch}.lede{font-size:1.24rem;line-height:1.52}
-section{margin-top:clamp(3.5rem,8vw,5.5rem)}#painted{margin-top:2.6rem}#watchnet{margin:1.8rem 0}
+section{margin-top:clamp(3.5rem,8vw,5.5rem)}#painted{margin-top:2.6rem}#watchnet,#watchpaint{margin:1.8rem 0}
 a{color:var(--accent);text-underline-offset:.18em}
 .bar{display:flex;flex-wrap:wrap;gap:.7rem;align-items:center;margin-bottom:.9rem}
 button{font-size:1rem;font-weight:500;color:var(--ink);background:none;border:1px solid var(--line);border-radius:3px;padding:.45rem .9rem;min-height:40px;cursor:pointer}
@@ -24,7 +24,9 @@ canvas{display:block;width:100%}.cases canvas,.stages canvas,.gallery canvas,.no
 .cap,figcaption{color:var(--soft);font-size:1rem;line-height:1.45}figure{margin:1.8rem 0}figure img{display:block;max-width:min(100%,640px);height:auto}figure img[src$=gif]{max-width:min(100%,340px)}figcaption{margin-top:.7rem;max-width:70ch}
 .gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(76px,1fr));gap:6px}.gallery canvas{transition:opacity .2s}.gallery .dim{opacity:.16}
 .link{min-height:0;padding:.15rem .55rem;font-size:.95rem;margin:.2rem .3rem .2rem 0}
-.learn{display:grid;grid-template-columns:minmax(0,2.4fr) minmax(0,1fr);gap:18px;align-items:start}.now p{margin:.5rem 0 0;font-size:1rem;line-height:1.35;font-variant-numeric:tabular-nums}
+.learn{display:grid;grid-template-columns:minmax(0,2.4fr) minmax(0,1fr);gap:18px;align-items:start}
+.way{grid-template-columns:minmax(0,1fr) 300px;max-width:760px}.way canvas{aspect-ratio:1;image-rendering:pixelated;max-width:300px}.way+.cap{margin-top:.9rem}
+.now p{margin:.5rem 0 0;font-size:1rem;line-height:1.35;font-variant-numeric:tabular-nums}
 .chart{touch-action:pan-y;cursor:ew-resize}.chart svg{display:block;width:100%;height:auto;overflow:visible;font-family:"Familjen Grotesk",Arial,sans-serif}
 .stages{display:grid;grid-template-columns:repeat(4,1fr);gap:10px 10px;max-width:640px}.stages p{margin:0 0 .3rem;font-size:.95rem;line-height:1.25}.stages span{color:var(--soft)}
 table{border-collapse:collapse;width:100%;font-family:"Familjen Grotesk",Arial,sans-serif;font-size:1rem;font-variant-numeric:tabular-nums;margin:1.4rem 0}.wide{overflow-x:auto}
