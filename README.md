@@ -6,6 +6,8 @@ parallel, as a 2x2 set of grids. "Neural" is an analogy: the grids resemble smal
 
 **Website:** https://adamcatto.github.io/CA_teleological_evolution/ shows it running in the browser (GitHub Pages, from
 `docs/`). The paper draft is [`paper/paper.pdf`](paper/paper.pdf).
+[Every approach, side by side](#every-approach-side-by-side) lists the network, actions, rewards, vocabulary and hardcoded parts of
+each version.
 
 ## A network paints the whole beginning
 
@@ -288,6 +290,151 @@ one of them always sends the same.
   which particle is called TRUE.
 - Beginnings: XOR survives erasing one pixel in 1,174 of 4,650 cases, and painting one extra axon pixel next to the
   tissue in 7,889 of 8,175.
+
+## Every approach, side by side
+
+Seven approaches, in the order we tried them. For each: who makes the choices, what it can choose, what it is rewarded
+for, which kinds of pixel exist, and what we fixed by hand. In all of them the same grid and rules run on the four
+input cases, and we chose the goal, XOR.
+
+| | who chooses | result |
+|---|---|---|
+| 1. REINFORCE (`train.py`) | two generator networks, REINFORCE | no solution |
+| 2. Evolved circuits ([`1472aa7`](https://github.com/adamcatto/CA_teleological_evolution/tree/1472aa7)) | evolutionary search, no network | 34 of 44 attempts |
+| 3. Evolved pixels and 3x3 rules ([`8a0c07c`](https://github.com/adamcatto/CA_teleological_evolution/tree/8a0c07c)) | evolutionary search, no network | 6 of 32 attempts |
+| 4. Evolved particles (`evolve.py`) | evolutionary search, no network | 37 of 64 attempts |
+| 5. RL from a blank grid (`learn.py`) | policy network, PPO | 64 of 64 runs |
+| 6. RL perceptron (`perceptron.py`) | policy network, PPO | strict layers 20 of 20 runs, relaxed 14 of 20 |
+| 7. RL that paints every pixel (`paint.py`) | policy network, PPO | still being tested |
+
+The rates are not a ranking: the physics, the definition of success and the amount of help differ. Approaches 2 and 3 are
+no longer in the code; the links lead to the commits that hold them.
+
+### 1. REINFORCE
+
+- **Actor.** Two networks that take no input; each turns a learned vector into probabilities. A convolutional decoder
+  produces the grid, and a transformer (2 layers, 4 heads, width 128) produces the rules. Trained with REINFORCE and a
+  running-average baseline, one episode per update. The default run trains only the grid, without rules;
+  `default_session.json` trains both.
+- **Action space.** Everything at once, in a single shot: one of 13 tokens for each of the 16x16 pixels, and 64 rules,
+  each a 3x3 pattern before and a 3x3 pattern after (18 tokens per rule).
+- **Reward.** A sum of many terms. **Looks:** a weighted score of what the layout should look like (one output, inputs
+  near the truth values, neuron sizes, synapses beside neurons and so on), minus large penalties for too many or too
+  few of some pixels. **Function:** at each step up to 5 for truth values at the output, where a wrong one counts
+  half, and 10 when all four cases turn right in the same step. Small extras for signals that move to the right and
+  for layouts that change little between episodes.
+- **Vocabulary.** 13 tokens: `IGNORE`, `EMPTY`, `TRUE`, `FALSE`, `INTERMEDIATE_TRUTH_VALUE`, `INPUT_NEURON`,
+  `HIDDEN_NEURON_1` to `4` (only the first may appear in the grid by default), `SYNAPSE`, `OUTPUT_NEURON`,
+  `VERTICAL_BOUNDARY`. `IGNORE` is an ordinary token here, not a wildcard.
+- **Hardcoded.** The two truth values, in neighbouring pixels; 16 time steps; a bias towards empty pixels at the
+  start; a seven-stage curriculum that says which tokens are allowed and which looks are rewarded. Rules that create a
+  truth value or an output from nothing are removed.
+
+### 2. Evolved circuits
+
+- **Actor.** No neural network. An evolutionary search mutates circuits and keeps the best of each kind in an archive,
+  sorted by what their hidden neurons compute and how many cases are right.
+- **Action space.** Mutations: add, move, retype or remove a hidden neuron (at most 4); add, remove or re-route a
+  connection (at most 14); add, change, reorder or delete a rule (at most 20).
+- **Reward.** Right cases / 4, plus 0.3 x the share of tissue that signals reach, plus 0.25 for each hidden neuron
+  that XOR depends on (at most two count, and only once all four cases are right). Small costs for wiring, rules, idle
+  neurons and connections that could not be drawn.
+- **Vocabulary.** 11 of the tokens above, without `INTERMEDIATE_TRUTH_VALUE` and `VERTICAL_BOUNDARY`. `IGNORE` is now
+  a wildcard. Signals are the tokens `TRUE` and `FALSE` themselves.
+- **Hardcoded.** A router that draws each axon as a shortest path; 3x3 neurons that fire as one unit, once, after all
+  inputs have arrived; axons that only hear their own neuron; synapses that only copy; every neuron type a threshold
+  unit; inputs in the left half, output in the right third. Because neurons fired as units, this was not a true pixel
+  automaton.
+
+### 3. Evolved pixels and 3x3 rules
+
+- **Actor.** No neural network. The same kind of evolutionary search, now on the 16x16 grid itself and a list of
+  rules.
+- **Action space.** Mutations: paint or erase a synapse pixel, draw or erase a wire, add, move, recolour or erase a
+  block of neuron pixels, move input pixels; add, change, reorder or delete a rule (at most 32, each with all its
+  rotations and reflections).
+- **Reward.** Right cases / 4, plus 0.3 x the share of tissue that signals reach, plus 0.3 once any wire or output
+  pixel holds XOR, plus 0.25 for each hidden neuron that is needed and combines signals (at most two). Small costs for
+  unneeded neurons, pixels, rules and signals that run backwards.
+- **Vocabulary.** The same 11 tokens as in 2. A pixel that receives a truth value keeps it, so `TRUE` and `FALSE`
+  spread over the tissue.
+- **Hardcoded.** The two truth values, in neighbouring pixels with input pixels around them; hidden neurons as solid
+  blocks of at least 3x3 that do not touch; one output pixel in the right quarter. A rule changes one pixel; inputs
+  and synapses may only copy; hidden and output pixels must act as threshold functions.
+
+### 4. Evolved particles
+
+- **Actor.** No neural network. An evolutionary search with an archive sorted by the answers a grid gives, how often
+  its particles meet, and how many neurons it has.
+- **Action space.** Mutations: draw, erase, re-route or shift axon pixels, move the output, add, move, retype or erase
+  a hidden neuron; add, delete, reorder or change a rule (at most 24). A rule is one of six kinds: leave the input,
+  move, change type, merge, wait, read out.
+- **Reward.** Right cases / 4. For each case small amounts (up to 0.06 each) for particles that approach each other
+  and merge, and that approach and reach the output. Once all four cases are right, 0.25 for each hidden neuron that
+  XOR depends on (at most two), minus 0.05 for each other one. Small costs for pixels, rules and steps.
+- **Vocabulary.** 17 tokens: those of 1 without `INTERMEDIATE_TRUTH_VALUE`, plus `PARTICLE_1` to `4` and
+  `SYNAPSE_RECOVERING`, an axon pixel that a particle has just left. All four types of hidden neuron are used.
+- **Hardcoded.** The six kinds of rule, none of which can copy anything; the places of the two inputs, with a marker
+  pixel above each; the shape of a hidden neuron (4x4 without corners); axons one pixel wide, drawn as shortest paths;
+  output in the lower quarter; used axon pixels recover for one step.
+
+### 5. RL from a blank grid
+
+- **Actor.** One small network: 387 on/off inputs, one hidden layer of 64 units, 56 outputs for choices and one that
+  estimates the reward (28,602 weights). It sees the 5x5 pixels around its pen and the pen's place, or the situation
+  and the laws so far. Trained with PPO.
+- **Action space.** One choice at a time. **Pen:** move to one of 8 neighbours, put a hidden neuron on one of 8 sides
+  (then pick one of 4 types), or make this pixel the output. **Laws**, asked for only when a situation comes up: which
+  particle a truth value becomes, what happens at the output, when two particles meet and beside a neuron, whether to
+  move on, and which way to turn at a fork.
+- **Reward.** Right cases / 4, given once at the end. Nothing else is rewarded, apart from PPO's usual small bonus for
+  staying random.
+- **Vocabulary.** The same 17 tokens as in 4.
+- **Hardcoded.** The physics and limits of 4. The pen starts at each input in turn, so axons are always connected
+  lines; hidden neurons (at most 4) come ready-made and always beside an axon; the order of the rules is fixed.
+
+### 6. RL perceptron
+
+- **Actor.** One small network: 469 on/off inputs, one hidden layer of 64 units, 73 outputs for choices and one that
+  estimates the reward (34,955 weights). It sees the pixels around the growing tip, where the neurons are, what is
+  connected so far, and the laws. Trained with PPO, and again on some of its 128 best episodes.
+- **Action space.** One choice at a time. **Neurons:** row, column and one of 3 types for each. **Axons:** the side
+  they leave from, then a move to one of 8 neighbours, a branch, or the output; at each contact, exciting or
+  inhibiting. **Laws:** which particle TRUE and FALSE become, a threshold of 0, 1 or 2 for each neuron type, and how
+  the output is read.
+- **Reward.** Three parts, given once at the end: neurons that have an input and an output, hidden neurons that tell
+  different things, and right answers. The weights are 0.5, 0.3 and 0.2 with strict layers and 0.2, 0.5 and 0.3 in the
+  relaxed version. For right answers, four cases count 1 (half if a neuron is unconnected), three count 0.1 (strict)
+  or 0.25 (relaxed), two or fewer count 0.
+- **Vocabulary.** 26 tokens. New are `NUCLEUS`, `EXCITING`, `INHIBITING` and `HILLOCK`, each in three states: empty,
+  holding an excited particle, holding a quiet one. Only two particles (excited, quiet) and three neuron types remain.
+- **Hardcoded.** Exactly four hidden neurons and one output neuron, stamped as ready-made 3x3 bodies at least 6 pixels
+  apart; neurons that wait for all inputs and fire on a threshold; copying only where an axon forks; at most 4
+  branches, and those that lead nowhere are removed; no direct link from an input to the output neuron; the input
+  places; output in the lower quarter. With strict layers, also which layer may connect to which.
+
+### 7. RL that paints every pixel
+
+- **Actor.** One network: 1,271 on/off inputs, one hidden layer of 64 units plus direct links from inputs to outputs,
+  86 outputs for choices and one that estimates the reward (197,553 weights). It sees the 5x5 pixels around its pen
+  and the signals they carry, where the nuclei are, the direction of the nearest synapse that still waits and of the
+  output, its progress, and the laws. Trained with PPO.
+- **Action space.** One choice at a time, for 300 moves of a pen. **Paint** the pixel under the pen with one of 10
+  kinds of pixel, or leave it. **Move** to one of 8 neighbours, stay, or jump to any row and column. **Laws:** the
+  same seven as in 6.
+- **Reward.** After each painted pixel, the change in a score. The score adds up **shape** (complete neurons, set
+  apart, thin axons), **wiring** (neurons that hear two different things and have an axon), **function** (two neurons
+  that combine A and B in ways that XOR can be made from, a third that hears both, a neuron that computes XOR) and
+  **the answer** at the output (1 for three right cases, 20 for four). All weights are in `Rewards` in
+  `backend/neural/painter.py`.
+- **Vocabulary.** The 26 tokens of 6. The pen has ten: `EMPTY`, three types of neuron body, `NUCLEUS`, `EXCITING`,
+  `INHIBITING`, `HILLOCK`, `SYNAPSE` (axon) and the input marker.
+- **Hardcoded.** Three pixels: the two inputs and the output. Also the physics of 6 and the size of the grid (24x24).
+  No neuron or axon is ever drawn for the network, but the rewards describe much of the design, including how many
+  neurons there should be (five).
+
+This describes the version on `main`. Later runs, not merged yet, choose the laws after painting, allow six neurons
+and use corrected rewards.
 
 ## REINFORCE trainer
 
