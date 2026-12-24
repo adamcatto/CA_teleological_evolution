@@ -83,7 +83,10 @@ function player(root, net) {
   new IntersectionObserver(e => { seen = e.at(-1).isIntersecting; tick(); }).observe(root);   // runs only while visible
   show(); tick();
 }
-player($('#watch'), false); player($('#watchnet'), true);
+DATA.paint.runs.forEach((d, i) => {
+  const b = make($('#watchpaint .seg'), 'button'); b.textContent = `Grid ${d.s.toUpperCase()}`; b.dataset.run = `painted${d.s}`; b.setAttribute('aria-pressed', !i);
+});
+player($('#watchpaint'), true); player($('#watch'), false); player($('#watchnet'), true);
 
 // ---- evolved solutions
 const KIND = {content: 'the answer is in what the merged particle is', place: 'the answer is in where or when the particles meet'};
@@ -151,6 +154,24 @@ const third = Math.floor(LOG.length / 3), late = Math.floor(2 * LOG.length / 3),
 for (const name of ['strict', 'relaxed']) {
   DATA.net[name].first.forEach(d => stage($(`#${name}`), `Step ${d.e}`, d.c, d.g, true));
   DATA.net[name].runs.forEach(d => stage($(`#${name}`), `Run ${d.s}, step ${k(d.e)}`, 4, d.g, true));
+}
+
+{
+  const {first, runs, way} = DATA.paint;
+  first.forEach(d => stage($('#paintstages'), `Grid ${d.e}`, d.c, d.g, true));
+  runs.forEach(d => stage($('#paintstages'), `Grid ${d.s.toUpperCase()}, trained`, 4, d.g, true));
+
+  // the grids of one run, in the order in which they were painted
+  const range = $('#way input');
+  range.max = way.length - 1;
+  const refresh = stepper(range, 'learning step');
+  range.oninput = () => {
+    const d = way[range.value], text = `Grid number ${d.e.toLocaleString('en-US')}`;
+    paint($('#waygrid'), d.g, null, true);
+    $('#waytext').innerHTML = `<b>${text}</b><br>This grid: ${d.c} of 4 cases right<br>Complete neurons, average: ${d.n.toFixed(1)} of 6<br>Grids that compute XOR: ${d.x.toFixed(1)}%`;
+    range.setAttribute('aria-valuetext', text); refresh();
+  };
+  range.oninput();
 }
 
 // ---- the page as a run: a particle goes down the axon as you scroll, and the output is read at the end

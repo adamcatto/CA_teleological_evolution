@@ -19,10 +19,29 @@
 
 <section id="painted">
   <h2>From a blank grid, pixel by pixel</h2>
-  <p>In our newest version only three pixels are fixed: the two inputs and the output. An untrained neural network paints everything else with a pen, one pixel at a time, and chooses the laws. After training, what it paints is a working circuit of five neurons that computes XOR.</p>
-  <figure><img src="images/painter-steps.png" width="1272" height="668" alt="Eight grids. Top row: random pixels. Bottom row: five neurons joined by axons from the inputs to the output."><figcaption>Top row: the first four grids that an untrained network paints. Bottom row: learned grids that compute XOR. These four come from one line of training whose rewards were adjusted on the way, so they look alike. Separate runs from a blank start are in progress.</figcaption></figure>
-  <figure><img src="images/painter.gif" width="594" height="632" loading="lazy" alt="Animation of a painted grid on the four input cases. The output is true, true, false, false."><figcaption>One of them running on all four input cases, with the same grid and the same laws. White is an excited particle, light blue a quiet one. The answers may arrive at different times.</figcaption></figure>
-  <p>What each kind of pixel does to its neighbours is given, and so are the rewards on the way. These describe what such a circuit looks like: complete neurons, thin axons, neurons that hear two different things. The network is never handed a finished neuron or an axon.</p>
+  <p>In our newest version only three pixels are fixed: the two inputs and the output. An untrained neural network paints everything else with a pen, one pixel at a time, and then chooses the laws. After training, what it paints is a working circuit of neurons that computes XOR.</p>
+  <div id="watchpaint" role="group" aria-label="Animation of painted grids">
+    <div class="bar">
+      <div class="seg" role="group" aria-label="Which run"></div>
+      <button class="play">Pause</button>
+      <label class="scrub"><span class="sr">Time step</span><input type="range" min="0" value="0"></label>
+      <output></output>
+    </div>
+    <div class="cases"></div>
+    <ul class="key" aria-label="Colours">
+      <li><i style="background:#4060ff"></i>true</li><li><i style="background:#ff3c3c"></i>false</li><li><i style="background:#3e7d23"></i>axon</li><li><i style="background:#fff"></i>excited</li><li><i style="background:#00e1ff"></i>quiet</li><li><i style="background:linear-gradient(90deg,#b02626 33%,#961e3e 33% 66%,#a84216 66%)"></i>neuron, three types</li><li><i style="background:#78d250"></i>exciting synapse</li><li><i style="background:#ff8c28"></i>inhibiting synapse</li><li><i style="background:#fff028"></i>output</li>
+    </ul>
+    <p class="cap">The same grid and the same laws on all four input cases. The answers may arrive at different times.</p>
+  </div>
+  <h3>Step through the learning</h3>
+  <div class="learn way" id="way">
+    <div><div class="bar"><label class="scrub"><span class="sr">Learning step</span><input type="range" min="0" value="0"></label></div><p id="waytext" aria-live="polite"></p></div>
+    <canvas id="waygrid" role="img" aria-label="Grid painted at this point of the learning"></canvas>
+  </div>
+  <p class="cap">Every position shows the initial grid that the network painted at that point of one run. These are ordinary grids, not the best ones.</p>
+  <figure><div class="stages" id="paintstages"></div><figcaption>Top row: the first four grids, painted by an untrained network. Bottom row: four grids that the network painted after training, as different from each other as we could find.</figcaption></figure>
+  <p>One of four learning runs got there, after 136,000 grids. Of 1,000 grids that this network then paints, 968 are wired so that they solve XOR, and all 100 of them that we ran did. The other three runs got stuck one step before, with at most three of four cases right.</p>
+  <p>What each kind of pixel does to its neighbours is given, and so are the rewards on the way. These describe what such a circuit looks like: complete neurons, thin axons, neurons that hear two signals they can combine. They took several attempts to get right. The network is never handed a finished neuron or an axon.</p>
 </section>
 
 <section id="watch" aria-label="Animation of two solutions">

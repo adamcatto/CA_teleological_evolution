@@ -7,7 +7,12 @@ S=sorted((r for r in load('default') if r['solved']),key=lambda r:r['seed'])
 def start(g): g=np.array(g).reshape(N,N).copy(); g[2,6]=g[2,17]=0; return enc(g)      # input places without a value
 from backend.neural.perceptron_solution import check, cases_of as net_cases
 P=load('perceptron_example'); netfilm=lambda k:film([net_cases(f,N) for f in check(P[k]['runs'][0]['solution'],4)[0].history])
-D=dict(n=N,strict=netfilm('strict'),relaxed=netfilm('relaxed'),
+from backend.neural import painter as Q; from backend.neural.painter_solution import check as paint_check
+B=load('painter'); BR=B['shown']; W=next(r for r in B['runs'] if r['seed']==BR[0]['seed']); names=[str(r['seed']) if len({q['seed'] for q in BR})>1 else 'abcd'[i] for i,r in enumerate(BR)]; log=[(e,f[Q.FORMED],100*t[4]/t.sum()) for e,f,t in W['log']]; log={e:v for e,*v in log}
+painted={f"painted{s}":film([net_cases(f,N) for f in paint_check(*r['solution'],examine=False)[0].history]) for s,r in zip(names,BR)}
+D=dict(n=N,**painted,paint=dict(first=[dict(e=e,c=c,g=start(g)) for e,c,g in B['first']],runs=[dict(s=s,e=r['episodes'],g=start(r['solution'][0])) for s,r in zip(names,BR)],
+        way=[dict(e=e,c=c,g=start(g),n=round(float(log[e][0]),2),x=round(float(log[e][1]),1)) for e,g,_,c in W['way']]),
+    strict=netfilm('strict'),relaxed=netfilm('relaxed'),
     net={k:dict(first=[dict(e=e,c=c,g=start(g)) for e,c,g in v['first']],runs=[dict(s=r['seed'],e=r['episodes'],g=start(r['solution'][0])) for r in v['runs']]) for k,v in P.items()},
     evolved=film(a['fr']),learned=film([cases_of(f,N) for f in ex['frames']]),
     first=[dict(e=e,c=c,g=start(g)) for e,c,g in ex['first']],

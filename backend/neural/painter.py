@@ -2,9 +2,9 @@
 A network that paints a whole grid, pixel by pixel, until it holds a perceptron that computes XOR (numba).
 
 Nothing is stamped or routed for it, unlike in ``perceptron.py``. The grid is blank except for three fixed pixels: the
-two inputs and the output. The network first chooses the laws. Then it has a pen and a number of moves. In each move it
-paints the pixel under the pen with any of ten kinds of pixel, or leaves it, and then moves the pen to a neighbouring
-pixel or makes it jump anywhere. The four input cases run on the same finished grid with the same laws.
+two inputs and the output. The network has a pen and a number of moves. In each move it paints the pixel under the pen with
+any of ten kinds of pixel, or leaves it, and then moves the pen to a neighbouring pixel or makes it jump anywhere. In the
+end it chooses the laws. The four input cases run on the same finished grid with the same laws.
 
 What a pixel does to its neighbours is the physics of ``perceptron.py`` (``next_state``): each looks only at its 3 x 3
 window. A nucleus with synapses and a hillock around it works as a neuron wherever it was painted, and a grid without
@@ -13,10 +13,11 @@ them does nothing.
 Rewards. A random grid is never near XOR, so the network is paid for steps on the way (``Rewards``): after each painted
 pixel it gets the change of a score, which is made of
   * shape: a nucleus with a complete ring, neurons at a distance from each other, no stray pixels, thin axons
-  * wiring: neurons that hear something, that hear two different things, that have an axon; and, as long as something is
+  * wiring: neurons that hear something, that hear two things they can combine, that have an axon; and, as long as something is
     missing, how near the next axon is to where it is needed
   * function: neurons that combine A and B, in two ways from which XOR can be made, both heard by one neuron
   * the answer at the output pixel
+As long as laws are open, the score is the one with the best laws for the grid, so choosing a law can only keep it or lower it.
 This is a good deal of advice about what a perceptron looks like. It is all in the reward and none of it in the moves.
 
 The score comes from reading the wiring off the grid (``read``), which is fast. Every reported grid is also run in the
@@ -36,7 +37,7 @@ from .painter_net import CHUNKS, MOST_OPTIONS, WIDTH, adam, forward, gradient, n
 
 N = 24
 OUTPUT = (21, 12)
-NEURONS = 5                                 # that the reward asks for
+NEURONS = 6                                 # that the reward asks for
 PALETTE = np.array([P.EMPTY, P.BODY, P.BODY + 1, P.BODY + 2, P.NUCLEUS, P.EXC, P.INH, P.HILL, P.AXON, P.INPUT], dtype=np.int8)
 KEEP = len(PALETTE)                         # option that leaves the pixel as it is
 LAWS = P.LAWS
@@ -63,26 +64,30 @@ F_OUTPUT = F_NEAREST + 50
 F_USEFUL = F_OUTPUT + 50
 F_STATE = F_USEFUL + 50
 F_TARGET = F_STATE + 40
-F_LAWS = F_TARGET + N + 1
-FEATURES = F_LAWS + 3 * LAWS
+F_LAWS = F_TARGET + N
+F_TYPES = F_LAWS + 3 * LAWS
+F_WIRES = F_TYPES + 3 * NEURONS
+F_ANSWER = F_WIRES + 2 * NEURONS * (3 + NEURONS)
+FEATURES = F_ANSWER + NEURONS + 2
 SHAPE = (FEATURES, OUTPUTS)
-ACTIVE = 80                                 # most features that are on at the same time
-LONGEST = 1000                              # most decisions in an episode
+ACTIVE = 100                                 # most features that are on at the same time
+LONGEST = 1210                              # most decisions in an episode
 
 # What a neuron says depends on: only A, only B, both, nothing
 ONLY_A, ONLY_B, BOTH, NOTHING = range(4)
 MOST_NUCLEI = 64
-CASE_HAS_A, CASE_HAS_B, XOR = np.array([1, 0, 1, 0]), np.array([0, 1, 1, 0]), np.array([1, 1, 0, 0])
-XOR_CODE, SAME_CODE = 12, 3                 # answers in the four cases as bits: 1100 and 0011
+OPEN = 2 + NEURONS                          # in ``wires``: a synapse that nothing useful reaches
+# What is said in the four cases (TF, FT, TT, FF), as bits: excited = 1
+IS_A, IS_B, XOR, SAME, ALWAYS = 10, 6, 12, 3, 15
 
 
 class Rewards(NamedTuple):
     """Weights in the score."""
     marker: float = 0.5                     # input marker above an input: without it the input stays where it is
-    fed: float = 5.0                        # a neuron that hears two different things and nothing that never comes
+    fed: float = 5.0                        # a neuron that hears two things it can combine, and nothing that never comes
     dead: float = 1.0                       # taken away for a synapse at which nothing arrives
     axon: float = 1.0                       # a neuron with an axon of its own, at least 4 pixels long
-    combines: float = 4.4                   # a neuron that depends on A and on B; paid for two different ones
+    combines: float = 4.4                   # a neuron that depends on A and on B; a second one counts only with ``pair``
     distinct: float = 1.0                   # each different thing that is said
     three: float = 1.0                      # the best neuron is right in 3 cases (up to swapping TRUE and FALSE)
     pair: float = 8.0                       # two neurons from which one more could make XOR
@@ -99,8 +104,11 @@ class Reading(NamedTuple):
     source: np.ndarray                      # of each axon: 0 A, 1 B, 2 + j neuron j, -1 nothing, -2 several
     fired: np.ndarray                       # by source: it sends something
     kinds: np.ndarray                       # by source: ONLY_A ... NOTHING
+    says: np.ndarray                        # by source: what it says in the four cases, as bits, or -1
     want: np.ndarray                        # synapses that wait: 4 + neuron + 100 * (1 + the source it already hears)
     shape: np.ndarray                       # shape score of each pixel
+    wires: np.ndarray                       # of the first neurons: [neuron, source (or OPEN), inhibiting] = there is a synapse
+    types: np.ndarray                       # and their types, -1 if there are fewer
 
 
 # Numbers about a grid
@@ -109,9 +117,12 @@ FACTS = 14
 RIGHT_IF_FED = 5                            # RIGHT: all four, if it were not for a synapse that waits
 
 
+@njit(cache=True)
 def new_reading():
     return Reading(np.zeros((N, N), dtype=np.int64), np.zeros(N * N + 1, dtype=np.int64), np.zeros(MOST_NUCLEI + 2, dtype=np.bool_),
-                   np.zeros(MOST_NUCLEI + 2, dtype=np.int64), np.zeros((N, N), dtype=np.int64), np.zeros((N, N), dtype=np.float32))
+                   np.zeros(MOST_NUCLEI + 2, dtype=np.int64), np.zeros(MOST_NUCLEI + 2, dtype=np.int64),
+                   np.zeros((N, N), dtype=np.int64), np.zeros((N, N), dtype=np.float32),
+                   np.zeros((NEURONS, OPEN + 1, 2), dtype=np.bool_), np.zeros(NEURONS, dtype=np.int64))
 
 
 # ------------------------------------------------------------------------------------ score
@@ -218,18 +229,143 @@ def _distance(lab, source, wanted, y, x):
 
 
 @njit(cache=True)
-def _code(answers):
-    return answers[0] * 8 + answers[1] * 4 + answers[2] * 2 + answers[3]
+def _right(code):
+    """In how many cases this agrees with XOR."""
+    same = ALWAYS - (code ^ XOR)
+    return (same & 1) + (same >> 1 & 1) + (same >> 2 & 1) + (same >> 3 & 1)
+
+
+@njit(cache=True)
+def _translate(code, if_true, if_false):
+    """What becomes of a signal under two laws, each 0 = excited or TRUE, 1 = quiet or FALSE."""
+    return (code if if_true == 0 else 0) | (ALWAYS - code if if_false == 0 else 0)
+
+
+@njit(cache=True)
+def _makes_xor(f, g):
+    """One more neuron that hears f and g can make XOR or its opposite."""
+    for code in (f | g, f & (ALWAYS - g), g & (ALWAYS - f), f & g):
+        if code == XOR or code == SAME:
+            return True
+    return False
+
+
+@njit(cache=True)
+def _speak(laws, turns, heard, synapses, source, kind, fired, says):
+    """What every source says, for neurons that fire in the order ``turns``."""
+    says[0], says[1] = _translate(IS_A, laws[0], laws[1]), _translate(IS_B, laws[0], laws[1])
+    for j in turns:
+        once = twice = veto = 0
+        for s in range(heard[j]):
+            l = synapses[j, s, 0]
+            if l <= 0 or source[l] < 0 or not fired[source[l]] or says[source[l]] < 0:
+                continue
+            code = says[source[l]]
+            if synapses[j, s, 1] > 0:
+                twice |= once & code
+                once |= code
+            else:
+                veto |= code
+        threshold = laws[P.L_THRESHOLD + kind[j]]
+        says[2 + j] = (ALWAYS if threshold == 0 else once if threshold == 1 else twice) & (ALWAYS - veto)
+
+
+@njit(cache=True)
+def _function(says, count, w, codes, who):
+    """Score for what the neurons compute: (score, different things said, neurons combining, best, best neuron, pair)."""
+    said = 0
+    distinct, combine, best, best_neuron = 0, 0, 0, -1
+    for j in range(count):
+        code = says[2 + j]
+        if code < 0:
+            continue
+        right = max(_right(code), 4 - _right(code))         # the output may read it the other way round
+        if right >= best:
+            best, best_neuron = right, j
+        if code == 0 or code == ALWAYS or said >> code & 1:
+            continue
+        said |= 1 << code
+        distinct += 1
+        if _kind(code) == BOTH and right < 4:
+            codes[combine], who[combine] = code, j
+            combine += 1
+    pair = False
+    for a in range(combine):
+        for b in range(a):
+            pair |= _makes_xor(codes[a], codes[b])
+    parts = 3 if best == 4 else 2 if pair else min(combine, 1)
+    score = w.combines * parts + w.distinct * distinct
+    if best == 3:
+        score += w.three + w.pair * pair
+    elif best == 4:
+        score += w.pair + w.xor
+    return score, distinct, combine, parts, best, best_neuron, pair
+
+
+@njit(cache=True)
+def _kind(code):
+    tf, ft, tt, ff = code >> 3 & 1, code >> 2 & 1, code >> 1 & 1, code & 1
+    by_a, by_b = tf != ff or ft != tt, tf != tt or ft != ff
+    return BOTH if by_a and by_b else ONLY_A if by_a else ONLY_B if by_b else NOTHING
+
+
+@njit(cache=True)
+def _adds(first, other):
+    """A neuron gains by hearing these two: from them it can say something new, or XOR if each depends on A and B."""
+    if first < 0 or other < 0:
+        return False
+    a, b = _kind(first), _kind(other)
+    if a == NOTHING or b == NOTHING:
+        return False
+    return _makes_xor(first, other) if a == BOTH and b == BOTH else a != b
+
+
+@njit(cache=True)
+def _complete(laws, turns, heard, synapses, source, kind, fired, says, count, output, w):
+    """Fill open laws (-1) in the way that is best for this wiring. ``output``: the source that the output hears or -1."""
+    codes, who = np.empty(NEURONS, dtype=np.int64), np.empty(NEURONS, dtype=np.int64)
+    best, best_score, try_ = laws.copy(), -1.0, laws.copy()
+    options = [SIZES[LAW + i] if laws[i] < 0 else 1 for i in range(LAWS)]
+    used = np.zeros(P.TYPES, dtype=np.bool_)
+    for j in turns:
+        used[kind[j]] = True
+    for i in range(P.TYPES):
+        if not used[i]:                                     # makes no difference
+            options[P.L_THRESHOLD + i] = 1
+    if output < 0:
+        options[P.L_READ] = options[P.L_READ + 1] = 1
+    total = 1
+    for o in options:
+        total *= o
+    for number in range(total):
+        rest = number
+        for i in range(LAWS):
+            if laws[i] < 0:
+                try_[i] = rest % options[i]
+                if i == 1 or i == P.L_READ + 1:
+                    try_[i] = 1 - try_[i]                   # begin with TRUE = excited, FALSE = quiet
+                elif i >= P.L_THRESHOLD and i < P.L_READ:
+                    try_[i] = (1 + try_[i]) % 3             # and with a threshold of 1
+            rest //= options[i]
+        _speak(try_, turns, heard, synapses, source, kind, fired, says)
+        score = _function(says, count, w, codes, who)[0]
+        if output >= 0:
+            right = _right(_translate(says[output], try_[P.L_READ], try_[P.L_READ + 1]))
+            score += w.right_3 if right == 3 else w.right_4 if right == 4 else 0.0
+        if score > best_score + 1e-9:
+            best_score = score
+            best[:] = try_
+    return best
 
 
 @njit(cache=True)
 def read(grid, laws, w, reading, facts):
     """
-    The score of a grid with its laws, for the weights ``w``. An axon carries a signal if exactly one source feeds it.
+    The score of a grid with its laws, for the weights ``w``. Laws of -1 are open. An axon carries a signal if exactly one source feeds it.
     Neurons then fire one after the other. A neuron with a synapse that nothing reaches is blocked for good; for the
     rewards it is taken to fire without that synapse (``BLOCKED`` counts these).
     """
-    lab, source, fired, kinds, want, shape = reading
+    lab, source, fired, kinds, says, want, shape, wires, types = reading
     r, ca, cb = seed_cells(N)
     _shape(grid, shape)
     want[:] = 0
@@ -289,15 +425,13 @@ def read(grid, laws, w, reading, facts):
                     heard[j] += 1
         good[j] &= heard[j] > 0 and hillocks > 0
 
-    # what each source says in the four cases: 1 excited, 0 quiet
-    says = np.full((count + 2, 4), -1)
-    for c in range(4):
-        says[0, c], says[1, c] = 1 - laws[0 if CASE_HAS_A[c] else 1], 1 - laws[0 if CASE_HAS_B[c] else 1]
+    # who fires, in which order. This does not depend on the laws
     fired[:] = False
     fired[0], fired[1] = has_a, has_b
     blocked = np.zeros(MOST_NUCLEI, dtype=np.bool_)
     order = np.full(MOST_NUCLEI + 2, 999)
     order[0] = order[1] = 0
+    turns = np.empty(count, dtype=np.int64)
     clock, more, lenient = 0, True, False
     while more or not lenient:                              # lenient: nothing else can fire, so let one that is blocked
         lenient = not more
@@ -312,33 +446,41 @@ def read(grid, laws, w, reading, facts):
             if arrived < heard[j] and not (lenient and arrived):
                 continue
             blocked[j] = arrived < heard[j]
+            turns[clock] = j
             clock += 1
             order[2 + j] = clock
-            for c in range(4):
-                excited = vetoes = 0
-                for s in range(heard[j]):
-                    l = synapses[j, s, 0]
-                    if l <= 0 or source[l] < 0 or not fired[source[l]]:
-                        continue
-                    if synapses[j, s, 1] > 0:
-                        excited += says[source[l], c]
-                    else:
-                        vetoes += says[source[l], c]
-                says[2 + j, c] = 1 if excited >= laws[P.L_THRESHOLD + kind[j]] and vetoes == 0 else 0
             fired[2 + j] = more = True
             if lenient:
                 break
+    turns = turns[:clock]
+    axon = 0
+    for y in range(OUTPUT[0] - 1, OUTPUT[0] + 2):
+        for x in range(OUTPUT[1] - 1, OUTPUT[1] + 2):
+            l = lab[y, x]
+            if l:
+                axon = l if axon == 0 or axon == l else -1
+    output = source[axon] if axon > 0 and source[axon] >= 2 and fired[source[axon]] else -1
+
+    # what each source says
+    says[:] = -1
+    if laws.min() < 0:
+        laws = _complete(laws, turns, heard, synapses, source, kind, fired, says, min(count, NEURONS), output, w)
+        says[:] = -1
+    _speak(laws, turns, heard, synapses, source, kind, fired, says)
     kinds[0], kinds[1] = ONLY_A, ONLY_B
-    for j in range(count):
-        if fired[2 + j]:
-            v = says[2 + j]
-            by_a, by_b = v[0] != v[3] or v[1] != v[2], v[0] != v[2] or v[1] != v[3]
-            kinds[2 + j] = BOTH if by_a and by_b else ONLY_A if by_a else ONLY_B if by_b else NOTHING
+    for j in turns:
+        kinds[2 + j] = _kind(says[2 + j])
 
     # wiring score
     fed, dead, own_axon, working = 0.0, 0, 0.0, 0
     first_five = min(count, NEURONS)
+    wires[:] = False
+    types[:] = -1
     for j in range(first_five):
+        types[j] = kind[j]
+        for s in range(heard[j]):
+            l = synapses[j, s, 0]
+            wires[j, source[l] if l > 0 and 0 <= source[l] < OPEN else OPEN, int(synapses[j, s, 1] < 0)] = True
         if good[j]:
             first, other, waiting = -1, -1, 0
             for s in range(heard[j]):
@@ -349,7 +491,7 @@ def read(grid, laws, w, reading, facts):
                 q = source[l]
                 if first < 0 or kinds[first] == NOTHING:
                     first = q
-                elif q != first and kinds[q] != NOTHING and (kinds[q] != kinds[first] or kinds[first] == BOTH):
+                elif q != first and _adds(says[first], says[q]):
                     other = q
             near = 99
             if other < 0:                                   # how near is something new to a synapse that waits
@@ -365,7 +507,7 @@ def read(grid, laws, w, reading, facts):
                                 continue
                             q = source[lab[y, x]]
                             if q >= 0 and q != 2 + j and q != first and fired[q] and kinds[q] != NOTHING \
-                                    and (first < 0 or kinds[q] != kinds[first] or kinds[first] == BOTH):
+                                    and (first < 0 or _adds(says[first], says[q])):
                                 near = min(near, max(abs(y - sy), abs(x - sx)))
             part = 0.0 if near == 99 else 0.7 * (1 - near / N)
             fed += 0.25 * (1.0 if first >= 0 else part) + 0.55 * (1.0 if other >= 0 else part if first >= 0 else 0.0)
@@ -380,35 +522,13 @@ def read(grid, laws, w, reading, facts):
             working += 1
 
     # function score
-    said = np.zeros(16, dtype=np.bool_)
     codes, who = np.zeros(NEURONS, dtype=np.int64), np.zeros(NEURONS, dtype=np.int64)
-    distinct, combine, best, best_neuron = 0, 0, 0, -1
-    for j in range(first_five):
-        if not fired[2 + j]:
-            continue
-        code = _code(says[2 + j])
-        right = 0
-        for c in range(4):
-            right += says[2 + j, c] == XOR[c]
-        right = max(right, 4 - right)                       # the output may read it the other way round
-        if right >= best:
-            best, best_neuron = right, j
-        if code == 0 or code == 15 or said[code]:
-            continue
-        said[code] = True
-        distinct += 1
-        if kinds[2 + j] == BOTH and code != XOR_CODE and code != SAME_CODE:
-            codes[combine], who[combine] = code, j
-            combine += 1
-    pair, join = False, 0.0
+    function, distinct, combine, parts, best, best_neuron, pair = _function(says, first_five, w, codes, who)
+    join = 0.0
     for a in range(combine):
-        for b in range(combine):
-            hit = False
-            for code in (codes[a] | codes[b], codes[a] & (15 - codes[b]), codes[a] & codes[b]):
-                hit |= code == XOR_CODE or code == SAME_CODE
-            if not hit:
+        for b in range(a):
+            if not _makes_xor(codes[a], codes[b]):
                 continue
-            pair = True
             for j in range(first_five):                     # how near is a neuron to hearing these two and nothing else
                 if j == who[a] or j == who[b] or not good[j]:
                     continue
@@ -431,27 +551,16 @@ def read(grid, laws, w, reading, facts):
         join = 1.0
 
     # the output pixel
-    axon, right, reach = 0, 0, 0.0
-    for y in range(OUTPUT[0] - 1, OUTPUT[0] + 2):
-        for x in range(OUTPUT[1] - 1, OUTPUT[1] + 2):
-            l = lab[y, x]
-            if l:
-                axon = l if axon == 0 or axon == l else -1
-    if axon > 0 and source[axon] >= 2 and fired[source[axon]]:
+    right, reach = 0, 0.0
+    if output >= 0:
         reach = 1.0
-        for c in range(4):
-            right += 1 - laws[P.L_READ + 1 - says[source[axon], c]] == XOR[c]
+        right = _right(_translate(says[output], laws[P.L_READ], laws[P.L_READ + 1]))
     elif best_neuron >= 0:
         reach = 0.7 * (1 - min(_distance(lab, source, 2 + best_neuron, OUTPUT[0], OUTPUT[1]), N) / N)
     stuck = blocked[:count].sum()
 
-    combine = min(combine, 2) + (best == 4)
     score = shape.sum() + w.marker * (int(has_a) + int(has_b)) + w.fed * fed - w.dead * dead + w.axon * own_axon \
-        + w.combines * combine + w.distinct * distinct + w.join * join + w.reach * reach
-    if best == 3:
-        score += w.three + w.pair * pair
-    elif best == 4:
-        score += w.pair + w.xor
+        + function + w.join * join + w.reach * reach
     if right == 3:
         score += w.right_3
     elif right == 4:
@@ -460,7 +569,7 @@ def read(grid, laws, w, reading, facts):
     facts[DISTINCT], facts[BEST], facts[REACH] = distinct, best, reach
     facts[RIGHT] = RIGHT_IF_FED if right == 4 and stuck else right
     facts[SCORE], facts[SHAPE_SCORE], facts[BLOCKED] = score, shape.sum(), stuck
-    facts[COMBINE], facts[PAIR], facts[JOIN], facts[AXONS] = combine, pair, join, own_axon
+    facts[COMBINE], facts[PAIR], facts[JOIN], facts[AXONS] = parts, pair, join, own_axon
     return score
 
 
@@ -483,12 +592,31 @@ def _see(head, y, x, codes, grid, reading, facts, last, row, left, laws, f):
     """
     What the network knows at a decision: the pixels around the pen and what they carry, the place of the pen and of
     the nuclei, the way to the nearest synapse that waits, to the nearest one that could use what the pixel under the pen
-    carries, and to the output; how far things have come; and the laws.
+    carries, and to the output; and how far things have come. When it chooses a law: how the neurons are wired, and the
+    laws so far.
     """
-    lab, source, fired, kinds, want, _ = reading
+    lab, source, fired, kinds, says, want, _, wires, types = reading
     f[0] = head
     m = 1
     if head >= LAW:
+        for i in range(head - LAW):
+            f[m] = F_LAWS + 3 * i + laws[i]
+            m += 1
+        for j in range(NEURONS):
+            if types[j] >= 0:
+                f[m] = F_TYPES + 3 * j + types[j]
+                m += 1
+            for q in range(OPEN + 1):
+                for sign in range(2):
+                    if wires[j, q, sign]:
+                        f[m] = F_WIRES + 2 * (j * (OPEN + 1) + q) + sign
+                        m += 1
+        for a in range(OUTPUT[0] - 1, OUTPUT[0] + 2):
+            for b in range(OUTPUT[1] - 1, OUTPUT[1] + 2):
+                q = source[lab[a, b]] if lab[a, b] else -1
+                if 2 <= q < OPEN:
+                    f[m] = F_ANSWER + q
+                    m += 1
         f[m] = -1
         return
     for i in range(5):
@@ -526,7 +654,7 @@ def _see(head, y, x, codes, grid, reading, facts, last, row, left, laws, f):
                     near, nearest = d, _towards(a - y, b - x)
                 hears, neuron = want[a, b] // 100 - 1, want[a, b] % 100 - 4
                 if carried >= 0 and d < near_useful and neuron + 2 != carried and (
-                        hears < 0 or kinds[hears] != kinds[carried] or (kinds[carried] == BOTH and hears != carried)):
+                        hears < 0 or (hears != carried and _adds(says[hears], says[carried]))):
                     near_useful, useful = d, _towards(a - y, b - x)
     f[m], f[m + 1], f[m + 2] = F_NEAREST + nearest, F_USEFUL + useful, F_OUTPUT + _towards(OUTPUT[0] - y, OUTPUT[1] - x)
     m += 3
@@ -538,9 +666,6 @@ def _see(head, y, x, codes, grid, reading, facts, last, row, left, laws, f):
     f[m + 5] = F_STATE + 30 + min(left // 50, 5)
     f[m + 6] = F_STATE + 36 + int(nuclei < NEURONS)
     m += 7
-    for i in range(LAWS):
-        f[m] = F_LAWS + 3 * i + laws[i]
-        m += 1
     if head == COLUMN:
         f[m] = F_TARGET + row
         m += 1
@@ -558,15 +683,17 @@ def paint(net, seed, moves, w, discount, trace, grid, laws, facts, buf, e, greed
     grid[OUTPUT[0], OUTPUT[1]] = P.OUT
     codes = np.zeros((N, N), dtype=np.int64)
     codes[r, ca] = codes[r, cb] = codes[OUTPUT[0], OUTPUT[1]] = FIXED
-    reading = Reading(np.zeros((N, N), dtype=np.int64), np.zeros(N * N + 1, dtype=np.int64), np.zeros(MOST_NUCLEI + 2, dtype=np.bool_),
-                      np.zeros(MOST_NUCLEI + 2, dtype=np.int64), np.zeros((N, N), dtype=np.int64),
-                      np.zeros((N, N), dtype=np.float32))
+    reading = new_reading()
     h, p = np.empty(WIDTH, dtype=np.float32), np.empty(MOST_OPTIONS, dtype=np.float32)
     rewards = np.zeros(LONGEST, dtype=np.float32)
     facts[:] = 0
     y, x = np.random.randint(1, N - 1), np.random.randint(1, N - 1)
-    head, last, row, left, score, m = LAW, 9, 0, moves, 0.0, 0
-    while m < LONGEST - 1 and not (head == PAINT and left == 0):
+    laws[:] = -1
+    score = read(grid, laws, w, reading, facts)
+    head, last, row, left, m = PAINT, 9, 0, moves, 0
+    while head < LAW + LAWS:
+        if head == PAINT and left == 0:
+            head = LAW
         _see(head, y, x, codes, grid, reading, facts, last, row, left, laws, seen[e, m])
         values[e, m] = forward(net, seen[e, m], START[head], SIZES[head], h, p)
         if greedy:
@@ -580,9 +707,9 @@ def paint(net, seed, moves, w, discount, trace, grid, laws, facts, buf, e, greed
         if head >= LAW:
             laws[head - LAW] = a
             head += 1
-            if head == LAW + LAWS:
-                head = PAINT
-                score = read(grid, laws, w, reading, facts)
+            new = read(grid, laws, w, reading, facts)
+            rewards[m] = new - score
+            score = new
         elif head == PAINT:
             left -= 1
             if a != KEEP and codes[y, x] != FIXED and codes[y, x] != a:
@@ -634,11 +761,11 @@ class PainterConfig:
     value_weight: float = 1.0
     entropy: float = 0.08                   # bonus for staying random, at first
     entropy_end: float = 0.02               # and later
-    explore: int = 500                      # updates before it goes down, within 100 updates
+    explore: int = 300                      # updates before it goes down, within 100 updates
     entropy_jump: float = 2.5               # times this for where the pen jumps to
     entropy_laws: float = 0.5               # and this for the laws
     target: float = 0.95                    # done when this share of the painted grids is right, five times in a row
-    max_episodes: int = 512_000
+    max_episodes: int = 256_000
     rewards: Rewards = field(default_factory=Rewards)
 
 
@@ -719,7 +846,7 @@ def train(cfg: PainterConfig, report: Optional[Callable[[Update], None]] = None)
         if streak == 5 or state.episodes >= cfg.max_episodes:
             break
         rows = np.concatenate([e * LONGEST + np.arange(m) for e, m in enumerate(buf[6])])
-        miss = (buf[5] - buf[4]).reshape(-1)[rows]
+        miss = buf[5].reshape(-1)[rows] - buf[4].reshape(-1)[rows]
         scale = np.float32(1 / (np.sqrt(np.mean(miss ** 2)) + 1e-3))
         late = max(0, update - cfg.explore)
         bonus = max(cfg.entropy_end, cfg.entropy - (cfg.entropy - cfg.entropy_end) * late / 100)
