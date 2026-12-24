@@ -433,6 +433,92 @@ no longer in the code; the links lead to the commits that hold them.
 
 **Result.** One of four runs solved XOR (seed 41), within 256,000 grids each. Sixteen runs with earlier rewards did not.
 
+## Neural/synaptic plasticity
+
+The animations further up show what happens *within* one trial: a grid is given, and particles run through it until nothing
+changes any more. The videos here show what happens *across* trials. Every frame is the beginning of another trial, an
+initial grid before anything has moved.
+
+**Why look at this.** In a brain, activity runs along connections within fractions of a second, while the connections
+themselves change slowly with experience. That slow change is called synaptic plasticity. Our methods have the same two time
+scales. Within a trial the wiring is fixed and only signals move. From trial to trial the wiring changes, because how earlier
+trials ended shapes which grid is tried next. This is also where the question of the project becomes visible: the end is
+fixed, and we can watch the beginnings being drawn towards it.
+
+It is an analogy. No grid rewires itself, and no pixel knows about earlier trials. The memory is outside the grid: in evolution
+it is the archive of grids that are mutated further, in reinforcement learning the weights of the network that draws the
+next grid.
+
+**What you see.** For each method we took one run that solves XOR and recorded every initial grid it tried.
+
+- *Left:* the initial grid of one trial, and how many of the four cases it gets right. The rules change from trial to
+  trial too, so the same grid can be right in one trial and wrong in another.
+- *Right:* the last 2,000 initial grids on top of each other. The more of them have something at a pixel, the brighter it
+  is. A connection that keeps coming back stands out, and one that is given up fades.
+- *Below:* the share of trials that solve XOR, over the whole run.
+
+The first trials come one by one. Then the video skips more and more of them, but the picture on the right always includes
+the skipped ones. It stops for two seconds at the first grid that solves XOR and ends with the grid that the run arrives
+at. The colours are those of the other pictures: inputs blue, axons green, output yellow, neurons mostly red or purple.
+
+| | seed | initial grids tried | first one that solves XOR |
+|---|---|---|---|
+| [Evolved circuits](docs/plasticity/circuits.mp4) | 3 | 159,282 | number 108,774 |
+| [Evolved pixels and 3x3 rules](docs/plasticity/pixels.mp4) | 0 | 204,500 | number 17,085 |
+| [Evolved particles](docs/plasticity/particles.mp4) | 211 | 88,300 | number 47,236 |
+| [RL from a blank grid](docs/plasticity/blank.mp4) | 0 | 167,936 | number 34,403 |
+| [RL perceptron, strict layers](docs/plasticity/strict.mp4) | 0 | 93,184 | number 57,226 |
+| [RL perceptron, relaxed](docs/plasticity/relaxed.mp4) | 0 | 98,304 | number 70,759 |
+| [RL that paints every pixel](docs/plasticity/painter.mp4) | 41 | 136,448 | number 129,991 |
+
+The GIFs are short versions. Click one for the full video (48 seconds), or watch them on the
+[website](https://adamcatto.github.io/CA_teleological_evolution/#plasticity).
+
+**Evolved circuits.** The right side stays a mixture of layouts until the first circuit works. Then its descendants
+take over.
+
+[![Initial grids of one run of this method, trial after trial](docs/plasticity/circuits.gif)](docs/plasticity/circuits.mp4)
+
+**Evolved pixels and 3x3 rules.** The first working grids come early but do not yet use two hidden neurons as asked.
+Later the search finds a layout that does, and spends the rest of the run removing pixels.
+
+[![Initial grids of one run of this method, trial after trial](docs/plasticity/pixels.gif)](docs/plasticity/pixels.mp4)
+
+**Evolved particles.** Many different layouts coexist until one solves XOR with two hidden neurons. From then on most
+trials are small variations of the best one.
+
+[![Initial grids of one run of this method, trial after trial](docs/plasticity/particles.gif)](docs/plasticity/particles.mp4)
+
+**RL from a blank grid.** Nothing is kept from one grid to the next. At first most drawings get stuck near input A. The
+axons then become fixed near the inputs, while the neurons further down stay blurred, as little depends on where they
+are.
+
+[![Initial grids of one run of this method, trial after trial](docs/plasticity/blank.gif)](docs/plasticity/blank.mp4)
+
+**RL perceptron, strict layers.** The two neurons of the first layer settle below the inputs long before anything works.
+The rest of the wiring becomes sharp only once XOR has been found.
+
+[![Initial grids of one run of this method, trial after trial](docs/plasticity/strict.gif)](docs/plasticity/strict.mp4)
+
+**RL perceptron, relaxed.** The same game without layers. The picture stays blurred for most of the run and then
+condenses quickly.
+
+[![Initial grids of one run of this method, trial after trial](docs/plasticity/relaxed.gif)](docs/plasticity/relaxed.mp4)
+
+**RL that paints every pixel.** From coloured noise to neurons, then axons, then a circuit that is right in three of
+four cases for a long time. Only the last part of the run solves XOR.
+
+[![Initial grids of one run of this method, trial after trial](docs/plasticity/painter.gif)](docs/plasticity/painter.mp4)
+
+REINFORCE (`train.py`) is missing because it never solved XOR.
+
+```bash
+pip install -r requirements-evolve.txt matplotlib pillow      # and ffmpeg
+python paper/plasticity/record.py                             # repeats the runs, a few minutes
+python paper/plasticity/record.py painter RUN/episodes.bin    # the painter's run, saved by paint.py --seed 41
+python paper/plasticity/render.py
+```
+
 ## REINFORCE trainer
 
 `train.py` is the earlier approach: generator networks trained with policy gradients and shaped rewards.
