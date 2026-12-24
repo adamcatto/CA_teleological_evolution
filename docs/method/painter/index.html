@@ -15,7 +15,7 @@
 <header>
   <p class="up"><a href="../../">Fix the end. Find the beginning.</a> Method 7 of 7</p>
   <h1>RL that paints every pixel</h1>
-  <p class="lede">Only three pixels are fixed: the two inputs and the output. A network paints everything else with a pen, one pixel at a time, and then chooses the laws. This is the version closest to &ldquo;from nothing&rdquo;, and the hardest: one of four runs got there.</p>
+  <p class="lede">Only three pixels are fixed: the two inputs and the output. A network paints all others with a pen, one pixel at a time, and then sets the laws. No neuron and no axon is ready-made. One of four runs solved XOR.</p>
 </header>
 
 <nav class="toc" aria-label="Contents">
@@ -25,14 +25,17 @@
 
 <section id="glance">
   <h2>At a glance</h2>
+  <p>This section summarises the method. The full explanation follows below: <a href="#why">the idea</a>, <a href="#works">state and laws</a>, <a href="#actions">actions</a>, <a href="#reward">reward</a>, <a href="#network">policy network</a>, <a href="#learning">learning rule</a>, <a href="#fixed">what is hardcoded</a> and <a href="#results">results</a>.</p>
+  <p>This method trains one neural network to paint a working circuit pixel by pixel. The network controls a pen on a blank 24×24 grid. In each of 300 rounds it first paints the pixel under the pen, or leaves it as it is, and then moves the pen. After the last round it sets seven laws that fix how signals start, when neurons fire and how the output is read. The grid then runs on the four input cases. Neurons and axons are not among the actions. They exist only where the network has painted the right pixels next to each other. After each decision, the network receives the change in a score that measures how close the grid is to a circuit that computes XOR.</p>
   <dl>
+    <dt>Goal</dt><dd>To find a policy \(\pi_\theta\) that paints a grid \(g\in\Sigma^{24\times24}\) and sets seven laws \(\ell\) that together solve XOR in all four input cases.</dd>
+    <dt>Laws</dt><dd>Seven parameters \(\ell\) of the fixed update function \(\Phi_\ell\), which gives every pixel its next state:<ul><li>\(\lambda(T),\lambda(F)\): whether a true or false input releases an excited or a quiet particle</li><li>\(\theta_1,\theta_2,\theta_3\): the firing threshold of each neuron type</li><li>\(\omega(+),\omega(-)\): whether an excited or quiet particle at the output is read as true or false</li></ul></dd>
+    <dt>Actions</dt><dd>Each action maps the state to the next state. \(p\) is the pixel under the pen.<ul><li><b>Paint</b> that pixel with one of 10 tokens \(\sigma\), \(g^\prime(p)=\sigma\), or keep it</li><li><b>Move</b> the pen to one of 8 neighbours, \(p^\prime=p+\delta_d\), or stay. Moving does not paint</li><li><b>Jump</b> to any pixel, \(p^\prime=(y,x)\). The network chooses the row \(y\) first and then the column \(x\)</li><li><b>Set a law</b>, \(\ell^\prime_i=v\), after the last round</li></ul></dd>
+    <dt>Policy network</dt><dd>One network with 1,404 inputs, 64 hidden units, 87 outputs and direct links from inputs to outputs (217,636 weights). It maps the state to a probability for each action.</dd>
+    <dt>Reward</dt><dd>\(r_t=S(s_{t+1})-S(s_t)\), the change in a score \(S\) that measures the shape, wiring, function and answers of the circuit.</dd>
+    <dt>Learning</dt><dd>PPO, 256 episodes per round.</dd>
+    <dt>Fixed in advance</dt><dd>The input and output pixels, the update function \(\Phi_\ell\) of the <a href="../perceptron/#works">perceptron</a> up to the seven laws, and the score \(S\).</dd>
     <dt>Result</dt><dd>One of four runs solves XOR (seed 41), after 136,000 grids. The other three stop one step before, with three of four cases right.</dd>
-    <dt>Find</dt><dd>a policy \(\pi_\theta\) that paints a grid \(g\in\Sigma^{24\times24}\) pixel by pixel and then chooses seven laws \(\ell\)</dd>
-    <dt>Chooser</dt><dd>one network \(\mathbb R^{1404}\to\mathbb R^{64}\to\mathbb R^{87}\) with direct links, 217,636 weights</dd>
-    <dt>Actions</dt><dd>PAINT (11), MOVE (10), ROW and COLUMN (24 each), then the laws</dd>
-    <dt>Reward</dt><dd>\(r_t=S(s_{t+1})-S(s_t)\), the change in a score \(S\) of the grid</dd>
-    <dt>Learning</dt><dd>PPO, 256 episodes per round</dd>
-    <dt>Given</dt><dd>three pixels, the physics of the <a href="../perceptron/#works">perceptron</a>, and the score \(S\)</dd>
   </dl>
 </section>
 
@@ -49,45 +52,53 @@
     <ul class="key" aria-label="Colours"><li><i style="background:#4060ff"></i>true</li><li><i style="background:#ff3c3c"></i>false</li><li><i style="background:#3e7d23"></i>axon</li><li><i style="background:#fff"></i>excited</li><li><i style="background:#00e1ff"></i>quiet</li><li><i style="background:linear-gradient(90deg,#b02626 33%,#961e3e 33% 66%,#a84216 66%)"></i>neuron, three types</li><li><i style="background:#5c1010"></i>nucleus</li><li><i style="background:#78d250"></i>exciting synapse</li><li><i style="background:#ff8c28"></i>inhibiting synapse</li><li><i style="background:#d76969"></i>where its axon leaves</li><li><i style="background:#fff028"></i>output</li></ul>
     <p class="cap">Four grids painted by the trained network of seed 41. The same grid and the same laws run on all four input cases; the answers may arrive at different times.</p>
   </div>
-  <p>In grid A the six neurons have divided the work like this. Nobody assigned these roles.</p>
+  <p>The table shows what each of the six neurons in grid A computes. The network was not told these roles.</p>
   <div class="wide"><table><thead><tr><th>Neuron</th><th>Excited by</th><th>Inhibited by</th><th>Is excited when</th></tr></thead><tbody>
   <tr><td>1</td><td>A</td><td></td><td>A is true</td></tr>
   <tr><td>2</td><td>A, B</td><td></td><td>A or B is true</td></tr>
   <tr><td>3</td><td>neuron 2</td><td>B</td><td>only A is true</td></tr>
-  <tr><td>4</td><td>neuron 1</td><td></td><td>A is true; tells no one</td></tr>
+  <tr><td>4</td><td>neuron 1</td><td></td><td>A is true; its signal goes nowhere</td></tr>
   <tr><td>5</td><td>neuron 2</td><td>neuron 1</td><td>only B is true</td></tr>
   <tr><td>6</td><td>neurons 3 and 5</td><td></td><td>A xor B</td></tr></tbody></table></div>
 </section>
 
 <section id="why">
   <h2>The idea</h2>
-  <p>In the <a href="../perceptron/">perceptron</a> the network still placed finished neurons, and its axons grew as connected lines. Here we removed these aids. The physics is the same, but nothing marks a group of pixels as a neuron. A nucleus with a ring around it works as one because of what each of these pixels does to its neighbours, wherever it was painted.</p>
+  <p>The <a href="../perceptron/">perceptron</a> method stamps finished neurons and grows axons as connected lines. This method removes both aids and keeps the physics. Nothing marks a group of pixels as a neuron. A nucleus surrounded by a body works as a neuron because of what each of these pixels does to its neighbours.</p>
 </section>
 
 <section id="works">
   <h2>State and laws</h2>
-  <p>The grid, the 26 tokens, the time step \(x_{t+1}(c)=\Phi_\ell(W_c(x_t))\) and the seven laws \(\ell=(\lambda(T),\lambda(F),\theta_1,\theta_2,\theta_3,\omega(+),\omega(-))\) are those of the <a href="../perceptron/#works">perceptron</a>. The pen has a palette \(\mathcal P\subset\Sigma\) of ten:</p>
+  <p>The grid has side \(n=24\) and a vocabulary \(\Sigma\) of 26 tokens. In one time step, every pixel takes its next state from its own 3×3 window \(W_c\), all at the same time:</p>
+\[ x_{t+1}(c)=\Phi_\ell\big(W_c(x_t)\big)\quad\text{for all }c \]
+  <p>The update function \(\Phi_\ell\) is given and is the same as for the <a href="../perceptron/#works">perceptron</a>, where a table lists what each kind of pixel does. It contains seven open parameters \(\ell=(\lambda(T),\lambda(F),\theta_1,\theta_2,\theta_3,\omega(+),\omega(-))\). These parameters are the laws, and the network sets them:</p>
+  <div class="wide"><table><thead><tr><th>Law</th><th>Values</th><th>Meaning</th></tr></thead><tbody>
+  <tr><td>\(\lambda(T),\lambda(F)\)</td><td>\(\{+,-\}\)</td><td>which particle a true or false input releases: excited (\(+\)) or quiet (\(-\))</td></tr>
+  <tr><td>\(\theta_1,\theta_2,\theta_3\)</td><td>\(\{0,1,2\}\)</td><td>firing threshold of each of the three neuron types: the number of excited particles needed at its exciting synapses</td></tr>
+  <tr><td>\(\omega(+),\omega(-)\)</td><td>\(\{T,F\}\)</td><td>which truth value the output pixel takes when an excited or a quiet particle arrives</td></tr></tbody></table></div>
+  <p>The network paints with a palette \(\mathcal P\subset\Sigma\) of ten tokens:</p>
   <ul class="tokens" data-tokens="bghisvy|kf" data-net></ul>
-  <div class="def"><p><b>State.</b> \(s=(g,\,p,\,k,\,\ell)\): the grid so far, the pen&rsquo;s place \(p\in\Lambda\), the number \(k\) of moves so far, and the laws chosen. At the start \(g\) is blank except for the three fixed pixels, and \(p\) is random.</p></div>
-  <div class="def"><p><b>A neuron is not a thing here.</b> Nothing in the state says &ldquo;neuron&rdquo;. A nucleus with a ring around it works as one because of what \(\Phi_\ell\) does with these windows, wherever they were painted:</p>
+  <div class="def"><p><b>State.</b> \(s=(g,\,p,\,m,\,\ell)\): the grid so far, the pen&rsquo;s place \(p\in\Lambda\), the number \(m\) of rounds completed, and the laws set so far. At the start \(g\) is blank except for the three fixed pixels, and \(p\) is random.</p></div>
+  <div class="def"><p><b>Neurons are not part of the state.</b> A nucleus with a ring around it acts as a neuron because of what \(\Phi_\ell\) does with these windows:</p>
   <div class="rules"><div data-win="hvhhshh|h" data-net><p>works: synapse, nucleus, hillock</p></div><div data-win="hvhhshhhh" data-net><p>does nothing: no hillock, so no axon hears it</p></div><div data-win="hhhhshh|h" data-net><p>does nothing: no synapse, so nothing arrives</p></div></div></div>
 </section>
 
 <section id="actions">
   <h2>Actions, as mappings</h2>
-  <p>For 300 rounds the network paints and then moves. No action is ever forbidden.</p>
-  <div class="wide"><table><thead><tr><th>Decision</th><th>Options</th><th>Mapping</th></tr></thead><tbody>
-  <tr><td>PAINT</td><td>10 tokens</td><td>\(g^\prime(p)=\sigma\) for \(\sigma\in\mathcal P\), unless \(p\) is one of the fixed pixels</td></tr>
-  <tr><td>PAINT, keep</td><td>1</td><td>\(g^\prime=g\)</td></tr>
-  <tr><td>MOVE, 0 to 7</td><td>8</td><td>\(p^\prime=\operatorname{clip}(p+\delta_d,\,0,\,23)\)</td></tr>
-  <tr><td>MOVE, jump</td><td>1</td><td>then ROW and COLUMN: \(p^\prime=(y,x)\), 24 options each</td></tr>
-  <tr><td>MOVE, stay</td><td>1</td><td>\(p^\prime=p\)</td></tr>
-  <tr><td>seven laws, at the end</td><td>2, 2, 3, 3, 3, 2, 2</td><td>\(\ell^\prime=\ell\) with one more entry</td></tr></tbody></table></div>
-  <p>Moving does not draw. In methods 5 and 6 a move was also a pixel of axon, \(p^\prime=p+\delta_d\) and \(g^\prime(p^\prime)=X\). Here the two are separate, so an axon is connected only if the network makes it so.</p>
+  <p>An action \(a\) is a mapping \(T_a:s\mapsto s^\prime\) from the state \(s=(g,p,m,\ell)\) to the next. An episode consists of 300 rounds of one paint action and one move action, followed by seven law actions. No action is ever forbidden. \(g[p\mapsto\sigma]\) denotes the grid \(g\) with the token at \(p\) replaced by \(\sigma\).</p>
+  <div class="wide"><table><thead><tr><th>Action</th><th>Choices</th><th>Mapping of \((g,p,m,\ell)\)</th></tr></thead><tbody>
+  <tr><td>\(\text{paint}(\sigma)\)</td><td>10 tokens \(\sigma\in\mathcal P\)</td><td>\(\big(g[p\mapsto\sigma],\,p,\,m,\,\ell\big)\); no effect if \(p\) is one of the three fixed pixels</td></tr>
+  <tr><td>keep</td><td>1</td><td>\((g,p,m,\ell)\): the pixel stays as it is</td></tr>
+  <tr><td>\(\text{move}(d)\)</td><td>8 directions</td><td>\(\big(g,\,\operatorname{clip}(p+\delta_d),\,m+1,\,\ell\big)\): the pen steps to a neighbour; clip keeps it on the grid</td></tr>
+  <tr><td>stay</td><td>1</td><td>\((g,p,m+1,\ell)\)</td></tr>
+  <tr><td>\(\text{jump}(y,x)\)</td><td>24 rows, 24 columns</td><td>\(\big(g,\,(y,x),\,m+1,\,\ell\big)\): the pen goes to any pixel</td></tr>
+  <tr><td>\(\text{law}_i(v)\)</td><td>2 or 3 values</td><td>\((g,p,m,\ell^\prime)\) with \(\ell^\prime_i=v\) for the \(i\)-th of the seven laws</td></tr></tbody></table></div>
+  <p>A jump takes three decisions: to jump, the row \(y\), and the column \(x\). The network therefore chooses among 11 options when it paints (10 tokens or keep), 10 when it moves (8 directions, jump or stay), and 24 each for row and column.</p>
+  <p>Painting and moving are separate. In methods 5 and 6, a step of the pen also draws an axon pixel, so axons are always connected. Here an axon is connected only if the network paints it so.</p>
   <div class="pairs">
     <div data-crop="painter 8 8 4"><b>Paint</b>: one pixel under the pen</div>
     <div data-crop="painter 9 9 4"><b>Move</b>: only the pen changes</div>
-    <div data-crop="painter 13 15 11" data-at="11 12"><b>Jump</b>: MOVE, ROW and COLUMN</div>
+    <div data-crop="painter 13 15 11" data-at="11 12"><b>Jump</b>: three decisions that take the pen to any pixel</div>
   </div>
   <figure><div data-episode="painter" data-start="40"></div><figcaption>One episode of the trained network (seed 41), drawn at random from its probabilities as in training: 648 decisions about pixels and pen, then the seven laws. The curve is the score \(S\), and the reward of a decision is the step it makes on this curve.</figcaption></figure>
 </section>
@@ -121,9 +132,9 @@
 
 <section id="learning">
   <h2>The learning rule</h2>
-  <p>Rewards come all the time, so credit is discounted (generalised advantage estimation, \(\gamma=0.99,\ \lambda=0.92\)):</p>
+  <p>Every decision has its own reward, so credit is discounted (generalised advantage estimation, \(\gamma=0.99,\ \lambda=0.92\)):</p>
 \[ \Delta_t=r_t+\gamma V(s_{t+1})-V(s_t),\qquad R_t=V(s_t)+\sum_{i\ge0}(\gamma\lambda)^i\,\Delta_{t+i} \]
-  <p>With these \(R_t\) the PPO loss is that of <a href="../blank-grid/#learning">RL from a blank grid</a>, with \(c_V=1\). The bonus for staying random \(c_H\) falls from 0.08 to 0.02 after 300 rounds. It is 2.5 times larger for jumps and half as large for laws.</p>
+  <p>With these \(R_t\) the PPO loss is that of <a href="../blank-grid/#learning">RL from a blank grid</a>, with \(c_V=1\). The bonus for staying random \(c_H\) falls from 0.08 to 0.02 after 300 learning updates. It is 2.5 times larger for jumps and half as large for laws.</p>
   <ol class="flow">
     <li><b>Paint</b>256 grids with fixed weights, at least 607 decisions each</li>
     <li><b>Test</b>stop if 95% are right, five times in a row</li>
@@ -138,7 +149,7 @@
   <h2>What is hardcoded</h2>
   <div class="beside" data-fixed="painter"></div>
   <p>Three pixels: the two inputs and the output. No piece is ready-made, no region is closed and no option is forbidden.</p>
-  <p>What we took out of the actions we had to put into the reward. The network is never handed a neuron or an axon, but \(S\) tells it, pixel by pixel, that something with the shape and the connections of one is worth having. The help has not disappeared. It has become advice instead of a building block, and the network has to work out how to follow it.</p>
+  <p>The knowledge that methods 5 and 6 put into the actions is now in the reward. No action creates a neuron or an axon, but \(S\) rewards, pixel by pixel, structures with the shape and the connections of one. The help has moved from building blocks to the reward, and the network must learn how to earn it.</p>
   <p>Also given: the physics \(\Phi_\ell\), the size of the grid and what the network can see.</p>
 </section>
 

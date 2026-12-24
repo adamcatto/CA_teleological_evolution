@@ -15,7 +15,7 @@
 <header>
   <p class="up"><a href="../../">Fix the end. Find the beginning.</a> Method 4 of 7</p>
   <h1>Evolved particles</h1>
-  <p class="lede">Each truth value becomes one particle that travels along axons. Nothing may be copied: two particles must meet, merge into one, and arrive as the right answer. Evolution found 37 ways to do it, of two quite different kinds.</p>
+  <p class="lede">Each truth value becomes one particle that travels along axons. No rule can copy a particle. The two particles must meet, merge into one, and arrive at the output as the right answer. Evolution found 37 solutions of two different kinds.</p>
 </header>
 
 <nav class="toc" aria-label="Contents">
@@ -25,13 +25,16 @@
 
 <section id="glance">
   <h2>At a glance</h2>
+  <p>This section summarises the method. The full explanation follows below: <a href="#why">the idea</a>, <a href="#works">state and laws</a>, <a href="#actions">mutations</a>, <a href="#reward">objective</a>, <a href="#network">search algorithm</a>, <a href="#fixed">what is hardcoded</a> and <a href="#results">results</a>.</p>
+  <p>This method evolves a grid of axons and hidden neurons together with the rules that move particles through it. At the start, the truth value at each input turns into a particle of one of four types. A particle moves along axon pixels. Beside a hidden neuron it can change type, wait, or merge with the other particle. At the output pixel, the remaining particle is read as true or false. The search changes one grid or one rule at random and keeps the result if it scores at least as well as similar solutions found earlier. The method uses no neural network.</p>
   <dl>
+    <dt>Goal</dt><dd>To find a grid \(g\in\Sigma^{24\times24}\) over 17 tokens and an ordered list of at most 24 rules \(\rho\) that solve XOR in all four input cases and leave exactly one truth value, at the output.</dd>
+    <dt>Laws</dt><dd>Rules of six kinds. The search chooses which rules exist, for which particles and in which order:<ul><li><code>EMIT</code>: a truth value leaves its input as a particle</li><li><code>MOVE</code>: a particle steps to the next axon pixel</li><li><code>REACT</code>: a particle beside a neuron changes its type</li><li><code>MERGE</code>: two particles beside a neuron become one</li><li><code>WAIT</code>: a particle beside a neuron stays for one step</li><li><code>READ</code>: a particle beside the output becomes true or false</li></ul></dd>
+    <dt>Actions</dt><dd>Mutations \(\mu:(g,\rho)\mapsto(g^\prime,\rho^\prime)\):<ul><li>draw, erase, re-route or shift axon pixels</li><li>add, move, recolour or erase a hidden neuron; move the output</li><li>insert, alter, swap or delete a rule</li></ul></dd>
+    <dt>Search algorithm</dt><dd>Evolution with an archive that keeps the best solutions of each kind of behaviour.</dd>
+    <dt>Objective</dt><dd>Fitness \(f=c/4+0.06\sum_\kappa(\dots)+\dots\), where \(c\) is the number of right cases. The sum rewards particles that approach each other, merge and reach the output in case \(\kappa\).</dd>
+    <dt>Fixed in advance</dt><dd>The input pixels, the six kinds of rule, the shape of a neuron, and the region of the output.</dd>
     <dt>Result</dt><dd>37 of 64 attempts solve XOR with two necessary hidden neurons (58%, 95% interval 46&ndash;69%). 55 of 64 solve XOR if one is enough.</dd>
-    <dt>Find</dt><dd>a grid \(g\in\Sigma^{24\times24}\), \(|\Sigma|=17\), and an ordered list of at most 24 rules of six kinds</dd>
-    <dt>Chooser</dt><dd>evolution with an archive; no neural network</dd>
-    <dt>Action</dt><dd>a mutation \(\mu:(g,\rho)\mapsto(g^\prime,\rho^\prime)\)</dd>
-    <dt>Objective</dt><dd>fitness \(f=c/4+0.06\sum_\kappa(\dots)+\dots\)</dd>
-    <dt>Given</dt><dd>the inputs, the kinds of rule, the shape of a neuron, the region of the output</dd>
   </dl>
 </section>
 
@@ -48,14 +51,14 @@
     <ul class="key" aria-label="Colours"><li><i style="background:#4060ff"></i>true</li><li><i style="background:#ff3c3c"></i>false</li><li><i style="background:#3e7d23"></i>axon</li><li><i style="background:#224416"></i>axon, recovering</li><li><i style="background:linear-gradient(90deg,#fff 25%,#00e1ff 25% 50%,#ffa500 50% 75%,#ff82e1 75%)"></i>particles, four types</li><li><i style="background:linear-gradient(90deg,#962424 25%,#804218 25% 50%,#7a265e 50% 75%,#58388c 75%)"></i>hidden neuron, four types</li><li><i style="background:#fff028"></i>output</li></ul>
     <p class="cap">Seed 211. White, cyan, orange and pink pixels are the four types of particle; a white frame marks a particle that has just moved.</p>
   </div>
-  <p>This solution does not do what we expected. Near the two neurons every particle becomes the same type (orange), so its type no longer says anything about the inputs. What differs is the distance between the two. If A and B are equal, the second particle arrives three steps after the first and they merge on the last axon pixel. If A and B differ, it arrives four steps after, and they merge one pixel earlier. The merged particle is of the same type in both cases. At one pixel it is read as false, at the other as true.</p>
+  <p>This solution encodes the answer in where the particles meet. Near the two neurons every particle becomes the same type (orange), so its type no longer says anything about the inputs. What differs is the distance between the two. If A and B are equal, the second particle arrives three steps after the first and they merge on the last axon pixel. If A and B differ, it arrives four steps after, and they merge one pixel earlier. The merged particle is of the same type in both cases. At one pixel it is read as false, at the other as true.</p>
   <figure><img class="paper" src="../figures/film.svg" alt="Six moments of the run in each of the four input cases" loading="lazy"><figcaption>The same run, step by step. Rows are the four cases. At step 15 all particles are of type 3. At step 17 the upper and lower two rows differ only in where the particles meet.</figcaption></figure>
 </section>
 
 <section id="why">
   <h2>The idea</h2>
-  <p>In the <a href="../pixels/">previous version</a> truth values were copied from pixel to pixel until they covered the tissue. Here the number of truth values must not grow: two at the start, none on the way, one at the end. What lies between has to be carried by something that moves, as signals do in an axon.</p>
-  <p>This has two consequences that hold for every solution. There is exactly one merge in each case, and it happens beside a hidden neuron. And exactly one of the two bits at the start is lost: which of the two inputs with the same answer it was.</p>
+  <p>In the <a href="../pixels/">previous method</a>, truth values were copied from pixel to pixel until they covered the tissue. This method forbids copying. There are two truth values at the start, none on the way and one at the end. In between, moving particles carry the information, as signals do in an axon.</p>
+  <p>Two consequences hold for every solution. Each case contains exactly one merge, and it happens beside a hidden neuron. Each case also loses exactly one of the two input bits: the final answer does not reveal which of the two inputs with that answer was given.</p>
 </section>
 
 <section id="works">
@@ -125,7 +128,7 @@
     <div data-win="bggbggggggggbggb"><p>hidden neuron: 4×4 without corners, one of four types, two pixels clear of others</p></div>
   </div>
   <p>Also given: the seven kinds of law, none of which can copy. The physics makes one hidden neuron necessary, because MERGE needs a neuron beside it; the second is there because \(f\) asks for it. The stepping stones say that particles should meet, which is a hint about the means and not only about the end.</p>
-  <p>Evolution always changes grids that already exist. <a href="../blank-grid/">The next method</a> asks whether a network can learn to make such a grid from nothing.</p>
+  <p>Evolution always changes grids that already exist. <a href="../blank-grid/">In the <a href="../blank-grid/">next method</a>, a network learns to make such a grid from nothing.</p>
 </section>
 
 <section id="results">

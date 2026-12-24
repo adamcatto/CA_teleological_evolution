@@ -15,7 +15,7 @@
 <header>
   <p class="up"><a href="../../">Fix the end. Find the beginning.</a> Method 1 of 7</p>
   <h1>REINFORCE</h1>
-  <p class="lede">Two neural networks write down a grid and a list of rules in one shot, and are rewarded mostly for how the grid looks. This was the starting point of the project. It learned to paint tidy layouts, but never one that computes.</p>
+  <p class="lede">Two neural networks generate a complete grid and a complete list of rules in a single draw. The reward scores mostly how the grid looks. This was the first method of the project. It learned to paint tidy layouts and never solved XOR.</p>
 </header>
 
 <nav class="toc" aria-label="Contents">
@@ -25,21 +25,24 @@
 
 <section id="glance">
   <h2>At a glance</h2>
+  <p>This section summarises the method. The full explanation follows below: <a href="#why">the idea</a>, <a href="#works">state and laws</a>, <a href="#actions">action</a>, <a href="#network">policy networks</a>, <a href="#reward">reward</a>, <a href="#learning">learning rule</a>, <a href="#fixed">what is hardcoded</a> and <a href="#results">results</a>.</p>
+  <p>This method treats the whole beginning as one sample. The first network assigns every pixel of a 16×16 grid a probability for each kind of pixel. The second does the same for every entry of 64 update rules. One grid and one list of rules are drawn from these probabilities, the automaton runs on the four input cases, and the result receives a single score. REINFORCE then raises the probability of draws that score above average and lowers the others. The score rewards layouts that resemble a neural circuit as well as correct answers, because correct answers are too rare to learn from.</p>
   <dl>
+    <dt>Goal</dt><dd>To find two distributions, \(\pi_\theta\) over grids and \(\pi_\phi\) over rules, whose samples solve XOR in all four input cases.</dd>
+    <dt>Laws</dt><dd>64 rules \(\rho_i=(p_i,q_i)\). Each is a pair of 3×3 windows: wherever the grid shows \(p_i\), the rule replaces it by \(q_i\).</dd>
+    <dt>Action</dt><dd>One per episode: draw the whole beginning, \(a=(g,\rho_1,\dots,\rho_{64})\), with a grid \(g\in\Sigma^{16\times16}\) over a vocabulary \(\Sigma\) of 13 tokens.</dd>
+    <dt>Policy networks</dt><dd>Two networks without input: a convolutional decoder for the grid (156,333 weights) and a transformer for the rules (285,258 weights).</dd>
+    <dt>Reward</dt><dd>\(R=\) score of the layout \(+\) score of the rules \(+\sum_{t=1}^{16} r_t\), where \(r_t\) scores time step \(t\) of the run.</dd>
+    <dt>Learning</dt><dd>REINFORCE with a running-average baseline, one gradient step per episode.</dd>
+    <dt>Fixed in advance</dt><dd>The two input pixels, 16 time steps, and a curriculum of seven stages.</dd>
     <dt>Result</dt><dd>No solution. In the two runs shown here, none of 24,000 episodes had all four cases right.</dd>
-    <dt>Find</dt><dd>a grid \(g\in\Sigma^{16\times16}\) and 64 rules \(\rho_i=(p_i,q_i)\in\Sigma^{3\times3}\times\Sigma^{3\times3}\), with \(|\Sigma|=13\)</dd>
-    <dt>Chooser</dt><dd>two networks without input, \(\pi_\theta(g)\) (156,333 weights) and \(\pi_\phi(\rho)\) (285,258 weights)</dd>
-    <dt>Action</dt><dd>one draw \(a=(g,\rho_1,\dots,\rho_{64})\); an episode has a single action</dd>
-    <dt>Reward</dt><dd>\(R=\) score of the layout \(+\) score of the rules \(+\sum_{t=1}^{16} r_t\)</dd>
-    <dt>Learning</dt><dd>REINFORCE with a running-average baseline, one gradient step per episode</dd>
-    <dt>Given</dt><dd>two input pixels, 16 time steps, a curriculum of seven stages</dd>
   </dl>
 </section>
 
 <section id="why">
   <h2>The idea</h2>
-  <p>Treat the whole beginning as one big sample. One network says, for each pixel, how likely each kind of pixel is. Another does the same for every entry of 64 rules. Draw a grid and rules from these probabilities, run the four input cases, give a score, and shift the probabilities towards draws that scored better than usual. That is REINFORCE, the simplest policy gradient method.</p>
-  <p>A correct XOR is far too rare to be found by chance, so the score also describes what a neural circuit should look like. The hope was that a grid that looks right is a step towards one that works.</p>
+  <p>The method makes no assumption about how a beginning should be built. Grid and rules are unknown quantities with a probability distribution, and learning shifts that distribution towards higher scores. REINFORCE is the simplest policy gradient method that does this.</p>
+  <p>A correct XOR is too rare to appear by chance. The score therefore also describes the appearance of a neural circuit, on the hypothesis that a grid that looks right is a step towards one that works. The results do not support this hypothesis.</p>
 </section>
 
 <section id="works">

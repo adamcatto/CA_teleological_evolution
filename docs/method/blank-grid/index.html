@@ -15,7 +15,7 @@
 <header>
   <p class="up"><a href="../../">Fix the end. Find the beginning.</a> Method 5 of 7</p>
   <h1>RL from a blank grid</h1>
-  <p class="lede">An untrained network gets a blank grid and no rules. It draws the axons and neurons, writes the rules, and is told only how many of the four cases came out right. It solved XOR in every one of 64 runs.</p>
+  <p class="lede">An untrained network receives a blank grid and no rules. It draws the axons and neurons, writes the rules, and receives one reward at the end: the share of input cases that are right. It solved XOR in all 64 runs.</p>
 </header>
 
 <nav class="toc" aria-label="Contents">
@@ -25,14 +25,17 @@
 
 <section id="glance">
   <h2>At a glance</h2>
+  <p>This section summarises the method. The full explanation follows below: <a href="#why">the idea</a>, <a href="#works">state and laws</a>, <a href="#actions">actions</a>, <a href="#reward">reward</a>, <a href="#network">policy network</a>, <a href="#learning">learning rule</a>, <a href="#fixed">what is hardcoded</a> and <a href="#results">results</a>.</p>
+  <p>This method trains one neural network to construct a grid and its rules from nothing, one decision at a time. The network controls a pen. Starting at input A and then at input B, it moves the pen to a neighbouring pixel, which draws an axon, or places a hidden neuron beside it. When the drawing is complete, particles start to run through it. Whenever a particle reaches a situation without a rule, the network decides what happens there, and that decision becomes a rule for all four input cases. The finished grid is scored, erased, and the next one starts blank. Only the weights of the network carry over.</p>
   <dl>
+    <dt>Goal</dt><dd>To find a policy \(\pi_\theta\) that constructs, from a blank grid, a grid \(g\in\Sigma^{24\times24}\) and a set of laws \(L\) that solve XOR in all four input cases.</dd>
+    <dt>Laws</dt><dd>\(L\) assigns an outcome to each situation a particle can meet: at its input, on a free axon, beside a neuron, together with the other particle, and at the output. For example, \(L(P_1\text{ meets }P_2\text{ beside }H_1)=P_3\) merges the two into a particle of type 3.</dd>
+    <dt>Actions</dt><dd>Each action maps the state to the next state. \(p\) is the pixel under the pen.<ul><li><b>Move</b> the pen to one of 8 neighbours and draw an axon pixel there: \(p^\prime=p+\delta_d\), \(g^\prime(p^\prime)=X\)</li><li><b>Place a neuron</b> of one of 4 types on one of 8 sides of the pen</li><li><b>Finish</b>: turn the pixel under the pen into the output, \(g^\prime(p)=O\)</li><li><b>Set a law</b>: assign outcome \(o\) to the current situation \(z\), \(L^\prime=L\cup\{z\mapsto o\}\)</li></ul></dd>
+    <dt>Policy network</dt><dd>One network with 387 inputs, 64 hidden units and 58 outputs (28,602 weights). It maps the state to a probability for each allowed action.</dd>
+    <dt>Reward</dt><dd>\(R=c/4\) at the end of the episode, where \(c\) is the number of right cases. All earlier rewards are 0.</dd>
+    <dt>Learning</dt><dd>PPO, 4,096 episodes per round.</dd>
+    <dt>Fixed in advance</dt><dd>The kinds of law and their order, which are those of the <a href="../particles/#works">evolved particles</a>; the input pixels; the shape of a neuron; the region of the output.</dd>
     <dt>Result</dt><dd>64 of 64 learning runs succeed (95% interval 94&ndash;100%), after about 164,000 episodes and 72 seconds on one core.</dd>
-    <dt>Find</dt><dd>a policy \(\pi_\theta\) that builds a grid \(g\in\Sigma^{24\times24}\) and laws \(L\), decision by decision, from a blank grid</dd>
-    <dt>Chooser</dt><dd>one network \(\mathbb R^{387}\to\mathbb R^{64}\to\mathbb R^{58}\), 28,602 weights</dd>
-    <dt>Actions</dt><dd>PEN (17), BODY_TYPE (4) and six kinds of law; each maps one state to the next</dd>
-    <dt>Reward</dt><dd>\(R=c/4\) at the end, nothing before</dd>
-    <dt>Learning</dt><dd>PPO, 4,096 episodes per round</dd>
-    <dt>Given</dt><dd>the physics of the <a href="../particles/#works">evolved particles</a>, inputs, shape of a neuron, region of the output, order of the laws</dd>
   </dl>
 </section>
 
@@ -49,48 +52,52 @@
     <ul class="key" aria-label="Colours"><li><i style="background:#4060ff"></i>true</li><li><i style="background:#ff3c3c"></i>false</li><li><i style="background:#3e7d23"></i>axon</li><li><i style="background:#224416"></i>axon, recovering</li><li><i style="background:linear-gradient(90deg,#fff 25%,#00e1ff 25% 50%,#ffa500 50% 75%,#ff82e1 75%)"></i>particles, four types</li><li><i style="background:linear-gradient(90deg,#962424 25%,#804218 25% 50%,#7a265e 50% 75%,#58388c 75%)"></i>hidden neuron, four types</li><li><i style="background:#fff028"></i>output</li></ul>
     <p class="cap">What the network draws after training (seed 0). The particles are the same as in the <a href="../particles/">evolved solutions</a>.</p>
   </div>
-  <p>Only one hidden neuron does the work here: it is where the two particles merge. The others are ornament. Nothing speaks for or against them, so the network has no reason to leave them out.</p>
+  <p>One hidden neuron is necessary here: the two particles merge beside it. The others have no function. The reward neither pays for them nor penalises them, so the network does not learn to leave them out.</p>
 </section>
 
 <section id="why">
   <h2>The idea</h2>
-  <p>Evolution changes grids that already exist. Could a learner that has no grid to start from find out how to make one? We treat it as a game for one player, in the spirit of programs that learn chess or Go from the rules alone, though without their tree search. The rules of the game are the physics of the <a href="../particles/">evolved particles</a>.</p>
+  <p>Evolution modifies grids that already exist. This method tests whether a learner without any grid to start from can learn to make one. The construction is a game for one player: the rules of the game are the physics of the <a href="../particles/">evolved particles</a>, a move is one decision, and the score is the number of right cases. This follows programs that learn chess or Go from the rules alone, but without tree search.</p>
 </section>
 
 <section id="works">
   <h2>State and laws</h2>
-  <p>The grid, the 17 tokens, the kinds of law and the time step are those of the <a href="../particles/#works">evolved particles</a>. New is how a beginning comes about. We write it as a Markov decision process (see <a href="../">Definitions</a>).</p>
+  <p>The grid, the 17 tokens, the kinds of law and the time step are those of the <a href="../particles/#works">evolved particles</a>. The construction of the beginning is new. It is a Markov decision process (see <a href="../">Definitions</a>).</p>
   <div class="def"><p><b>State.</b> \(s=(g,\,k,\,p,\,U,\,d_{\text{last}},\,L)\): the grid so far, which pen is at work \(k\in\{A,B\}\), its place \(p\in\Lambda\), the pixels \(U\) it has drawn, its last move, and the laws so far. At the start \(g\) is blank except for the inputs, \(p\) is input A, and \(L=\varnothing\).</p></div>
-  <div class="def"><p><b>Laws as a function.</b> A situation is what a carrier can meet. The laws are a partial function \(L\) from 90 situations to outcomes, filled in only where a run needs it:</p>
+  <div class="def"><p><b>Laws.</b> A <em>situation</em> \(z\) is a configuration that a truth value or particle can meet. The laws are a partial function \(L\) that assigns an outcome to each of 90 situations. It is defined only where a run needs it:</p>
   <div class="wide"><table><thead><tr><th>Situation</th><th>Number</th><th>Outcomes</th></tr></thead><tbody>
   <tr><td>truth value at its input: \(T,F\)</td><td>2</td><td>\(P_1,\dots,P_4\)</td></tr>
   <tr><td>\(P_i\) meets \(P_j\) beside \(H_k\)</td><td>64</td><td>nothing, \(P_1,\dots,P_4\)</td></tr>
   <tr><td>\(P_i\) beside \(H_k\)</td><td>16</td><td>nothing, wait, \(P_1,\dots,P_4\)</td></tr>
   <tr><td>\(P_i\) on a free axon</td><td>4</td><td>stay, move</td></tr>
   <tr><td>\(P_i\) beside the output</td><td>4</td><td>nothing, \(T\), \(F\)</td></tr></tbody></table></div>
-  <p>Every outcome is one of the kinds of law READ, MERGE, REACT or WAIT, MOVE and EMIT, applied in this order.</p></div>
+  <p>Each entry of \(L\) becomes one law of the evolved particles: <code>EMIT</code>, <code>MERGE</code>, <code>REACT</code> or <code>WAIT</code>, <code>MOVE</code>, and <code>READ</code>, from the first row to the last. In each time step they are applied in the order <code>READ</code>, <code>MERGE</code>, <code>REACT</code> or <code>WAIT</code>, <code>MOVE</code>, <code>EMIT</code>. Where a particle can leave along more than one axon pixel, the law also contains a turn: one of 16 orders in which the 8 directions are tried.</p></div>
 </section>
 
 <section id="actions">
   <h2>Actions, as mappings</h2>
-  <p>Each action is a mapping \(T_a:s\mapsto s^\prime\). Which ones are allowed depends on the state; the others have probability 0.</p>
+  <p>An action \(a\) is a mapping \(T_a:s\mapsto s^\prime\) from the current state to the next. The state determines which actions are allowed; all others have probability 0. Four kinds of action exist:</p>
+\[ \mathcal A=\underbrace{\{\text{move}_d\}}_{8}\ \cup\ \underbrace{\{\text{neuron}_{d,j}\}}_{8\times4}\ \cup\ \underbrace{\{\text{finish}\}}_{1}\ \cup\ \{\text{law}_{z\mapsto o}\} \]
+  <p>Below, \(g[p\mapsto\sigma]\) denotes the grid \(g\) with the token at \(p\) replaced by \(\sigma\). Components of the state that a mapping does not mention stay the same.</p>
   <h3>Move</h3>
   <div class="beside"><div class="moves" data-moves></div><div>
-  <p>For \(d\in\{0,\dots,7\}\) with step \(\delta_d\):</p>
-\[ T_d:\quad p^\prime=p+\delta_d,\qquad g^\prime(c)=\begin{cases}X & c=p^\prime\\ g(c)&\text{otherwise}\end{cases} \]
+  <p>The pen steps to the neighbour in direction \(d\in\{0,\dots,7\}\), with offset \(\delta_d\), and draws an axon pixel \(X\) there:</p>
+\[ \text{move}_d:\quad p^\prime=p+\delta_d,\qquad g^\prime=g[p^\prime\mapsto X] \]
   <p>Allowed if \(g(p^\prime)=\varnothing\), \(p^\prime\) is inside the margin and not beside the other input, and no neighbour of \(p^\prime\) is in \(U\) except \(p\). So an axon never touches itself.</p>
   </div></div>
   <h3>Neuron and finish</h3>
-\[ T_{8+d,\,j}:\quad g^\prime=\operatorname{stamp}\big(g,\ H_j,\ \text{side }d\text{ of }p\big),\quad p^\prime=p \qquad\qquad T_{16}:\quad g^\prime(p)=O,\ \ k:A\to B \]
-  <p>A neuron is allowed if its twelve pixels fit and there are fewer than four. Its type \(j\) is a decision of its own. Pen A may finish from row 17 on. Pen B is done when it touches the first axon or the output. If no action is allowed, the episode ends with \(R=0\).</p>
+\[ \text{neuron}_{d,j}:\quad g^\prime=\operatorname{stamp}(g,\,H_j,\,p,\,d),\quad p^\prime=p \]
+\[ \text{finish}:\quad g^\prime=g[p\mapsto O],\quad k^\prime=B \]
+  <p>\(\operatorname{stamp}(g,H_j,p,d)\) writes the twelve pixels of a neuron of type \(j\) on side \(d\) of the pen. The network chooses \(d\) first and \(j\) in a second decision.</p>
+  <p>A neuron is allowed if its twelve pixels fit and there are fewer than four. Pen A may finish from row 17 on. Pen B is done when it touches the first axon or the output. If no action is allowed, the episode ends with \(R=0\).</p>
   <div class="pairs">
     <div data-crop="blank 2 2 4"><b>Move</b> ↘: the pen (yellow frame) steps to the neighbour and leaves an axon pixel</div>
-    <div data-crop="blank 3 4 4"><b>Neuron</b>: two decisions, side and type</div>
+    <div data-crop="blank 3 4 4"><b>Place a neuron</b>: two decisions, side and type</div>
     <div data-crop="blank 29 29 4"><b>Finish</b>: the last axon pixel becomes the output</div>
   </div>
   <h3>Law</h3>
-  <p>When a situation \(z\) comes up for which there is no law, the outcome \(o\) is an action, and holds from then on in all four cases:</p>
-\[ T_o:\quad L^\prime=L\cup\{z\mapsto o\} \]
+  <p>When the drawing is finished, the four cases run on it. If a particle meets a situation \(z\) without a law, the run pauses and the network chooses the outcome \(o\) from the table above. The law holds from then on in all four cases:</p>
+\[ \text{law}_{z\mapsto o}:\quad L^\prime=L\cup\{z\mapsto o\} \]
   <h3>One whole episode</h3>
   <figure><div data-episode="blank" data-start="2"></div><figcaption>All 55 decisions of the network trained with seed 0, with its most probable choice each time. The frame is the pen. Move the slider to see the state, the action, the mapping it stands for, and the probability the network gave it. After the last pixel, the laws follow.</figcaption></figure>
 </section>
@@ -98,7 +105,7 @@
 <section id="reward">
   <h2>The reward</h2>
 \[ r_t=0\ \ (t\lt T),\qquad r_T=R=\frac{c(g,L)}{4}\in\{0,\tfrac14,\tfrac12,\tfrac34,1\},\qquad J(\theta)=\mathbb E_{\pi_\theta}[R] \]
-  <p>Every decision of the episode is credited with the same \(R\). Nothing says anything about the inside of the grid.</p>
+  <p>Every decision of the episode is credited with the same \(R\). The reward contains no term about the inside of the grid.</p>
 </section>
 
 <section id="network">
@@ -129,10 +136,10 @@
   <div class="beside" data-fixed="blank"></div>
   <p>Four pixels are fixed at the start and the output has to lie in the lower quarter. &ldquo;From nothing&rdquo; means without content, not without form. Neurons come ready-made and always beside an axon, at most four:</p>
   <div class="rules">
-    <div data-win="bggbggggggggbggb"><p>what one BODY_TYPE action stamps</p></div>
+    <div data-win="bggbggggggggbggb"><p>the shape that every neuron action stamps</p></div>
   </div>
   <p>Also given: the physics, the kinds of law and their order; axons as connected lines, since the pen draws them; that a law is asked for only in a situation that occurs.</p>
-  <p>A merge rule is a small table, so one neuron can do all the work, and XOR is no harder than any other function. <a href="../perceptron/">The next method</a> asks for neurons that can only count.</p>
+  <p>A merge rule is a small table, so one neuron can do all the work, and XOR is no harder than any other function. <a href="../perceptron/">In the <a href="../perceptron/">next method</a>, neurons are threshold units.</p>
 </section>
 
 <section id="results">

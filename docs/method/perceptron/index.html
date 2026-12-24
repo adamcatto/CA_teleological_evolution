@@ -15,7 +15,7 @@
 <header>
   <p class="up"><a href="../../">Fix the end. Find the beginning.</a> Method 6 of 7</p>
   <h1>RL perceptron</h1>
-  <p class="lede">Neurons that can only count: each waits for its inputs and fires if enough of them are excited and none forbids it. One layer of such neurons cannot compute XOR. A network has to place five of them on a blank grid and wire them up, pixel by pixel.</p>
+  <p class="lede">Every neuron waits for its inputs and fires if enough of them are excited and none inhibits it. One layer of such neurons cannot compute XOR. A learning network places five of them on a blank grid and wires them, pixel by pixel, into a multilayer perceptron that can.</p>
 </header>
 
 <nav class="toc" aria-label="Contents">
@@ -25,14 +25,17 @@
 
 <section id="glance">
   <h2>At a glance</h2>
+  <p>This section summarises the method. The full explanation follows below: <a href="#why">the idea</a>, <a href="#works">state and laws</a>, <a href="#actions">actions</a>, <a href="#reward">reward</a>, <a href="#network">policy network</a>, <a href="#learning">learning rule</a>, <a href="#fixed">what is hardcoded</a> and <a href="#results">results</a>.</p>
+  <p>This method trains one neural network to build a second one out of pixels. The learning network starts with a blank 24×24 grid. It places four hidden neurons and one output neuron, grows an axon from each input and each neuron, and decides at every contact whether the synapse excites or inhibits. It then sets seven laws that fix how signals start, when neurons fire and how the output is read. The finished circuit runs on the four input cases, with excited and quiet particles as signals. Two versions exist. In the strict version, each layer connects only to the next. In the relaxed version, hidden neurons may also feed each other.</p>
   <dl>
+    <dt>Goal</dt><dd>To find a policy \(\pi_\theta\) that constructs a perceptron on a blank grid \(g\in\Sigma^{24\times24}\), with positions, axons and a wiring matrix \(W\in\{-1,0,1\}^{6\times5}\) for five neurons, that solves XOR in all four input cases.</dd>
+    <dt>Laws</dt><dd>Seven parameters \(\ell\) of the fixed update function \(\Phi_\ell\), which gives every pixel its next state:<ul><li>\(\lambda(T),\lambda(F)\): whether a true or false input releases an excited or a quiet particle</li><li>\(\theta_1,\theta_2,\theta_3\): the firing threshold of each neuron type</li><li>\(\omega(+),\omega(-)\): whether an excited or quiet particle at the output is read as true or false</li></ul></dd>
+    <dt>Actions</dt><dd>Each action maps the state to the next state. \(p\) is the tip of the growing axon.<ul><li><b>Place</b> a neuron of type \(\tau\) with its nucleus at row \(y\), column \(x\)</li><li><b>Start an axon</b> on one of the 4 sides of a neuron</li><li><b>Grow</b> the axon by one pixel to one of 8 neighbours: \(p^\prime=p+\delta_d\), \(g^\prime(p^\prime)=X\)</li><li><b>Branch</b> the axon, or <b>finish</b> it at the output</li><li><b>Choose the sign</b> of a synapse, \(W_{ij}\in\{+1,-1\}\)</li><li><b>Set</b> one of the seven laws</li></ul></dd>
+    <dt>Policy network</dt><dd>One network with 469 inputs, 64 hidden units and 75 outputs (34,955 weights). It maps the state to a probability for each allowed action.</dd>
+    <dt>Reward</dt><dd>\(R=w_1\alpha+w_2\,\delta/4+w_3\,\rho(c)\) at the end of the episode: \(\alpha\) scores connected neurons, \(\delta\) counts the different functions that hidden neurons compute, and \(\rho(c)\) scores the \(c\) right cases.</dd>
+    <dt>Learning</dt><dd>PPO, with a memory of the 128 best episodes.</dd>
+    <dt>Fixed in advance</dt><dd>The number, shape and working of the neurons, the input pixels, and the region of the output.</dd>
     <dt>Result</dt><dd>Strict layers: 20 of 20 runs. Relaxed: 14 of 20 with its own reward, 9 of 20 with the reward of the strict version.</dd>
-    <dt>Find</dt><dd>places, wiring \(W\in\{-1,0,1\}^{6\times5}\) and axons of five neurons, drawn on a blank grid \(g\in\Sigma^{24\times24}\), and seven laws \(\ell\)</dd>
-    <dt>Chooser</dt><dd>one network \(\mathbb R^{469}\to\mathbb R^{64}\to\mathbb R^{75}\), 34,955 weights</dd>
-    <dt>Actions</dt><dd>place a neuron, grow an axon, branch, choose a sign, choose a law</dd>
-    <dt>Reward</dt><dd>\(R=w_1\alpha+w_2\,\delta/4+w_3\,\rho(c)\) at the end</dd>
-    <dt>Learning</dt><dd>PPO with a memory of the 128 best episodes</dd>
-    <dt>Given</dt><dd>number, shape and working of the neurons, inputs, region of the output</dd>
   </dl>
 </section>
 
@@ -61,8 +64,8 @@
 
 <section id="why">
   <h2>The idea</h2>
-  <p>In the earlier versions the likeness to a neural network was only an analogy. One neuron did all the work by looking up a small table. Here we take the likeness seriously. The classic result about XOR is that one layer of threshold neurons cannot compute it, so a hidden layer is needed.</p>
-  <p>We fix a little more of the end: how many neurons there are and what one looks like. The network has to find where they sit, how the axons run and branch, what connects to what, the sign of each synapse, and the laws.</p>
+  <p>In the earlier methods, the resemblance to a neural network was an analogy: one neuron did all the work by looking up a small table. In this method, the circuit on the grid is a perceptron. Its neurons are threshold units, and a single layer of threshold units cannot compute XOR. A hidden layer is therefore necessary.</p>
+  <p>The method specifies how many neurons there are and what one looks like. The learning network determines where they sit, how the axons run and branch, which neurons are connected, the sign of each synapse, and the laws.</p>
 </section>
 
 <section id="works">
@@ -71,12 +74,12 @@
   <ul class="tokens" data-tokens="abcdfklmnorghistuvwxyz{|}~" data-net></ul>
   <div class="def"><p><b>One time step.</b> Every pixel takes its next state from its own window, all at the same time:</p>
   \[ x_{t+1}(c)=\Phi_\ell\big(W_c(x_t)\big)\quad\text{for all }c \]
-  <p>\(\Phi_\ell\) is fixed except for seven numbers \(\ell\), the laws:</p></div>
+  <p>The update function \(\Phi_\ell\) is given. It contains seven open parameters \(\ell=(\lambda(T),\lambda(F),\theta_1,\theta_2,\theta_3,\omega(+),\omega(-))\). These parameters are the laws, and the learning network sets them:</p></div>
   <div class="wide"><table><thead><tr><th>Law</th><th>Values</th><th>Meaning</th></tr></thead><tbody>
-  <tr><td>\(\lambda(T),\lambda(F)\)</td><td>\(\{+,-\}\)</td><td>the particle that a truth value becomes: excited or quiet</td></tr>
-  <tr><td>\(\theta_1,\theta_2,\theta_3\)</td><td>\(\{0,1,2\}\)</td><td>threshold of each type of neuron</td></tr>
-  <tr><td>\(\omega(+),\omega(-)\)</td><td>\(\{T,F\}\)</td><td>how a particle is read at the output</td></tr></tbody></table></div>
-  <p>So there are \(2^4\cdot3^3=432\) sets of laws. What a pixel does:</p>
+  <tr><td>\(\lambda(T),\lambda(F)\)</td><td>\(\{+,-\}\)</td><td>which particle a true or false input releases: excited (\(+\)) or quiet (\(-\))</td></tr>
+  <tr><td>\(\theta_1,\theta_2,\theta_3\)</td><td>\(\{0,1,2\}\)</td><td>firing threshold of each of the three neuron types: the number of excited particles needed at its exciting synapses</td></tr>
+  <tr><td>\(\omega(+),\omega(-)\)</td><td>\(\{T,F\}\)</td><td>which truth value the output pixel takes when an excited or a quiet particle arrives</td></tr></tbody></table></div>
+  <p>There are \(2^4\cdot3^3=432\) sets of laws. \(\Phi_\ell\) gives each kind of pixel its next state:</p>
   <div class="wide"><table><thead><tr><th>Pixel</th><th>Next state</th></tr></thead><tbody>
   <tr><td>\(T,F\) below \(I\)</td><td>\(\lambda(T)\), \(\lambda(F)\)</td></tr>
   <tr><td>axon \(X\)</td><td>\(\pm\) if a neighbour is \(\pm\) or a hillock \(K^\pm\) that fires, otherwise \(X\)</td></tr>
@@ -86,7 +89,7 @@
   <tr><td>hillock \(K\)</td><td>\(K^\pm\) after \(N^\pm\), then \(K\); it starts the axon</td></tr>
   <tr><td>output \(O\)</td><td>\(\omega(\pm)\) when \(\pm\) arrives</td></tr></tbody></table></div>
   <div class="frames" data-frames="neuron"></div>
-  <p class="cap">A neuron with two exciting synapses (green), an inhibiting one (orange) and threshold 1, computed with the project&rsquo;s own code. A quiet particle comes from the left, an excited and a quiet one from above. Nothing happens until all three have arrived. Then \(1\ge1\) and nothing forbids it, so an excited particle leaves below.</p>
+  <p class="cap">A neuron with two exciting synapses (green), an inhibiting one (orange) and threshold 1, computed with the project&rsquo;s own code. A quiet particle comes from the left, an excited and a quiet one from above. The neuron waits until all three have arrived. One exciting synapse holds an excited particle, \(1\ge\theta=1\), and the inhibiting synapse holds a quiet one. The neuron therefore fires, and an excited particle leaves below.</p>
   <div class="frames" data-frames="fork"></div>
   <p class="cap">A fork. Both next pixels see the particle at the same time, so each branch gets one copy. No rule says &ldquo;copy&rdquo;; it follows from the axon rule.</p>
   <div class="def"><p><b>What a neuron computes.</b> Let \(s_i\in\{+,-\}\) be what source \(i\) sends and \(W_{ij}\in\{-1,0,1\}\) the synapse from \(i\) to neuron \(j\) of type \(\tau(j)\). Then</p>
@@ -102,20 +105,21 @@
 
 <section id="actions">
   <h2>Actions, as mappings</h2>
-  <div class="def"><p><b>State.</b> \(s\) consists of the grid \(g\), the neurons placed, the wiring \(W\), the axon at work with its tip \(p\) and last move, and the laws \(\ell\). The episode has three phases: place five neurons, grow the axons of A, B and neurons 1 to 4 (and the output&rsquo;s), choose the laws.</p></div>
-  <div class="wide"><table><thead><tr><th>Decision</th><th>Options</th><th>Mapping</th></tr></thead><tbody>
-  <tr><td>ROW, COLUMN, TYPE</td><td>24, 24, 3</td><td>\(g^\prime=\operatorname{stamp}(g,N,(y,x),H_\tau)\): a nucleus with a body around it. Allowed if centres are at least 6 apart (larger of the two distances)</td></tr>
-  <tr><td>SIDE</td><td>4</td><td>\(g^\prime(q)=K\) at one side of the nucleus and \(X\) beyond it: the axon starts</td></tr>
-  <tr><td>CONE, 0 to 7</td><td>8</td><td>\(p^\prime=p+\delta_d,\ g^\prime(p^\prime)=X\): the axon grows</td></tr>
-  <tr><td>CONE, branch</td><td>1</td><td>\(p\) is remembered; a second branch starts there later (at most 4)</td></tr>
-  <tr><td>CONE, finish</td><td>1</td><td>\(g^\prime(p)=O\); only the output neuron&rsquo;s axon, from row 17 on</td></tr>
-  <tr><td>SIGN</td><td>2</td><td>when the axon touches neuron \(j\): \(g^\prime(q)=E\) or \(V\), \(W_{ij}^\prime=+1\) or \(-1\)</td></tr>
-  <tr><td>EMIT_AS, THRESHOLD, READ_AS</td><td>2, 3, 2</td><td>\(\ell^\prime=\ell\) with one more entry</td></tr></tbody></table></div>
+  <div class="def"><p><b>State.</b> \(s=(g,\,V,\,W,\,i,\,p,\,\ell)\): the grid, the neurons placed so far, the wiring, the source \(i\) whose axon is growing, the tip \(p\) of that axon, and the laws set so far.</p></div>
+  <p>An action \(a\) is a mapping \(T_a:s\mapsto s^\prime\). An episode has three phases: the network places five neurons, then grows the axons of A, B and every neuron, then sets the seven laws. \(g[c\mapsto\sigma]\) denotes the grid \(g\) with the token at \(c\) replaced by \(\sigma\). Components that a mapping does not mention stay the same.</p>
+  <div class="wide"><table><thead><tr><th>Action</th><th>Choices</th><th>Mapping</th></tr></thead><tbody>
+  <tr><td>\(\text{place}(y,x,\tau)\)</td><td>24 rows, 24 columns, 3 types</td><td>\(g^\prime=\operatorname{stamp}(g,(y,x),\tau)\): a nucleus \(N\) at \((y,x)\), surrounded by body pixels \(H_\tau\). The network chooses \(y\), \(x\) and \(\tau\) in three decisions. Centres must be at least 6 apart (larger of the two distances)</td></tr>
+  <tr><td>\(\text{start}(q)\)</td><td>4 sides</td><td>\(g^\prime=g[q\mapsto K]\) for a pixel \(q\) at one side of the nucleus, and \(X\) beyond it: the axon leaves the neuron there</td></tr>
+  <tr><td>\(\text{grow}(d)\)</td><td>8 directions</td><td>\(p^\prime=p+\delta_d,\ g^\prime=g[p^\prime\mapsto X]\): the axon becomes one pixel longer</td></tr>
+  <tr><td>branch</td><td>1</td><td>\(p\) is stored, and a second branch starts there later (at most 4)</td></tr>
+  <tr><td>finish</td><td>1</td><td>\(g^\prime=g[p\mapsto O]\): the axon of the output neuron ends in the output pixel, from row 17 on</td></tr>
+  <tr><td>\(\text{sign}(w)\)</td><td>\(w\in\{+1,-1\}\)</td><td>when the axon touches neuron \(j\) at body pixel \(q\): \(W^\prime_{ij}=w\) and \(g^\prime=g[q\mapsto E]\) (exciting) or \(g[q\mapsto V]\) (inhibiting)</td></tr>
+  <tr><td>\(\text{law}_i(v)\)</td><td>2 or 3 values</td><td>\(\ell^\prime_i=v\) for the \(i\)-th of the seven laws</td></tr></tbody></table></div>
   <div class="pairs">
     <div data-crop="strict 0 2 4" data-at="7 5"><b>Place</b>: row, column and type stamp a body with its nucleus</div>
     <div data-crop="strict 15 15 4"><b>Grow</b>: one step of the axon of A</div>
     <div data-crop="strict 18 18 4"><b>Sign</b>: the axon has reached neuron 1 and makes an exciting synapse</div>
-    <div data-crop="strict 74 74 4" data-at="7 5"><b>Side</b>: the axon of neuron 1 leaves its body</div>
+    <div data-crop="strict 74 74 4" data-at="7 5"><b>Start</b>: the axon of neuron 1 leaves its body</div>
     <div data-crop="strict 22 24 4"><b>Branch</b>: two decisions, one that marks the place and one that goes on</div>
   </div>
   <figure><div data-episode="strict" data-start="15"></div><figcaption>All 183 decisions of the network trained with strict layers (seed 0), with its most probable choice each time.</figcaption></figure>
@@ -134,7 +138,7 @@
 
 <section id="network">
   <h2>The network</h2>
-  <figure><div data-arch="perceptron"></div><figcaption>The learning network. It is not the perceptron on the grid: it is the builder, and the perceptron is what it builds. Bars as in <a href="../blank-grid/#network">RL from a blank grid</a>.</figcaption></figure>
+  <figure><div data-arch="perceptron"></div><figcaption>The learning network. It is separate from the perceptron on the grid: the learning network builds, and the perceptron is what it builds. Bars as in <a href="../blank-grid/#network">RL from a blank grid</a>.</figcaption></figure>
 \[ h=\max(0,Wx+b)\in\mathbb R^{64},\qquad \pi_\theta(a\mid s)=\operatorname{softmax}_{a\text{ allowed}}(Vh+b^\prime)_a,\qquad V_\theta(s)=v^\top h+v_0 \]
 </section>
 
@@ -156,11 +160,11 @@
   <div class="beside" data-fixed="perceptron"></div>
   <p>Four pixels, an empty margin, and the lower quarter for the output, as before. In addition there are exactly five neurons, and each is a finished piece:</p>
   <div class="rules">
-    <div data-win="hhhhshhhh" data-net><p>what ROW, COLUMN and TYPE stamp: a nucleus and its body</p></div>
+    <div data-win="hhhhshhhh" data-net><p>what a place action stamps: a nucleus and its body</p></div>
     <div data-win="hvhvshh|h" data-net><p>after the axons have come: synapses where they arrive, a hillock where one leaves</p></div>
   </div>
   <p>Also given: \(\Phi_\ell\), that is how axons, synapses and neurons work, up to the seven laws; that axons grow as connected lines; the reward for connecting neurons and for having them differ. &ldquo;Perceptron&rdquo; therefore describes what we asked for. What the network found is where things go and who computes what.</p>
-  <p><a href="../painter/">The last method</a> takes away the finished bodies and the connected lines.</p>
+  <p><a href="../painter/">The <a href="../painter/">last method</a> removes the finished bodies and the connected lines.</p>
 </section>
 
 <section id="results">

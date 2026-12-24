@@ -109,7 +109,7 @@ const move = (d, pen) => `p ← p + (${signed(DIR[d][0])}, ${signed(DIR[d][1])})
 const SITUATION = i => i < 4 ? `P${i + 1} at the output` : i < 68 ? `P${(i - 4 >> 4) + 1} meets P${((i - 4 >> 2) & 3) + 1} beside H${(i - 4 & 3) + 1}` : i < 84 ? `P${(i - 68 >> 2) + 1} beside H${(i - 68 & 3) + 1}` : i < 88 ? `P${i - 83} on a free axon` : `${TRUTH[i - 88]} at its input`;
 const EPISODES = {
   blank: () => {                                            // see _grow and _legislate in backend/neural/rl.py
-    const {steps, laws, final} = FORMAL.blank, names = ['PEN', 'BODY_TYPE', 'LEAVE_AS', 'AT_OUTPUT', 'ON_MEETING', 'AT_BODY', 'FREE', 'TURN'];
+    const {steps, laws, final} = FORMAL.blank, names = ['pen: move, neuron or finish', 'neuron type', 'law at an input', 'law at the output', 'law for a meeting', 'law beside a neuron', 'law on a free axon', 'turn of a law'];
     let law = 0;
     return steps.map(([head, a, p, allowed, pen, grid], i) => {
       let what, does;
@@ -125,7 +125,7 @@ const EPISODES = {
     });
   },
   strict: () => {                                           // see play and _axon in backend/neural/perceptron.py
-    const {steps, final} = FORMAL.strict, names = ['ROW', 'COLUMN', 'TYPE', 'SIDE', 'CONE', 'SIGN', 'EMIT_AS', 'THRESHOLD', 'READ_AS'];
+    const {steps, final} = FORMAL.strict, names = ['place: row', 'place: column', 'place: type', 'start of the axon', 'grow, branch or finish', 'sign of the synapse', 'law λ', 'law θ', 'law ω'];
     let last = 0, row = 0, laws = [6, 7, 8].map(h => 0);
     return steps.map(([head, a, p, allowed, pen, grid], i) => {
       if (head === 0) row = a;
@@ -137,7 +137,7 @@ const EPISODES = {
     });
   },
   painter: () => {                                          // see paint in backend/neural/painter.py
-    const {steps, start} = FORMAL.painter, n = 24, names = ['PAINT', 'MOVE', 'ROW', 'COLUMN'], fixed = [[2, 6], [2, 17], [21, 12]].map(([y, x]) => y * n + x);
+    const {steps, start} = FORMAL.painter, n = 24, names = ['paint or keep', 'move, jump or stay', 'jump: row', 'jump: column'], fixed = [[2, 6], [2, 17], [21, 12]].map(([y, x]) => y * n + x);
     let grid = 'b'.repeat(n * n), pen = start, row = 0, score = 0;
     const put = (i, t) => grid = grid.slice(0, i) + t + grid.slice(i + 1);
     put(fixed[0], 'a'); put(fixed[1], 'a'); put(fixed[2], 'l');
@@ -155,7 +155,7 @@ const EPISODES = {
       else if (head === 3) { pen = [row, a]; [what, does] = [`column ${a}`, `p ← ${at(pen)}`]; }
       else { const l = head - 4; [what, does] = l < 2 ? [`${TRUTH[l]} becomes ${SIGNS[a]}`, `λ${TRUTH[l][0]} = ${SIGNS[a]}`] : l < 5 ? [`threshold ${a} for type ${l - 1}`, `θ${l - 1} = ${a}`] : [`${SIGNS[l - 5]} is read as ${TRUTH[a]}`, `ω(${SIGNS[l - 5]}) = ${TRUTH[a]}`]; }
       score += r;
-      return {grid: before, next: grid, pen: head < 4 ? was : null, after: head < 4 ? pen : null, name: names[head] || 'LAW', what, does, p, allowed: null, options: [11, 10, 24, 24, 2, 2, 3, 3, 3, 2, 2][head], r, score};
+      return {grid: before, next: grid, pen: head < 4 ? was : null, after: head < 4 ? pen : null, name: names[head] || `law ${head < 6 ? 'λ' : head < 9 ? 'θ' : 'ω'}`, what, does, p, allowed: null, options: [11, 10, 24, 24, 2, 2, 3, 3, 3, 2, 2][head], r, score};
     });
   },
 };
@@ -229,11 +229,11 @@ document.querySelectorAll('[data-net]:not(.watch)').forEach(e => {
 // ---- the learning networks of methods 5 to 7: groups of inputs, hidden layer, groups of outputs, with their sizes
 const ARCH = {
   blank: {inputs: [['kind of decision', 8], ['which pen', 2], ['row, column of pen', 48], ['last move', 9], ['5×5 pixels, 5 classes', 125], ['neurons so far', 5], ['situation to decide', 90], ['laws so far', 100]],
-    outputs: [['PEN', 17], ['BODY_TYPE', 4], ['LEAVE_AS', 4], ['AT_OUTPUT', 3], ['ON_MEETING', 5], ['AT_BODY', 6], ['FREE', 2], ['TURN', 16], ['value V', 1]]},
+    outputs: [['pen', 17], ['neuron type', 4], ['law: input', 4], ['law: output', 3], ['law: meeting', 5], ['law: neuron', 6], ['law: axon', 2], ['law: turn', 16], ['value V', 1]]},
   perceptron: {inputs: [['kind of decision', 9], ['row, column', 48], ['whose axon', 9], ['which neuron or law', 7], ['last move', 9], ['which branch', 4], ['wiring W so far', 126], ['way to each neuron', 112], ['5×5 pixels, 4 classes', 100], ['neuron types', 21], ['laws so far', 21], ['not used', 3]],
-    outputs: [['ROW', 24], ['COLUMN', 24], ['TYPE', 3], ['SIDE', 4], ['CONE', 10], ['SIGN', 2], ['EMIT_AS', 2], ['THRESHOLD', 3], ['READ_AS', 2], ['value V', 1]]},
+    outputs: [['place: y', 24], ['place: x', 24], ['place: τ', 3], ['start', 4], ['grow', 10], ['sign', 2], ['law λ', 2], ['law θ', 3], ['law ω', 2], ['value V', 1]]},
   painter: {inputs: [['kind of decision', 11], ['5×5 pixels, 12 classes', 300], ['signals they carry', 100], ['row, column of pen', 48], ['where nuclei are', 576], ['way to a synapse', 50], ['to a useful one', 50], ['way to the output', 50], ['progress', 40], ['row to jump to', 24], ['laws so far', 21], ['neuron types', 18], ['wiring', 108], ['output hears', 8]],
-    outputs: [['PAINT', 11], ['MOVE', 10], ['ROW', 24], ['COLUMN', 24], ['λ(T), λ(F)', 4], ['θ₁, θ₂, θ₃', 9], ['ω(+), ω(−)', 4], ['value V', 1]], skip: true},
+    outputs: [['paint', 11], ['move', 10], ['jump: y', 24], ['jump: x', 24], ['λ(T), λ(F)', 4], ['θ₁, θ₂, θ₃', 9], ['ω(+), ω(−)', 4], ['value V', 1]], skip: true},
 };
 document.querySelectorAll('[data-arch]').forEach(e => {
   const {inputs, outputs, skip} = ARCH[e.dataset.arch], W = Math.min(640, e.clientWidth || 640), row = 30, H = Math.max(inputs.length, outputs.length) * row + 34;
