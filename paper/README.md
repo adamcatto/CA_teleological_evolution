@@ -2,6 +2,7 @@
 
 `paper.tex` is the manuscript, drafted for *Entropy*. Build it with `pdflatex paper.tex` (twice).
 `\drafttrue` at the top switches on the review marks, line numbers and the notes for the author.
+The website serves its own copy: after a rebuild, run `cp paper.pdf ../docs/paper.pdf`.
 
 `numbers.tex` and `figs/` are generated from `data/`:
 
