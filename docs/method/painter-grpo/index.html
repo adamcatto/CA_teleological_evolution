@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RL that paints every pixel, with GRPO: finding a cellular automaton that computes XOR</title>
+<meta name="description" content="The network that paints a whole grid, trained with GRPO in place of PPO, and with two penalties that make the initial grids change more smoothly from trial to trial.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@500;700&family=Literata:opsz,wght@7..72,400;7..72,600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../katex/katex.min.css"><link rel="stylesheet" href="../../style.css">
+</head>
+<body class="method">
+<canvas id="axon" aria-hidden="true"></canvas>
+<main>
+<header>
+  <p class="up"><a href="../../">Fix the end. Find the beginning.</a> Method 8 of 8</p>
+  <h1>RL that paints every pixel, with GRPO</h1>
+  <p class="lede">{{LEDE}}</p>
+</header>
+
+<nav class="toc" aria-label="Contents">
+  <div><h2>On this page</h2><ol><li><a href="#glance">At a glance</a></li><li><a href="#watch">Painted grids at work</a></li><li><a href="#why">The idea</a></li><li><a href="#works">State and laws</a></li><li><a href="#actions">Actions, as mappings</a></li><li><a href="#reward">The reward</a></li><li><a href="#network">The network</a></li><li><a href="#learning">The learning rule: GRPO</a></li><li><a href="#smooth">Smoother beginnings: two penalties</a></li><li><a href="#measure">How smoothness is measured</a></li><li><a href="#fixed">What is hardcoded</a></li><li><a href="#results">Results: GRPO and PPO</a></li><li><a href="#smoothresults">Results: smoothness</a></li><li><a href="#trials">The initial grids, trial after trial</a></li><li><a href="#run">Run it</a></li></ol></div>
+  <div><h2>All methods</h2><ol><li><a href="../reinforce/">REINFORCE</a></li><li><a href="../circuits/">Evolved circuits</a></li><li><a href="../pixels/">Evolved pixels and 3&times;3 rules</a></li><li><a href="../particles/">Evolved particles</a></li><li><a href="../blank-grid/">RL from a blank grid</a></li><li><a href="../perceptron/">RL perceptron</a></li><li><a href="../painter/">RL that paints every pixel</a></li><li><b aria-current="page">RL that paints every pixel, with GRPO</b></li></ol><p class="also"><a href="../">Definitions</a><br><a href="../../sitemap/">Sitemap</a></p></div>
+</nav>
+
+<section id="glance">
+  <h2>At a glance</h2>
+  <p>This section summarises the method. The full explanation follows below: <a href="#why">the idea</a>, <a href="#learning">the learning rule</a>, <a href="#smooth">the penalties</a>, <a href="#measure">the measures of smoothness</a> and the results for <a href="#results">GRPO</a> and for <a href="#smoothresults">smoothness</a>.</p>
+  <p>This method trains the network of <a href="../painter/">method 7</a> on the same game with another learning algorithm. The network controls a pen on a blank 24×24 grid. In each of 300 rounds it paints the pixel under the pen, or leaves it, and then moves the pen. After the last round it sets seven laws. Method 7 learns with PPO, which judges a decision against the network&rsquo;s own estimate of the reward to come. This method learns with GRPO (group relative policy optimisation), which has no such estimate and compares grids of the same group with each other. A second set of experiments keeps PPO and adds a penalty that is meant to make the initial grid change more smoothly from one trial to the next.</p>
+  <dl>
+    <dt>Goal</dt><dd>To find a policy \(\pi_\theta\) that paints a grid \(g\in\Sigma^{24\times24}\) and sets seven laws \(\ell\) that together solve XOR in all four input cases, and to find out what the learning algorithm and a smoothness penalty change.</dd>
+    <dt>Laws, actions, network, reward</dt><dd>Those of method 7. The game is unchanged.</dd>
+    <dt>Learning</dt><dd>GRPO, 256 episodes per round in 8 groups of 32. Two versions: one score for each whole grid, as published, or one for each move.</dd>
+    <dt>Control</dt><dd>PPO with one score for each whole grid. It separates the effect of the algorithm from the effect of rewarding every move.</dd>
+    <dt>Penalties</dt><dd>With PPO: a KL penalty for moving away from earlier policies, or a structural penalty for each pixel in which a grid differs from the last batch.</dd>
+    <dt>Smoothness</dt><dd>Three measures on successive initial grids: changed pixels, structural similarity, and how far neurons move.</dd>
+    <dt>Fixed in advance</dt><dd>As in method 7: the input and output pixels, the update function \(\Phi_\ell\) up to the seven laws, and the score \(S\).</dd>
+    <dt>Result</dt><dd>{{RESULT}}</dd>
+  </dl>
+</section>
+
+<section id="watch">
+  <h2>Painted grids at work</h2>
+  <div class="watch" role="group" aria-label="Animation on the four input cases" data-net data-painter>
+    <div class="bar">
+      <div class="seg" role="group" aria-label="Which run"></div>
+      <button class="play">Pause</button>
+      <label class="scrub"><span class="sr">Time step</span><input type="range" min="0" value="0"></label>
+      <output></output>
+    </div>
+    <div class="cases"></div>
+    <ul class="key" aria-label="Colours"><li><i style="background:#4060ff"></i>true</li><li><i style="background:#ff3c3c"></i>false</li><li><i style="background:#3e7d23"></i>axon</li><li><i style="background:#fff"></i>excited</li><li><i style="background:#00e1ff"></i>quiet</li><li><i style="background:linear-gradient(90deg,#b02626 33%,#961e3e 33% 66%,#a84216 66%)"></i>neuron, three types</li><li><i style="background:#5c1010"></i>nucleus</li><li><i style="background:#78d250"></i>exciting synapse</li><li><i style="background:#ff8c28"></i>inhibiting synapse</li><li><i style="background:#d76969"></i>where its axon leaves</li><li><i style="background:#fff028"></i>output</li></ul>
+    <p class="cap">{{WATCHCAP}}</p>
+  </div>
+  {{WATCHTEXT}}
+</section>
+
+<section id="why">
+  <h2>The idea</h2>
+  <p>PPO needs a second output of the network, the value \(V(s)\): an estimate of the reward still to come. A decision counts as good if it led to more than \(V\) predicted. GRPO, introduced to train language models (<a href="https://arxiv.org/abs/2402.03300">Shao et al., 2024</a>), drops the estimate. It lets the policy answer the same question several times and compares the answers. An answer counts as good if it is better than the average of its group.</p>
+  <p>The painter fits this scheme, because every episode answers the same question: paint a blank grid so that it computes XOR. There is one difference to language models. There, only the finished answer can be judged. Here the score changes after every painted pixel, so there is a choice between judging a whole grid and judging each move. We test both.</p>
+  <p>The second question is about the path of the learning. The <a href="../../#plasticity">videos of initial grids</a> flicker: from one trial to the next, many pixels change. Part of this comes from chance, since the network draws its decisions at random, and part from learning, since the network changes. A penalty can act on either.</p>
+</section>
+
+<section id="works">
+  <h2>State and laws</h2>
+  <p>State and laws are those of method 7 and are repeated here so that this page can be read on its own.</p>
+  <p>The grid has side \(n=24\) and a vocabulary \(\Sigma\) of 26 tokens. In one time step, every pixel takes its next state from its own 3×3 window \(W_c\), all at the same time:</p>
+\[ x_{t+1}(c)=\Phi_\ell\big(W_c(x_t)\big)\quad\text{for all }c \]
+  <p>The update function \(\Phi_\ell\) is given and is the same as for the <a href="../perceptron/#works">perceptron</a>, where a table lists what each kind of pixel does. It contains seven open parameters \(\ell=(\lambda(T),\lambda(F),\theta_1,\theta_2,\theta_3,\omega(+),\omega(-))\). These parameters are the laws, and the network sets them:</p>
+  <div class="wide"><table><thead><tr><th>Law</th><th>Values</th><th>Meaning</th></tr></thead><tbody>
+  <tr><td>\(\lambda(T),\lambda(F)\)</td><td>\(\{+,-\}\)</td><td>which particle a true or false input releases: excited (\(+\)) or quiet (\(-\))</td></tr>
+  <tr><td>\(\theta_1,\theta_2,\theta_3\)</td><td>\(\{0,1,2\}\)</td><td>firing threshold of each of the three neuron types: the number of excited particles needed at its exciting synapses</td></tr>
+  <tr><td>\(\omega(+),\omega(-)\)</td><td>\(\{T,F\}\)</td><td>which truth value the output pixel takes when an excited or a quiet particle arrives</td></tr></tbody></table></div>
+  <p>The network paints with a palette \(\mathcal P\subset\Sigma\) of ten tokens:</p>
+  <ul class="tokens" data-tokens="bghisvy|kf" data-net></ul>
+  <div class="def"><p><b>State.</b> \(s=(g,\,p,\,m,\,\ell)\): the grid so far, the pen&rsquo;s place \(p\in\Lambda\), the number \(m\) of rounds completed, and the laws set so far. At the start \(g\) is blank except for the three fixed pixels, and \(p\) is random.</p></div>
+  <div class="def"><p><b>Neurons are not part of the state.</b> A nucleus with a ring around it acts as a neuron because of what \(\Phi_\ell\) does with these windows:</p>
+  <div class="rules"><div data-win="hvhhshh|h" data-net><p>works: synapse, nucleus, hillock</p></div><div data-win="hvhhshhhh" data-net><p>does nothing: no hillock, so no axon hears it</p></div><div data-win="hhhhshh|h" data-net><p>does nothing: no synapse, so nothing arrives</p></div></div></div>
+</section>
+
+<section id="actions">
+  <h2>Actions, as mappings</h2>
+  <p>An action \(a\) is a mapping \(T_a:s\mapsto s^\prime\) from the state \(s=(g,p,m,\ell)\) to the next. An episode consists of 300 rounds of one paint action and one move action, followed by seven law actions. No action is ever forbidden.</p>
+  <div class="wide"><table><thead><tr><th>Action</th><th>Choices</th><th>Mapping of \((g,p,m,\ell)\)</th></tr></thead><tbody>
+  <tr><td>\(\text{paint}(\sigma)\)</td><td>10 tokens \(\sigma\in\mathcal P\)</td><td>\(\big(g[p\mapsto\sigma],\,p,\,m,\,\ell\big)\); no effect if \(p\) is one of the three fixed pixels</td></tr>
+  <tr><td>keep</td><td>1</td><td>\((g,p,m,\ell)\): the pixel stays as it is</td></tr>
+  <tr><td>\(\text{move}(d)\)</td><td>8 directions</td><td>\(\big(g,\,\operatorname{clip}(p+\delta_d),\,m+1,\,\ell\big)\): the pen steps to a neighbour; clip keeps it on the grid</td></tr>
+  <tr><td>stay</td><td>1</td><td>\((g,p,m+1,\ell)\)</td></tr>
+  <tr><td>\(\text{jump}(y,x)\)</td><td>24 rows, 24 columns</td><td>\(\big(g,\,(y,x),\,m+1,\,\ell\big)\): the pen goes to any pixel</td></tr>
+  <tr><td>\(\text{law}_i(v)\)</td><td>2 or 3 values</td><td>\((g,p,m,\ell^\prime)\) with \(\ell^\prime_i=v\) for the \(i\)-th of the seven laws</td></tr></tbody></table></div>
+  <p>A jump takes three decisions: to jump, the row \(y\), and the column \(x\). An episode therefore has 607 decisions, plus two for each jump. This number matters below, because it says among how many decisions the credit for one grid has to be divided.</p>
+</section>
+
+<section id="reward">
+  <h2>The reward</h2>
+  <p>The reward is the change of the score of method 7, so the rewards of an episode add up to the score at its end:</p>
+\[ r_t=S(g_{t+1},\ell_{t+1})-S(g_t,\ell_t),\qquad \sum_t r_t=S(g_T,\ell_T)-S(g_0,\ell_0) \]
+\[ \begin{aligned} S(g,\ell)=\ &\underbrace{\textstyle\sum_{c}\varsigma(c)}_{\text{shape}}+0.5\,\mu+\underbrace{5\,\phi-d+a}_{\text{wiring}}+\underbrace{4.4\,k+D+F}_{\text{function}}+20\,j+\underbrace{4\,o+Q}_{\text{answer}} \end{aligned} \]
+  <p>The terms are explained in <a href="../painter/#reward">the reward of method 7</a>. Write \(r_t\) for the reward of decision \(t\) and \(R=\sum_t r_t\) for the total of an episode. With the structural penalty, \(r_t\) gets one more term, given <a href="#smooth">below</a>.</p>
+</section>
+
+<section id="network">
+  <h2>The network</h2>
+  <figure><div data-arch="painter"></div><figcaption>The network is that of method 7. GRPO does not use its last output, the value \(V(s)\).</figcaption></figure>
+\[ \pi_\theta(\cdot\mid s)=\operatorname{softmax}\big(V\max(0,Wx+b)+Dx\big),\qquad x\in\{0,1\}^{1404} \]
+</section>
+
+<section id="learning">
+  <h2>The learning rule: GRPO</h2>
+  <p>A batch has 256 episodes, divided into groups \(G\) of 32. All episodes of a group begin in the same state: the blank grid with the pen at the same random place. They differ only in what the network then draws at random.</p>
+  <div class="def"><p><b>GRPO, one score per grid</b> (as published). Every decision of episode \(i\) gets the same advantage, the total reward of the grid in units of its group:</p>
+\[ \hat A_{i,t}=\frac{R_i-\operatorname{mean}_{j\in G}R_j}{\operatorname{std}_{j\in G}R_j}\quad\text{for all }t \]</div>
+  <div class="def"><p><b>GRPO, one score per move.</b> A decision gets the discounted reward from there on, compared with the group at the same moment \(\tau(t)\) of the episode (the same round, painting or moving, or the same law):</p>
+\[ R_{i,t}=\sum_{u\ge t}\gamma^{u-t}r_{i,u},\qquad \hat A_{i,t}=\frac{R_{i,t}-\operatorname{mean}_{j\in G}R_{j,\tau(t)}}{\text{root mean square of these differences in }G},\qquad\gamma=0.99 \]</div>
+  <p>Both versions then use the clipped loss of PPO, without the term for the value:</p>
+\[ L=\operatorname{mean}\Big[-\min\big(q\hat A,\ \operatorname{clip}(q,0.8,1.2)\,\hat A\big)-c_H H\Big],\qquad q=\frac{\pi_\theta(a\mid s)}{\pi_{\text{old}}(a\mid s)} \]
+  <p>The published loss also has a penalty for moving away from a reference policy, the network before training. Our untrained network chooses almost uniformly among its options, and the divergence from a uniform policy is a constant minus the entropy \(H\). The bonus \(c_H H\), which method 7 has too, therefore does the same work, and we keep it with the same weights.</p>
+  <div class="def"><p><b>PPO, one score per grid</b> (control). As in methods 5 and 6, every decision is credited with the total of its grid and judged against the value: \(\hat A_{i,t}\propto R_i-V(s_{i,t})\).</p></div>
+  <ol class="flow">
+    <li><b>Paint</b>8 groups of 32 grids with fixed weights</li>
+    <li><b>Test</b>stop if 95% are right, five times in a row</li>
+    <li><b>Compare</b>\(\hat A\) for every decision, within its group</li>
+    <li><b>Learn</b>3 passes in minibatches of 4,096 decisions, one Adam step each, rate \(10^{-3}\)</li>
+    <li><b>Forget</b>everything but the weights; back to 1. Give up after 256,000 grids</li>
+  </ol>
+</section>
+
+<section id="smooth">
+  <h2>Smoother beginnings: two penalties</h2>
+  <p>Both penalties are added to the PPO of method 7. They differ in what they hold on to: the policy, or the grids.</p>
+  <div class="def"><p><b>KL penalty: hold on to the policy.</b> A copy \(\bar\theta\) of the weights follows the network slowly, \(\bar\theta\leftarrow0.95\,\bar\theta+0.05\,\theta\) after each update. The loss gets the term</p>
+\[ +\ \beta\,\operatorname{KL}\big(\pi_\theta(\cdot\mid s)\,\|\,\pi_{\bar\theta}(\cdot\mid s)\big) \]
+  <p>A policy that chooses at random is not penalised for that. Only a change of its probabilities costs something.</p></div>
+  <div class="def"><p><b>Structural penalty: hold on to the grids.</b> Let \(h(c,\sigma)\) be the share of the 256 grids of the last batch that have token \(\sigma\) at place \(c\), averaged over the 3×3 window around \(c\) with weights 1, 2, 1 in each direction. A grid \(g\) differs from the last batch by</p>
+\[ d(g)=\sum_{c}\big(1-h(c,g(c))\big), \]
+  <p>the number of pixels in which it is expected to disagree with a grid drawn from that batch. Because \(h\) is averaged over neighbours, a structure that has moved by one pixel still counts in part. The penalty is \(\kappa\,d(g)\). It is paid pixel by pixel, as the change that each painted pixel makes:</p>
+\[ r_t=S(s_{t+1})-S(s_t)-\kappa\,\big(d(g_{t+1})-d(g_t)\big) \]
+  <p>Unlike the KL penalty, this one also acts on chance: a pixel that comes and goes at random costs something even if the policy stays the same.</p></div>
+  <p>Weights: \(\beta\) and \(\kappa\) are 0.1 or 0.3. We chose them from short runs with seed 44, which is not among the seeds below.</p>
+</section>
+
+<section id="measure">
+  <h2>How smoothness is measured</h2>
+  <p>The measures compare the initial grids of two successive trials. A grid is first reduced to its tissue: neuron, axon or nothing. This makes them applicable to every method, whatever its tokens are.</p>
+  <dl>
+    <dt>Changed pixels</dt><dd>The number of pixels in which the tissue differs. Simple, but blind to space: a neuron that moves by one pixel counts as much as one that vanishes while another appears elsewhere.</dd>
+    <dt>Structural similarity</dt><dd>The index SSIM (<a href="https://doi.org/10.1109/TIP.2003.819861">Wang et al., 2004</a>) of the maps of neurons and axons. It compares mean, variance and covariance in a small Gaussian window (\(\sigma=1.5\)) around each place, and we average it over all places where either grid has something. 1 means equal and about 0 means unrelated. Axons are one pixel wide, so it is strict: shifting a whole grid by one pixel lowers it to 0.26.</dd>
+    <dt>Movement of neurons</dt><dd>The centres of the neurons in the two grids are matched in the cheapest way. A match costs the distance in pixels, at most 8, and a neuron without a partner costs 8. The measure is the mean per neuron. A shift of the whole grid by one pixel gives 1.</dd>
+    <dt>Drift</dt><dd>To separate learning from chance, let \(p_u(c,\sigma)\) be the share of grids in batch \(u\) with token \(\sigma\) at \(c\). Two grids of different batches differ in more pixels than two of the same batch, and the excess is
+\[ D_u=\tfrac12\sum_{c,\sigma}\big(p_u(c,\sigma)-p_{u+10}(c,\sigma)\big)^2 . \]
+    It is the number of pixels that change because the network has learned for ten updates. We correct it for the finite size of the batches.</dd>
+  </dl>
+</section>
+
+<section id="fixed">
+  <h2>What is hardcoded</h2>
+  <div class="beside" data-fixed="painter"></div>
+  <p>As in method 7, three pixels are fixed: the two inputs and the output. The knowledge of what a perceptron looks like is in the score \(S\). GRPO adds the size of the groups. The structural penalty adds no knowledge about the goal. It only says that the next grids should resemble the last ones, whatever these are.</p>
+</section>
+
+{{RESULTS}}
+
+<section id="run">
+  <h2>Run it</h2>
+<pre><code>pip install -r requirements-evolve.txt
+python paint.py --seed 41 --algorithm grpo         # one score per grid
+python paint.py --seed 41 --algorithm grpo-steps   # one score per move
+python paint.py --seed 41 --algorithm ppo-total    # PPO, one score per grid
+python paint.py --seed 41 --kl 0.1                 # PPO with the KL penalty
+python paint.py --seed 41 --structure 0.1          # PPO with the structural penalty</code></pre>
+  <p>A run takes between 40 and 90 minutes on one core. Without these options <code>paint.py</code> is method 7. Code: <a href="https://github.com/adamcatto/CA_teleological_evolution/blob/main/backend/neural/painter.py"><code>backend/neural/painter.py</code></a> (<code>compare</code>, <code>habits</code>, <code>train</code>), <a href="https://github.com/adamcatto/CA_teleological_evolution/blob/main/backend/neural/painter_net.py"><code>backend/neural/painter_net.py</code></a>. Measurements: <a href="https://github.com/adamcatto/CA_teleological_evolution/blob/main/paper/analysis/painter_variants.py"><code>paper/analysis/painter_variants.py</code></a>, <a href="https://github.com/adamcatto/CA_teleological_evolution/blob/main/paper/analysis/smoothness.py"><code>paper/analysis/smoothness.py</code></a>. More detail in the <a href="https://github.com/adamcatto/CA_teleological_evolution/blob/main/paper/paper.pdf">paper</a>, Section 5.5.</p>
+</section>
+
+<nav class="turn" aria-label="Previous and next method"><a rel="prev" href="../painter/">&larr; 7. RL that paints every pixel</a></nav>
+<nav class="foot" aria-label="Site"><a href="../../">Start</a><a href="../">Definitions</a><a href="../reinforce/">1. REINFORCE</a><a href="../circuits/">2. Evolved circuits</a><a href="../pixels/">3. Evolved pixels and 3&times;3 rules</a><a href="../particles/">4. Evolved particles</a><a href="../blank-grid/">5. RL from a blank grid</a><a href="../perceptron/">6. RL perceptron</a><a href="../painter/">7. RL that paints every pixel</a><a href="../painter-grpo/">8. RL that paints every pixel, with GRPO</a><a href="../../sitemap/">Sitemap</a><a href="https://github.com/adamcatto/CA_teleological_evolution">Code</a></nav>
+</main>
+<script src="../../data.js"></script><script src="data.js"></script><script src="../../grid.js"></script><script src="../method.js"></script>
+<script src="../../katex/katex.min.js"></script><script src="../../katex/auto-render.min.js"></script><script src="../formal.js"></script><script src="../diagrams.js"></script>
+</body>
+</html>

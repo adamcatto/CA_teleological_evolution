@@ -61,3 +61,35 @@ def compare(g, h):
     """(changed, similarity, moved) for each pair of grids."""
     a, b = tissue(g), tissue(h)
     return np.stack([(a != b).any(axis=-1).sum(axis=(1, 2)), similarity(a, b), [moved(x, y) for x, y in zip(g, h)]], axis=1)
+
+
+# ------------------------------------------------------------------------------------ the methods
+
+STAGES = ((0, 0.1), (0.45, 0.55), (0.9, 1))                 # begin, middle and end of a run, as shares of its trials
+PAIRS = 1500                                                # pairs of successive trials that are compared in each
+
+
+def stages(grids):
+    """Means over pairs of successive trials at the three stages: [stage, (share of pixels changed, similarity, moved)]."""
+    rows = []
+    for a, b in STAGES:
+        k = np.unique(np.linspace(a * len(grids), b * len(grids) - 2, PAIRS).astype(int))
+        m = np.nanmean(compare(grids[k], grids[k + 1]), axis=0)
+        rows.append([m[0] / grids[0].size, m[1], m[2]])
+    return np.array(rows)
+
+
+if __name__ == "__main__":
+    # one run of each method that solves XOR, the one that the plasticity videos show (paper/plasticity/record.py)
+    import lzma, os, pickle, sys
+    from paths import DATA, ROOT
+    sys.path.insert(0, ROOT)
+    from backend.neural.painter import EpisodeFile
+    table = {}
+    for name in ("circuits", "pixels", "particles", "blank", "strict", "relaxed"):
+        table[name] = stages(np.load(os.path.join(ROOT, "outs", "plasticity", name + ".npz"))["grids"])
+    table["painter"] = stages(np.concatenate([u.grids for u in EpisodeFile(os.path.join(ROOT, "outs", "painter_41.bin"))]))
+    with lzma.open(os.path.join(DATA, "smoothness.pkl.xz"), "wb") as f:
+        pickle.dump(table, f)
+    for name, rows in table.items():
+        print(f"{name:10}", *(f"changed {100 * c:5.1f}%  similarity {s:.2f}  moved {m:.2f} |" for c, s, m in rows))

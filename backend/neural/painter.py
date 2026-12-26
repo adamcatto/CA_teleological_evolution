@@ -676,8 +676,8 @@ def _see(head, y, x, codes, grid, reading, facts, last, row, left, laws, f):
 def paint(net, seed, start, moves, w, discount, trace, habit, stay, grid, laws, facts, buf, e, greedy):
     """
     One episode, as episode ``e`` of the buffer. Returns the number of decisions. Episodes with the same ``start`` begin
-    with the pen at the same place, and ``seed`` decides everything else. ``stay`` = the reward for each pixel that is painted as in earlier
-    grids, times how common that was there (``habit``, see ``habits``).
+    with the pen at the same place, and ``seed`` decides everything else. ``stay`` = the reward for each pixel that is painted as in
+    earlier grids, times how common that was there (``habit``, see ``habits``).
     """
     seen, heads, acts, probs, values, returns, _ = buf
     np.random.seed(start)
@@ -751,7 +751,8 @@ def paint_batch(theta, seed, group, moves, w, discount, trace, habit, stay, grid
     """A batch of episodes. ``group`` of them, one after the other, begin at the same place."""
     net = views(theta, FEATURES, OUTPUTS)
     for e in prange(len(grids)):
-        buf[6][e] = paint(net, seed + e, seed + e // group * group, moves, w, discount, trace, habit, stay, grids[e], laws[e], facts[e], buf, e, False)
+        buf[6][e] = paint(net, seed + e, seed + e // group * group, moves, w, discount, trace, habit, stay, grids[e], laws[e],
+                          facts[e], buf, e, False)
 
 
 NO_HABIT = np.zeros((N, N, KEEP), dtype=np.float32)
