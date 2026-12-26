@@ -13,14 +13,14 @@
 <canvas id="axon" aria-hidden="true"></canvas>
 <main>
 <header>
-  <p class="up"><a href="../../">Fix the end. Find the beginning.</a> Method 7 of 7</p>
+  <p class="up"><a href="../../">Fix the end. Find the beginning.</a> Method 7 of 8</p>
   <h1>RL that paints every pixel</h1>
   <p class="lede">Only three pixels are fixed: the two inputs and the output. A network paints all others with a pen, one pixel at a time, and then sets the laws. No neuron and no axon is ready-made. One of four runs solved XOR.</p>
 </header>
 
 <nav class="toc" aria-label="Contents">
   <div><h2>On this page</h2><ol><li><a href="#glance">At a glance</a></li><li><a href="#watch">Painted grids at work</a></li><li><a href="#why">The idea</a></li><li><a href="#works">State and laws</a></li><li><a href="#actions">Actions, as mappings</a></li><li><a href="#reward">The reward</a></li><li><a href="#network">The network</a></li><li><a href="#learning">The learning rule</a></li><li><a href="#fixed">What is hardcoded</a></li><li><a href="#results">Results</a></li><li><a href="#failed">What failed first</a></li><li><a href="#trials">The initial grids, trial after trial</a></li><li><a href="#run">Run it</a></li></ol></div>
-  <div><h2>All methods</h2><ol><li><a href="../reinforce/">REINFORCE</a></li><li><a href="../circuits/">Evolved circuits</a></li><li><a href="../pixels/">Evolved pixels and 3&times;3 rules</a></li><li><a href="../particles/">Evolved particles</a></li><li><a href="../blank-grid/">RL from a blank grid</a></li><li><a href="../perceptron/">RL perceptron</a></li><li><b aria-current="page">RL that paints every pixel</b></li></ol><p class="also"><a href="../">Definitions</a><br><a href="../../sitemap/">Sitemap</a></p></div>
+  <div><h2>All methods</h2><ol><li><a href="../reinforce/">REINFORCE</a></li><li><a href="../circuits/">Evolved circuits</a></li><li><a href="../pixels/">Evolved pixels and 3&times;3 rules</a></li><li><a href="../particles/">Evolved particles</a></li><li><a href="../blank-grid/">RL from a blank grid</a></li><li><a href="../perceptron/">RL perceptron</a></li><li><b aria-current="page">RL that paints every pixel</b></li><li><a href="../painter-grpo/">RL that paints every pixel, with GRPO</a></li></ol><p class="also"><a href="../">Definitions</a><br><a href="../../sitemap/">Sitemap</a></p></div>
 </nav>
 
 <section id="glance">
@@ -209,8 +209,8 @@ python paint.py --seed 41       # about 40 minutes on one core; saves every grid
   <p>Code: <a href="https://github.com/adamcatto/CA_teleological_evolution/blob/main/paint.py"><code>paint.py</code></a>, <a href="https://github.com/adamcatto/CA_teleological_evolution/blob/main/backend/neural/painter.py"><code>backend/neural/painter.py</code></a>, <a href="https://github.com/adamcatto/CA_teleological_evolution/blob/main/backend/neural/painter_net.py"><code>backend/neural/painter_net.py</code></a>. Measurements: <a href="https://github.com/adamcatto/CA_teleological_evolution/blob/main/paper/analysis/painter_runs.py"><code>paper/analysis/painter_runs.py</code></a>. More detail in the <a href="https://github.com/adamcatto/CA_teleological_evolution/blob/main/paper/paper.pdf">paper</a>, Section 5.4. The animation as a file: <a href="../../images/painter.gif">painted grid</a>.</p>
 </section>
 
-<nav class="turn" aria-label="Previous and next method"><a rel="prev" href="../perceptron/">&larr; 6. RL perceptron</a></nav>
-<nav class="foot" aria-label="Site"><a href="../../">Start</a><a href="../">Definitions</a><a href="../reinforce/">1. REINFORCE</a><a href="../circuits/">2. Evolved circuits</a><a href="../pixels/">3. Evolved pixels and 3&times;3 rules</a><a href="../particles/">4. Evolved particles</a><a href="../blank-grid/">5. RL from a blank grid</a><a href="../perceptron/">6. RL perceptron</a><a href="../painter/">7. RL that paints every pixel</a><a href="../../sitemap/">Sitemap</a><a href="https://github.com/adamcatto/CA_teleological_evolution">Code</a></nav>
+<nav class="turn" aria-label="Previous and next method"><a rel="prev" href="../perceptron/">&larr; 6. RL perceptron</a><a rel="next" href="../painter-grpo/">8. RL that paints every pixel, with GRPO &rarr;</a></nav>
+<nav class="foot" aria-label="Site"><a href="../../">Start</a><a href="../">Definitions</a><a href="../reinforce/">1. REINFORCE</a><a href="../circuits/">2. Evolved circuits</a><a href="../pixels/">3. Evolved pixels and 3&times;3 rules</a><a href="../particles/">4. Evolved particles</a><a href="../blank-grid/">5. RL from a blank grid</a><a href="../perceptron/">6. RL perceptron</a><a href="../painter/">7. RL that paints every pixel</a><a href="../painter-grpo/">8. RL that paints every pixel, with GRPO</a><a href="../../sitemap/">Sitemap</a><a href="https://github.com/adamcatto/CA_teleological_evolution">Code</a></nav>
 </main>
 <script src="../../data.js"></script><script src="../../grid.js"></script><script src="../method.js"></script>
 <script src="../../katex/katex.min.js"></script><script src="../../katex/auto-render.min.js"></script><script src="../formal.js"></script><script src="../diagrams.js"></script>
