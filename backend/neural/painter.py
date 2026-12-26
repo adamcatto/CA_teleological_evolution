@@ -673,10 +673,11 @@ def _see(head, y, x, codes, grid, reading, facts, last, row, left, laws, f):
 
 
 @njit(cache=True)
-def paint(net, seed, start, moves, w, discount, trace, grid, laws, facts, buf, e, greedy):
+def paint(net, seed, start, moves, w, discount, trace, habit, stay, grid, laws, facts, buf, e, greedy):
     """
     One episode, as episode ``e`` of the buffer. Returns the number of decisions. Episodes with the same ``start`` begin
-    with the pen at the same place, and ``seed`` decides everything else.
+    with the pen at the same place, and ``seed`` decides everything else. ``stay`` = the reward for each pixel that is painted as in earlier
+    grids, times how common that was there (``habit``, see ``habits``).
     """
     seen, heads, acts, probs, values, returns, _ = buf
     np.random.seed(start)
@@ -718,9 +719,12 @@ def paint(net, seed, start, moves, w, discount, trace, grid, laws, facts, buf, e
         elif head == PAINT:
             left -= 1
             if a != KEEP and codes[y, x] != FIXED and codes[y, x] != a:
+                was = codes[y, x]
                 codes[y, x], grid[y, x] = a, PALETTE[a]
                 new = read(grid, laws, w, reading, facts)
                 rewards[m] = new - score
+                if stay > 0:
+                    rewards[m] += stay * (habit[y, x, a] - habit[y, x, was])
                 score = new
             head = MOVE
         elif head == MOVE:
@@ -743,11 +747,26 @@ def paint(net, seed, start, moves, w, discount, trace, grid, laws, facts, buf, e
 
 
 @njit(cache=True, parallel=True)
-def paint_batch(theta, seed, group, moves, w, discount, trace, grids, laws, facts, buf):
+def paint_batch(theta, seed, group, moves, w, discount, trace, habit, stay, grids, laws, facts, buf):
     """A batch of episodes. ``group`` of them, one after the other, begin at the same place."""
     net = views(theta, FEATURES, OUTPUTS)
     for e in prange(len(grids)):
-        buf[6][e] = paint(net, seed + e, seed + e // group * group, moves, w, discount, trace, grids[e], laws[e], facts[e], buf, e, False)
+        buf[6][e] = paint(net, seed + e, seed + e // group * group, moves, w, discount, trace, habit, stay, grids[e], laws[e], facts[e], buf, e, False)
+
+
+NO_HABIT = np.zeros((N, N, KEEP), dtype=np.float32)
+
+
+def habits(grids):
+    """
+    How common each kind of pixel is at and around each place, in a batch of grids: its share there, averaged over the
+    3 x 3 window with weights 1 2 1 in each direction. So a structure that has moved by one pixel still counts in part.
+    With s = ``habits`` of the last batch, a grid g differs from that batch by the sum of 1 - s[c, g(c)] over the places c.
+    """
+    share = np.pad(np.stack([(grids == t).mean(axis=0) for t in PALETTE], axis=-1), ((1, 1), (1, 1), (0, 0)), mode="edge")
+    for _ in range(2):
+        share = ((share[:-2] + 2 * share[1:-1] + share[2:]) / 4).swapaxes(0, 1)
+    return share.astype(np.float32)
 
 
 # ------------------------------------------------------------------------------------ learning
@@ -821,6 +840,7 @@ class PainterConfig:
     group: int = 32                         # GRPO: episodes that begin alike and are compared with each other
     kl: float = 0.0                         # penalty for moving away from a slowly following copy of the network
     kl_memory: float = 0.95                 # of this copy: the share of it that stays in each update
+    structure: float = 0.0                  # penalty for each pixel in which a grid differs from the last batch, see ``habits``
     rewards: Rewards = field(default_factory=Rewards)
 
     def __post_init__(self):
@@ -828,8 +848,8 @@ class PainterConfig:
             raise ValueError("algorithm must be one of " + ", ".join(ALGORITHMS))
         if self.algorithm != "ppo" and (self.group < 2 or self.batch % self.group):
             raise ValueError("group must be at least 2 and divide batch")
-        if self.kl < 0 or not 0 <= self.kl_memory < 1:
-            raise ValueError("kl must not be negative, and kl_memory must be from 0 to below 1")
+        if min(self.kl, self.structure) < 0 or not 0 <= self.kl_memory < 1:
+            raise ValueError("kl and structure must not be negative, and kl_memory must be from 0 to below 1")
 
 
 @dataclass
@@ -880,7 +900,7 @@ def play(theta, count, seed, cfg):
     """Grids, laws and facts of ``count`` episodes, and their decisions."""
     grids, laws = np.empty((count, N, N), dtype=np.int8), np.empty((count, LAWS), dtype=np.int64)
     facts, buf = np.zeros((count, FACTS)), new_buffer(count)
-    paint_batch(theta, seed, 1, cfg.moves, cfg.rewards, cfg.discount, cfg.trace, grids, laws, facts, buf)
+    paint_batch(theta, seed, 1, cfg.moves, cfg.rewards, cfg.discount, cfg.trace, NO_HABIT, 0.0, grids, laws, facts, buf)
     return grids, laws, facts, buf
 
 
@@ -902,17 +922,20 @@ def train(cfg: PainterConfig, report: Optional[Callable[[Update], None]] = None)
     grpo = cfg.algorithm != "ppo"
     group, trace = (cfg.group, 1.0) if grpo else (1, cfg.trace)
     discount = 1.0 if cfg.algorithm == "grpo" else cfg.discount
-    slow = theta.copy()
+    slow, habit = theta.copy(), NO_HABIT
     anchor = np.zeros((cfg.batch, LONGEST, MOST_OPTIONS) if cfg.kl else (1, 1, 1), dtype=np.float32)
     streak = update = 0
     while True:
-        paint_batch(theta, int(rng.integers(1 << 30)), group, cfg.moves, cfg.rewards, discount, trace, grids, laws, facts, buf)
+        paint_batch(theta, int(rng.integers(1 << 30)), group, cfg.moves, cfg.rewards, discount, trace, habit,
+                    cfg.structure if update else 0.0, grids, laws, facts, buf)
         state = Update(cfg.batch * (update + 1), grids, laws, facts)
         if report is not None:
             report(state)
         streak = streak + 1 if state.solved >= cfg.target else 0
         if streak == 5 or state.episodes >= cfg.max_episodes:
             break
+        if cfg.structure:
+            habit = habits(grids)
         rows = np.concatenate([e * LONGEST + np.arange(m) for e, m in enumerate(buf[6])])
         if grpo:
             compare(buf, cfg.group, cfg.algorithm == "grpo-steps")

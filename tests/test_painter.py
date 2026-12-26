@@ -107,7 +107,7 @@ def test_grpo_compares_within_groups():
     facts = np.zeros((64, Q.FACTS))
     for steps in (False, True):
         buf = Q.new_buffer(64)
-        Q.paint_batch(Q.untrained(0), 7, 32, 300, Q.Rewards(), 1.0, 1.0, grids, laws, facts, buf)
+        Q.paint_batch(Q.untrained(0), 7, 32, 300, Q.Rewards(), 1.0, 1.0, Q.NO_HABIT, 0.0, grids, laws, facts, buf)
         assert buf[5].shape == shape and len({g.tobytes() for g in grids}) > 60
         for first in (0, 32):
             place = buf[0][first:first + 32, 0]
@@ -127,8 +127,24 @@ def test_grpo_compares_within_groups():
                     assert np.allclose(row, (score[i] - score.mean()) / score.std(), atol=1e-2)
 
 
+def test_structure_penalty_is_the_distance_to_the_last_batch():
+    """What an episode earns in addition is how much nearer to the last batch its grid is than a blank one."""
+    grids, laws = np.empty((16, Q.N, Q.N), dtype=np.int8), np.empty((16, Q.LAWS), dtype=np.int64)
+    facts, earned = np.zeros((16, Q.FACTS)), []
+    habit = Q.habits(Q.play(Q.untrained(0), 64, 0, Q.PainterConfig())[0])
+    assert habit.min() >= 0 and habit.sum(axis=2).max() < 1 + 1e-5
+    for stay in (0.0, 0.5):
+        buf = Q.new_buffer(16)
+        Q.paint_batch(Q.untrained(0), 7, 1, 300, Q.Rewards(), 1.0, 1.0, habit, stay, grids, laws, facts, buf)
+        earned.append(buf[5][:, 0].copy())
+    for e, grid in enumerate(grids):
+        nearer = sum(habit[y, x, list(Q.PALETTE).index(grid[y, x])] - habit[y, x, 0]
+                     for y, x in np.ndindex(Q.N, Q.N) if grid[y, x] in Q.PALETTE)
+        assert np.isclose(earned[1][e] - earned[0][e], 0.5 * nearer, atol=1e-2)
+
+
 def test_every_algorithm_learns_from_a_batch():
-    for options in (dict(algorithm="grpo"), dict(algorithm="grpo-steps"), dict(kl=0.5), dict(algorithm="grpo", kl=0.5)):
+    for options in (dict(algorithm="grpo"), dict(algorithm="grpo-steps"), dict(kl=0.5), dict(structure=0.1), dict(algorithm="grpo", kl=0.5)):
         cfg = Q.PainterConfig(batch=32, group=8, max_episodes=96, **options)
         theta = Q.train(cfg)[2]
         assert np.isfinite(theta).all() and not np.array_equal(theta, Q.untrained(0))

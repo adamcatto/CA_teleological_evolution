@@ -30,6 +30,9 @@ def parse_args():
     p.add_argument("--group", type=int, default=d.group, help="grids in a group, for grpo and grpo-steps")
     p.add_argument("--kl", type=float, default=d.kl,
                    help="penalty for moving away from a slowly following copy of the network (default 0, none)")
+    p.add_argument("--structure", type=float, default=d.structure,
+                   help="penalty for each pixel in which a grid differs from the last batch, tolerant to shifts by one pixel "
+                        "(default 0, none)")
     p.add_argument("--threads", type=int, default=os.cpu_count() or 1, help="cores to use; does not change the result")
     p.add_argument("--no-episodes", action="store_true", help="do not save every painted grid (about 30 MB)")
     p.add_argument("--out", default=None, help="run folder (default outs/run_NNNN)")
@@ -47,7 +50,7 @@ def main() -> int:
     from backend.run_paths import next_run_index_dir
 
     cfg = PainterConfig(seed=args.seed, moves=args.moves, max_episodes=args.max_episodes, algorithm=args.algorithm,
-                        group=args.group, kl=args.kl)
+                        group=args.group, kl=args.kl, structure=args.structure)
     out_dir = args.out or next_run_index_dir("outs")
     log = RunLog(out_dir, cfg)
     print(f"Run folder {out_dir}\nViewer     {log.url}\n", flush=True)
