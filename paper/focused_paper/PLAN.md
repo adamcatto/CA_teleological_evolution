@@ -1,84 +1,78 @@
 # Working record (not part of the manuscript)
 
-Follows `agents/develop-ml-paper` in the `adamcatto/adamcatto` repo. All experiments were run before this
-plan, so every rationale here is retrospective.
+Follows `agents/develop-ml-paper` in `adamcatto/adamcatto`. Experiments were run before this plan, so rationale
+here is retrospective.
 
 ## State
 
-- **Question:** open, choose among T1–T3.
-- **Proposed sentence (T1):** In a cellular automaton built towards a fixed end, recovery from disturbance
-  belongs to the process that produces grids, not to the finished grid.
-- **Draft:** skeleton only (`paper.tex`). Evidence and old prose are in `../`.
-- **Next decision:** central sentence, then venue and reader. Then beat I-1.
+- **Framing (author, 2026-12-26):** a computational study of the fine-tuning argument. End: a universe that
+  computes XOR with a spatial perceptron. The reward is handcrafted, the rest is learned. New philosophical
+  idea: the fine-tuning could be the result of a *learning* process, not only an evolutionary one. Lightly
+  address critiques. Include synaptic plasticity. Formal and rigorous, informative figure panels.
+- **Core experiments:** pixel painter (method 7) and learned perceptron (method 6).
+- **Draft:** skeleton only. **Next:** beat I-1, and the questions on reward, venue and earlier methods.
 
-## Candidate central sentences
+## Central sentence (provisional)
 
-| ID | Sentence | Keeps | Main weakness |
-|----|----------|-------|---------------|
-| T1 | Recovery from disturbance belongs to the producer (lineage, learner), not the finished grid. | evolution, learning, damage | the three disturbances are not matched |
-| T2 | A fixed end can explain a rare beginning if trial outcomes shape later beginnings. | random baseline, evolution, learning | no control with the same variation and no selection |
-| T3 | A fixed end leaves the means open: the answer is carried by particle type or by place and time. | evolution, mechanism, information | evolution against learning is confounded (reward, budget, criterion) |
+In a cellular automaton whose end is fixed, a learning process outside each run turns beginnings that never
+work when untrained into beginnings that usually work, so a finely tuned beginning can be the product of
+learning.
 
-## Claim map (numbers from `../numbers.tex`)
+## Formal frame
+
+A universe is u = (g, l): initial grid g and laws l in the fixed local physics Phi. The end is E = {u : all four
+cases give A xor B}. A producer is a distribution pi_theta over universes. Fine-tuning is relative to a producer:
+pi_theta(E) for untrained against trained theta, and the sensitivity of membership in E to changes of g and l.
+Learning updates theta between universes; no universe is changed, copied or descended from.
+
+## Claim map
 
 | ID | Claim | Evidence | Rival or gap | Status |
 |----|-------|----------|--------------|--------|
-| C1 | Evolution reaches the end from random grids with no rules. | 37/64 (46–69%) | stepping-stone rewards and archive do much of the work (11/40, 2/40 without) | supported within scope |
-| C2 | No random grid with random rules solves XOR. | 0 of 3,200,000 | measure differs from the search's starting distribution | supported within scope |
-| C3 | Finished grids are brittle. | evolved: 2% of 999 axon pixels erasable; learned: 4 of 1,485 | parsimony tie-breaks and short paths remove redundancy | supported within scope |
-| C4 | Lineages recover from damage. | 102/111 (axon), 107/111 (neuron) | damaged genome keeps most of the solution | supported within scope |
-| C5 | The trained network finishes after a changed grid decision. | 96% of 9,840; changed rule decision: 45% | it saw such states in training; not repair of a finished grid | supported within scope |
-| C6 | Evolution finds type and place mechanisms; learning found only type. | 23 and 14 of 37; 64 and 0 of 64 | unmatched methods | observed, cause open |
-| C7 | Selection with memory makes beginnings, filtering does not. | argument, plus C1, C2 | untested against variation without selection | open |
+| C1 | Untrained producers do not reach the end. | perceptron: 0 of 1,024,000 per setting | painter baseline not measured separately | perceptron supported; painter open |
+| C2 | Learning reaches it. | strict 20/20, relaxed 14/20 and 9/20; painter 1/4 | reward describes much of the design; 16 earlier painter runs with other rewards failed | supported within scope; painter weak |
+| C3 | A trained producer usually yields working universes. | painter seed 41: 968/1000 by wiring, 100/100 sampled ones run correctly | one seed; same measure for perceptron to be pulled from data | supported within scope |
+| C4 | Laws are tight, grids looser. | 43 perceptron solutions: 2 law sets work (one up to renaming); 25% of erasures, 97% of additions harmless | not measured for painted grids | supported for perceptron |
+| C5 | Learning is a history of selection without descent. | structure of the algorithm | argument, not measurement | argument |
 
-Problem in the old text: the fine-tuning discussion compares "more than a million" random draws with the
-median of *successful* evolutionary attempts (98,000). Counting failures, the median is 150,000.
+## Prior work that limits the novelty claim
 
-## Scope under T1
+- Alexander et al., "The Autodidactic Universe", arXiv:2104.03902: proposes that the universe learns its laws.
+- Vanchurin, "The world as a neural network" (2020): to read and check.
+- Smolin, cosmological natural selection.
+- So the contribution is not "a universe might learn". Candidate wording: an explicit treatment of learning as
+  an answer to the fine-tuning argument, in a model where it can be formalised and measured. No systematic
+  search yet.
 
-- **Keep:** model, fixed end, evolution success, search ablation (one table), learning from blank, damage and
-  disturbance.
-- **Shrink:** type/place mechanism (one paragraph), philosophy (one discussion subsection), history of
-  teleology (two paragraphs).
-- **Cut:** spatial perceptron, pixel painting, information flow, thermodynamics, development history,
-  cosmology beyond a sentence.
+## Sections
 
-## Beats under T1 (provisional), one job per paragraph
+1. Introduction
+2. The fine-tuning argument: explanations (design, chance, anthropic ensemble, selection, learning) and critiques
+   (measure, single sample, observation selection)
+3. Model: universes, end, learner, reward (what is handcrafted)
+4. Results: untrained baseline; learned perceptron; painted perceptron; how finely tuned; across trials
+   (plasticity)
+5. Discussion: what learning explains; where the tuning went (the reward); what it does not show
+6. Conclusions
 
-Introduction
-- I-1 A system can reach an end reliably while each thing it builds fails at the first damage.
-- I-2 Accounts of goal-directedness ask for persistence under disturbance, but not always of what.
-- I-3 The testbed: a fixed end, local rules, two producers, everything inspectable.
-- I-4 Finding and scoped contributions.
+Out: REINFORCE, circuits, pixel rules, particle evolution and particle learner (a sentence or an appendix at most).
 
-Background
-- B-1 Persistence and plasticity, and etiological accounts.
-- B-2 Evolved and learned cellular automata; what is different here.
+## Figure drafts
 
-Methods
-- M-1 Grid, four cases, definition of solving.
-- M-2 Local physics and the no-copy rule.
-- M-3 Evolution. M-4 Learner. M-5 What is prescribed (table).
-- M-6 The three disturbances, their denominators, and verification.
-
-Results
-- R-1 Both producers reach the end; neither random baseline does.
-- R-2 What the evolutionary search depends on.
-- R-3 Finished grids are brittle.
-- R-4 Lineages recover.
-- R-5 The network recovers during construction, much less so from a changed rule.
-
-Discussion
-- D-1 What the three levels support.
-- D-2 Rivals: redundancy was selected against; exploration trained the recovery.
-- D-3 Limits, and why the end is still the evaluator's and not the system's.
-
-Conclusion
-- K-1 The sentence, its scope, the open test.
+1. Two time scales: within a universe (local physics) and across universes (learning).
+2. The physics of the spatial perceptron and one net on four cases.
+3. Success against trials, with untrained baseline.
+4. Initial grids across trials: samples and overlay of the last N (the plasticity panels).
+5. Tuning: law sets that work, pixel perturbation map.
 
 ## Tests that could change the paper (none run)
 
-1. **T1:** evolve or train with damage during selection. Robust grids would turn "not the finished grid"
-   into "not unless it is selected for". This is the strongest objection to T1.
-2. **T2:** the same variation operators and budget with selection switched off.
-3. **T3:** evolution and learner with matched reward, budget and success criterion.
+1. Perceptron learned from the answer alone, or a graded removal of reward terms. Addresses "the tuning was
+   moved into the reward".
+2. Untrained baseline and perturbation analysis for painted grids.
+3. More painter seeds.
+
+## Other work in progress
+
+`origin/claude/project-thread-gx8pd8` (unmerged): painter with GRPO and smoothness penalties, results not yet
+written. Relevant to the plasticity panels.
