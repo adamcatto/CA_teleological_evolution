@@ -74,5 +74,10 @@ Out: REINFORCE, circuits, pixel rules, particle evolution and particle learner (
 
 ## Other work in progress
 
-`origin/claude/project-thread-gx8pd8` (unmerged): painter with GRPO and smoothness penalties, results not yet
-written. Relevant to the plasticity panels.
+Another thread is testing GRPO and PPO variants that learn from the episode's outcome instead of after every
+step (`origin/claude/project-thread-gx8pd8`, unmerged). **Do not draft the parts on the learning rule, credit
+assignment or smoothness across trials until it finishes** (author, 2026-12-26).
+
+Design question to return to: how a producer of universes assigns credit among its many choices. For scale,
+the perceptron learner already learns from one reward per episode (about 130 to 170 decisions); the painter
+has at least 607.
