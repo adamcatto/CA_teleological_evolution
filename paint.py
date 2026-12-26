@@ -18,12 +18,18 @@ import numpy as np
 
 
 def parse_args():
-    from backend.neural.painter import PainterConfig
+    from backend.neural.painter import ALGORITHMS, PainterConfig
     d = PainterConfig()
     p = argparse.ArgumentParser(description="Learn to paint a cellular automaton that is a multilayer perceptron for XOR")
     p.add_argument("--seed", type=int, default=d.seed)
     p.add_argument("--moves", type=int, default=d.moves, help="of the pen, for each grid")
     p.add_argument("--max-episodes", type=int, default=d.max_episodes)
+    p.add_argument("--algorithm", choices=ALGORITHMS, default=d.algorithm,
+                   help="ppo (default); grpo: no value estimate, whole grids are compared within a group; grpo-steps: the same "
+                        "for the reward from each move on")
+    p.add_argument("--group", type=int, default=d.group, help="grids in a group, for grpo and grpo-steps")
+    p.add_argument("--kl", type=float, default=d.kl,
+                   help="penalty for moving away from a slowly following copy of the network (default 0, none)")
     p.add_argument("--threads", type=int, default=os.cpu_count() or 1, help="cores to use; does not change the result")
     p.add_argument("--no-episodes", action="store_true", help="do not save every painted grid (about 30 MB)")
     p.add_argument("--out", default=None, help="run folder (default outs/run_NNNN)")
@@ -40,7 +46,8 @@ def main() -> int:
     from backend.neural.run_log import RunLog
     from backend.run_paths import next_run_index_dir
 
-    cfg = PainterConfig(seed=args.seed, moves=args.moves, max_episodes=args.max_episodes)
+    cfg = PainterConfig(seed=args.seed, moves=args.moves, max_episodes=args.max_episodes, algorithm=args.algorithm,
+                        group=args.group, kl=args.kl)
     out_dir = args.out or next_run_index_dir("outs")
     log = RunLog(out_dir, cfg)
     print(f"Run folder {out_dir}\nViewer     {log.url}\n", flush=True)

@@ -13,8 +13,8 @@ import numpy as np  # noqa: E402
 from backend.neural import painter as Q  # noqa: E402
 from backend.neural.painter_solution import check  # noqa: E402
 
-OUT = os.path.join(ROOT, "outs")
-OPTIONS = json.loads(os.environ.get("PAINTER", "{}"))         # other settings, e.g. {"explore": 300}
+OUT = os.path.join(ROOT, "outs", os.environ.get("PAINTER_DIR", ""))   # a folder of its own for runs with other settings
+OPTIONS = json.loads(os.environ.get("PAINTER", "{}"))         # other settings, e.g. {"algorithm": "grpo"}
 
 
 def learn(seed):

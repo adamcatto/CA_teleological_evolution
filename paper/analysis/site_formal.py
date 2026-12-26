@@ -220,7 +220,7 @@ def painter_episode(theta, seed=5):
     grid, laws, facts = np.empty((N, N), dtype=np.int8), np.empty(Q.LAWS, dtype=np.int64), np.zeros(Q.FACTS)
     buf = Q.new_buffer(1)
     net = Q.views(theta, Q.FEATURES, Q.OUTPUTS)
-    count = Q.paint(net, seed, cfg.moves, cfg.rewards, cfg.discount, cfg.trace, grid, laws, facts, buf, 0, False)
+    count = Q.paint(net, seed, seed, cfg.moves, cfg.rewards, cfg.discount, cfg.trace, grid, laws, facts, buf, 0, False)
     assert facts[Q.RIGHT] == 4
     # the same game once more, from the choices alone, to have the scores on the way
     np.random.seed(seed)

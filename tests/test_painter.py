@@ -2,7 +2,7 @@ import numpy as np
 
 from backend.neural import painter as Q
 from backend.neural import perceptron as P
-from backend.neural.painter_net import CHUNKS, MOST_OPTIONS, WIDTH, forward, gradient, views
+from backend.neural.painter_net import CHUNKS, MOST_OPTIONS, WIDTH, forward, gradient, policy, views
 from backend.neural.painter_solution import check
 
 # A grid that a trained network painted, with its laws
@@ -100,6 +100,40 @@ def test_same_seed_same_grids():
     assert runs[0].shape == (3, 8, Q.N, Q.N) and (runs[0] == runs[1]).all()
 
 
+def test_grpo_compares_within_groups():
+    """Groups begin alike. Advantages have mean 0 in each group; as published, they are the same for a whole episode."""
+    shape = (64, Q.LONGEST)
+    grids, laws = np.empty((64, Q.N, Q.N), dtype=np.int8), np.empty((64, Q.LAWS), dtype=np.int64)
+    facts = np.zeros((64, Q.FACTS))
+    for steps in (False, True):
+        buf = Q.new_buffer(64)
+        Q.paint_batch(Q.untrained(0), 7, 32, 300, Q.Rewards(), 1.0, 1.0, grids, laws, facts, buf)
+        assert buf[5].shape == shape and len({g.tobytes() for g in grids}) > 60
+        for first in (0, 32):
+            place = buf[0][first:first + 32, 0]
+            assert all(set(f[(f >= Q.F_ROW) & (f < Q.F_NUCLEUS)]) == set(place[0][(place[0] >= Q.F_ROW) & (place[0] < Q.F_NUCLEUS)])
+                       for f in (row[:list(row).index(-1)] for row in place))
+        Q.compare(buf, 32, steps)
+        assert all((buf[4][e, :m] == 0).all() for e, m in enumerate(buf[6]))
+        for first in (0, 32):
+            score = facts[first:first + 32, Q.SCORE]
+            if steps:                                       # all have the same number of paint decisions and the laws
+                assert np.allclose(buf[5][first:first + 32, 0].mean(), 0, atol=1e-4)
+                every = np.concatenate([buf[5][e, :buf[6][e]] for e in range(first, first + 32)])
+                assert np.isclose((every ** 2).mean(), 1, atol=1e-3)
+            else:
+                for i in range(32):
+                    row = buf[5][first + i, :buf[6][first + i]]
+                    assert np.allclose(row, (score[i] - score.mean()) / score.std(), atol=1e-2)
+
+
+def test_every_algorithm_learns_from_a_batch():
+    for options in (dict(algorithm="grpo"), dict(algorithm="grpo-steps"), dict(kl=0.5), dict(algorithm="grpo", kl=0.5)):
+        cfg = Q.PainterConfig(batch=32, group=8, max_episodes=96, **options)
+        theta = Q.train(cfg)[2]
+        assert np.isfinite(theta).all() and not np.array_equal(theta, Q.untrained(0))
+
+
 def test_gradient():
     """Against finite differences of the loss."""
     cfg = Q.PainterConfig()
@@ -111,6 +145,9 @@ def test_gradient():
     scale, clip, value_weight = np.float32(0.1), np.float32(0.2), np.float32(0.5)
     entropy = np.full(len(Q.SIZES), 0.05, dtype=np.float32)
 
+    kl, anchor = np.float32(0.3), np.zeros((8, Q.LONGEST, MOST_OPTIONS), dtype=np.float32)
+    policy(old + rng.normal(0, 0.02, len(old)).astype(np.float32), Q.SHAPE, Q.SIZES, Q.START, buf, anchor)
+
     def loss(t):
         net = views(t, *Q.SHAPE)
         h, p, total = np.empty(WIDTH, dtype=np.float32), np.empty(MOST_OPTIONS, dtype=np.float32), 0.0
@@ -121,11 +158,12 @@ def test_gradient():
             advantage = (buf[5][e, k] - buf[4][e, k]) * scale
             ratio = q[a] / buf[3][e, k]
             total -= min(ratio * advantage, np.clip(ratio, 1 - clip, 1 + clip) * advantage)
+            total += kl * (q * np.log(q / anchor[e, k][:len(q)])).sum()
             total += entropy[head] * (q * np.log(q)).sum() + value_weight / 2 * ((value - buf[5][e, k]) * scale) ** 2
         return total / len(rows)
 
     parts = np.empty((CHUNKS, len(theta)), dtype=np.float32)
-    gradient(theta, Q.SHAPE, Q.SIZES, Q.START, rows, buf, scale, clip, entropy, value_weight, parts)
+    gradient(theta, Q.SHAPE, Q.SIZES, Q.START, rows, buf, scale, clip, entropy, value_weight, kl, anchor, parts)
     size = np.sqrt((parts[0] ** 2).sum())
     way, step = parts[0] / size, 3e-3
     slope = (loss(theta + step * way) - loss(theta - step * way)) / (2 * step)

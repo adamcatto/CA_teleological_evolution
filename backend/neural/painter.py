@@ -33,7 +33,7 @@ from numba import njit, prange
 
 from . import perceptron as P
 from .engine import seed_cells
-from .painter_net import CHUNKS, MOST_OPTIONS, WIDTH, adam, forward, gradient, new_net, views
+from .painter_net import CHUNKS, MOST_OPTIONS, WIDTH, adam, forward, gradient, new_net, policy, views
 
 N = 24
 OUTPUT = (21, 12)
@@ -673,10 +673,13 @@ def _see(head, y, x, codes, grid, reading, facts, last, row, left, laws, f):
 
 
 @njit(cache=True)
-def paint(net, seed, moves, w, discount, trace, grid, laws, facts, buf, e, greedy):
-    """One episode, as episode ``e`` of the buffer. Returns the number of decisions."""
+def paint(net, seed, start, moves, w, discount, trace, grid, laws, facts, buf, e, greedy):
+    """
+    One episode, as episode ``e`` of the buffer. Returns the number of decisions. Episodes with the same ``start`` begin
+    with the pen at the same place, and ``seed`` decides everything else.
+    """
     seen, heads, acts, probs, values, returns, _ = buf
-    np.random.seed(seed)
+    np.random.seed(start)
     r, ca, cb = seed_cells(N)
     grid[:] = P.EMPTY
     grid[r, ca] = grid[r, cb] = P.TRUE                      # stands for either truth value
@@ -688,6 +691,8 @@ def paint(net, seed, moves, w, discount, trace, grid, laws, facts, buf, e, greed
     rewards = np.zeros(LONGEST, dtype=np.float32)
     facts[:] = 0
     y, x = np.random.randint(1, N - 1), np.random.randint(1, N - 1)
+    if start != seed:
+        np.random.seed(seed)
     laws[:] = -1
     score = read(grid, laws, w, reading, facts)
     head, last, row, left, m = PAINT, 9, 0, moves, 0
@@ -738,13 +743,59 @@ def paint(net, seed, moves, w, discount, trace, grid, laws, facts, buf, e, greed
 
 
 @njit(cache=True, parallel=True)
-def paint_batch(theta, seed, moves, w, discount, trace, grids, laws, facts, buf):
+def paint_batch(theta, seed, group, moves, w, discount, trace, grids, laws, facts, buf):
+    """A batch of episodes. ``group`` of them, one after the other, begin at the same place."""
     net = views(theta, FEATURES, OUTPUTS)
     for e in prange(len(grids)):
-        buf[6][e] = paint(net, seed + e, moves, w, discount, trace, grids[e], laws[e], facts[e], buf, e, False)
+        buf[6][e] = paint(net, seed + e, seed + e // group * group, moves, w, discount, trace, grids[e], laws[e], facts[e], buf, e, False)
 
 
 # ------------------------------------------------------------------------------------ learning
+
+
+ALGORITHMS = ("ppo", "grpo", "grpo-steps")
+
+
+@njit(cache=True)
+def compare(buf, group, steps):
+    """
+    GRPO: advantages from comparing the episodes of a group with each other instead of with a value estimate. They replace
+    the returns in the buffer, which must be sums of rewards (``trace`` = 1), and the value estimates become 0.
+      steps False: as published. Every decision of an episode gets its total reward, minus the mean of the group,
+                   divided by the standard deviation of the group.
+      steps True:  a decision gets the reward from there on, minus the mean of the group at the same move, divided by the
+                   root mean square of these differences in the group.
+    """
+    _, heads, _, _, values, returns, count = buf
+    for first in range(0, len(count), group):
+        episodes = range(first, min(first + group, len(count)))
+        if not steps:
+            total = np.array([float(returns[e, 0]) for e in episodes])
+            for i, e in enumerate(episodes):
+                returns[e, :count[e]] = (total[i] - total.mean()) / (total.std() + 1e-6)
+        else:
+            mean, seen = np.zeros(LONGEST), np.zeros(LONGEST)
+            size = 1.0
+            for turn in range(3):                           # add up, subtract, divide
+                square, decisions = 0.0, 0
+                for e in episodes:
+                    moment = -1                             # painting, then moving; a jump belongs to its move
+                    for k in range(count[e]):
+                        head = heads[e, k]
+                        moment += head != ROW and head != COLUMN
+                        if turn == 0 and head != ROW and head != COLUMN:
+                            mean[moment] += returns[e, k]
+                            seen[moment] += 1
+                        elif turn == 1:
+                            returns[e, k] -= mean[moment] / seen[moment]
+                            square += float(returns[e, k]) ** 2
+                            decisions += 1
+                        elif turn == 2:
+                            returns[e, k] /= size
+                if turn == 1:
+                    size = np.sqrt(square / decisions) + 1e-6
+        for e in episodes:
+            values[e, :count[e]] = 0
 
 
 @dataclass
@@ -766,7 +817,19 @@ class PainterConfig:
     entropy_laws: float = 0.5               # and this for the laws
     target: float = 0.95                    # done when this share of the painted grids is right, five times in a row
     max_episodes: int = 256_000
+    algorithm: str = "ppo"                  # or "grpo", "grpo-steps", which have no value estimate, see ``compare``
+    group: int = 32                         # GRPO: episodes that begin alike and are compared with each other
+    kl: float = 0.0                         # penalty for moving away from a slowly following copy of the network
+    kl_memory: float = 0.95                 # of this copy: the share of it that stays in each update
     rewards: Rewards = field(default_factory=Rewards)
+
+    def __post_init__(self):
+        if self.algorithm not in ALGORITHMS:
+            raise ValueError("algorithm must be one of " + ", ".join(ALGORITHMS))
+        if self.algorithm != "ppo" and (self.group < 2 or self.batch % self.group):
+            raise ValueError("group must be at least 2 and divide batch")
+        if self.kl < 0 or not 0 <= self.kl_memory < 1:
+            raise ValueError("kl must not be negative, and kl_memory must be from 0 to below 1")
 
 
 @dataclass
@@ -817,7 +880,7 @@ def play(theta, count, seed, cfg):
     """Grids, laws and facts of ``count`` episodes, and their decisions."""
     grids, laws = np.empty((count, N, N), dtype=np.int8), np.empty((count, LAWS), dtype=np.int64)
     facts, buf = np.zeros((count, FACTS)), new_buffer(count)
-    paint_batch(theta, seed, cfg.moves, cfg.rewards, cfg.discount, cfg.trace, grids, laws, facts, buf)
+    paint_batch(theta, seed, 1, cfg.moves, cfg.rewards, cfg.discount, cfg.trace, grids, laws, facts, buf)
     return grids, laws, facts, buf
 
 
@@ -836,9 +899,14 @@ def train(cfg: PainterConfig, report: Optional[Callable[[Update], None]] = None)
     entropy[[ROW, COLUMN]] = cfg.entropy_jump
     entropy[LAW:] = cfg.entropy_laws
     rng = np.random.default_rng(cfg.seed)
+    grpo = cfg.algorithm != "ppo"
+    group, trace = (cfg.group, 1.0) if grpo else (1, cfg.trace)
+    discount = 1.0 if cfg.algorithm == "grpo" else cfg.discount
+    slow = theta.copy()
+    anchor = np.zeros((cfg.batch, LONGEST, MOST_OPTIONS) if cfg.kl else (1, 1, 1), dtype=np.float32)
     streak = update = 0
     while True:
-        paint_batch(theta, int(rng.integers(1 << 30)), cfg.moves, cfg.rewards, cfg.discount, cfg.trace, grids, laws, facts, buf)
+        paint_batch(theta, int(rng.integers(1 << 30)), group, cfg.moves, cfg.rewards, discount, trace, grids, laws, facts, buf)
         state = Update(cfg.batch * (update + 1), grids, laws, facts)
         if report is not None:
             report(state)
@@ -846,8 +914,14 @@ def train(cfg: PainterConfig, report: Optional[Callable[[Update], None]] = None)
         if streak == 5 or state.episodes >= cfg.max_episodes:
             break
         rows = np.concatenate([e * LONGEST + np.arange(m) for e, m in enumerate(buf[6])])
-        miss = buf[5].reshape(-1)[rows] - buf[4].reshape(-1)[rows]
-        scale = np.float32(1 / (np.sqrt(np.mean(miss ** 2)) + 1e-3))
+        if grpo:
+            compare(buf, cfg.group, cfg.algorithm == "grpo-steps")
+            scale, value_weight = np.float32(1), np.float32(0)
+        else:
+            miss = buf[5].reshape(-1)[rows] - buf[4].reshape(-1)[rows]
+            scale, value_weight = np.float32(1 / (np.sqrt(np.mean(miss ** 2)) + 1e-3)), np.float32(cfg.value_weight)
+        if cfg.kl:
+            policy(slow, SHAPE, SIZES, START, buf, anchor)
         late = max(0, update - cfg.explore)
         bonus = max(cfg.entropy_end, cfg.entropy - (cfg.entropy - cfg.entropy_end) * late / 100)
         bonus = np.float32(bonus * max(0.1, 1 - state.solved))
@@ -856,8 +930,10 @@ def train(cfg: PainterConfig, report: Optional[Callable[[Update], None]] = None)
             for i in range(0, max(1, len(rows) - cfg.minibatch + 1), cfg.minibatch):
                 steps += 1
                 gradient(theta, SHAPE, SIZES, START, rows[i:i + cfg.minibatch], buf, scale, np.float32(cfg.clip), bonus * entropy,
-                         np.float32(cfg.value_weight), parts)
+                         value_weight, np.float32(cfg.kl), anchor, parts)
                 adam(theta, parts[0], first, second, steps, cfg.rate)
+        if cfg.kl:
+            slow += np.float32(1 - cfg.kl_memory) * (theta - slow)
         update += 1
     right = np.flatnonzero(facts[:, RIGHT] == 4)
     solution = (grids[right[0]].copy(), laws[right[0]].copy()) if len(right) else None
