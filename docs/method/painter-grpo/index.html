@@ -15,7 +15,7 @@
 <header>
   <p class="up"><a href="../../">Fix the end. Find the beginning.</a> Method 8 of 8</p>
   <h1>RL that paints every pixel, with GRPO</h1>
-  <p class="lede">{{LEDE}}</p>
+  <p class="lede">@@</p>
 </header>
 
 <nav class="toc" aria-label="Contents">
@@ -35,7 +35,7 @@
     <dt>Penalties</dt><dd>With PPO: a KL penalty for moving away from earlier policies, or a structural penalty for each pixel in which a grid differs from the last batch.</dd>
     <dt>Smoothness</dt><dd>Three measures on successive initial grids: changed pixels, structural similarity, and how far neurons move.</dd>
     <dt>Fixed in advance</dt><dd>As in method 7: the input and output pixels, the update function \(\Phi_\ell\) up to the seven laws, and the score \(S\).</dd>
-    <dt>Result</dt><dd>{{RESULT}}</dd>
+    <dt>Result</dt><dd>@@</dd>
   </dl>
 </section>
 
@@ -50,9 +50,16 @@
     </div>
     <div class="cases"></div>
     <ul class="key" aria-label="Colours"><li><i style="background:#4060ff"></i>true</li><li><i style="background:#ff3c3c"></i>false</li><li><i style="background:#3e7d23"></i>axon</li><li><i style="background:#fff"></i>excited</li><li><i style="background:#00e1ff"></i>quiet</li><li><i style="background:linear-gradient(90deg,#b02626 33%,#961e3e 33% 66%,#a84216 66%)"></i>neuron, three types</li><li><i style="background:#5c1010"></i>nucleus</li><li><i style="background:#78d250"></i>exciting synapse</li><li><i style="background:#ff8c28"></i>inhibiting synapse</li><li><i style="background:#d76969"></i>where its axon leaves</li><li><i style="background:#fff028"></i>output</li></ul>
-    <p class="cap">{{WATCHCAP}}</p>
+    <p class="cap">Grid A: painted by GRPO with one score per move (seed 41), typical for the end of these runs: it is right in three of the four input cases. Grid B: painted by PPO with the structural penalty 0.03 (seed 40), one of the few grids in these experiments that solve XOR.</p>
   </div>
-  {{WATCHTEXT}}
+  <p>Grid A computes &ldquo;A or B&rdquo;, so it is wrong when both inputs are true. Grid B computes XOR as &ldquo;A or B, and not both&rdquo;. The successful network of method 7 used another decomposition, &ldquo;only A, or only B&rdquo;. In grid B all six neurons are necessary: if the nucleus of any one is erased, no case is right any more.</p>
+  <div class="wide"><table><thead><tr><th>Neuron of grid B</th><th>Excited by</th><th>Inhibited by</th><th>Is excited when</th></tr></thead><tbody>
+  <tr><td>1</td><td>B</td><td>A</td><td>only B is true</td></tr>
+  <tr><td>2</td><td>B</td><td></td><td>B is true</td></tr>
+  <tr><td>3</td><td>A</td><td></td><td>A is true</td></tr>
+  <tr><td>4</td><td>neurons 1 and 3</td><td></td><td>A or B is true</td></tr>
+  <tr><td>5</td><td>neuron 2</td><td>neuron 1</td><td>A and B are true</td></tr>
+  <tr><td>6</td><td>neuron 4</td><td>neuron 5</td><td>A xor B</td></tr></tbody></table></div>
 </section>
 
 <section id="why">
@@ -137,7 +144,7 @@
   <p>the number of pixels in which it is expected to disagree with a grid drawn from that batch. Because \(h\) is averaged over neighbours, a structure that has moved by one pixel still counts in part. The penalty is \(\kappa\,d(g)\). It is paid pixel by pixel, as the change that each painted pixel makes:</p>
 \[ r_t=S(s_{t+1})-S(s_t)-\kappa\,\big(d(g_{t+1})-d(g_t)\big) \]
   <p>Unlike the KL penalty, this one also acts on chance: a pixel that comes and goes at random costs something even if the policy stays the same.</p></div>
-  <p>Weights: \(\beta\) and \(\kappa\) are 0.1 or 0.3. We chose them from short runs with seed 44, which is not among the seeds below.</p>
+  <p>Weights: \(\beta\) and \(\kappa\) are 0.03 or 0.1. Short runs with seed 44, which is not among the seeds below, showed the useful range. We first planned 0.1 and 0.3. When the runs with 0.1 turned out to hold learning back, we replaced 0.3 by 0.03.</p>
 </section>
 
 <section id="measure">
@@ -159,7 +166,61 @@
   <p>As in method 7, three pixels are fixed: the two inputs and the output. The knowledge of what a perceptron looks like is in the score \(S\). GRPO adds the size of the groups. The structural penalty adds no knowledge about the goal. It only says that the next grids should resemble the last ones, whatever these are.</p>
 </section>
 
-{{RESULTS}}
+<section id="results">
+  <h2>Results: GRPO and PPO</h2>
+  <p>Each version was run with the four seeds of method 7 (40&ndash;43), for at most 256,000 grids per run.</p>
+  <div class="wide"><table><thead><tr><th>Algorithm</th><th>Runs that solve XOR</th><th>Runs with three right cases</th><th>Stage (of 3)</th><th>Score</th></tr></thead><tbody>
+  <tr><td>PPO, per move (method 7)</td><td>1 of 4</td><td>3 of 4</td><td>2.5</td><td>121</td></tr>
+  <tr><td>GRPO, per move</td><td>0 of 4</td><td>3 of 4</td><td>1.0</td><td>78</td></tr>
+  <tr><td>PPO, per grid</td><td>0 of 4</td><td>0 of 4</td><td>0.0</td><td>7</td></tr>
+  <tr><td>GRPO, per grid</td><td>0 of 4</td><td>0 of 4</td><td>0.0</td><td>4</td></tr></tbody></table></div>
+  <dl>
+    <dt>Three right cases</dt><dd>Counts a run if more than half of the 256 grids of its last batch are right in three or four of the four input cases.</dd>
+    <dt>Stage</dt><dd>Progress towards XOR: 1 for a neuron that combines A and B, 2 for two neurons from which a third can make XOR, 3 for a neuron that computes XOR. Mean over the last 20 batches.</dd>
+    <dt>Score</dt><dd>The score \(S\) at the end of an episode, mean over the last 20 batches.</dd>
+  </dl>
+  <figure><img class="paper" src="../figures/grpolearn.svg" alt="Learning curves of PPO and GRPO" loading="lazy"><figcaption>Score, complete neurons and progress towards XOR. Thin lines: single runs. Thick lines: means of four. A run that ended early keeps its last value.</figcaption></figure>
+  <p>None of the twelve runs reached the criterion of success, and no grid in any of them solved XOR.</p>
+  <ul>
+    <li><b>The credit matters more than the algorithm.</b> With one score per grid, neither GRPO nor PPO gets anywhere. The networks end with about one complete neuron among scattered pixels, and no grid is right in three cases. The score of a grid says little about any one of its 607 decisions. Language models can be trained this way, but there the training starts from a model that already writes sensible answers. Our network starts from noise.</li>
+    <li><b>With one score per move GRPO learns, but more slowly than PPO, and it stops earlier.</b> All four runs paint six complete neurons, and three of them end with three right cases. None gets beyond a single neuron that combines A and B. All four PPO runs find two neurons from which XOR can be made, and two of them find a neuron that computes XOR.</li>
+    <li><b>A likely reason is the baseline.</b> The value of PPO is computed from what has been painted so far. The group mean of GRPO is the same for all 32 grids at a given move, although by then these look quite different. The comparison is therefore noisier. We have not tested this explanation.</li>
+  </ul>
+  <p>One success in four runs against none is no evidence of a different success rate. The difference in the stage reached is the same for all four seeds.</p>
+  <figure><img class="paper" src="../figures/grpogrids.svg" alt="Eight painted grids" loading="lazy"><figcaption>What the networks paint at the end: the grid with the median score in the last batch of each run. Top row: GRPO with one score per grid. Bottom row: GRPO with one score per move.</figcaption></figure>
+</section>
+
+<section id="smoothresults">
+  <h2>Results: smoothness</h2>
+  <h3>Penalties</h3>
+  <div class="wide"><table><thead><tr><th>PPO with</th><th>Changed pixels, early</th><th>SSIM, early</th><th>Neurons moved, early</th><th>Drift, early</th><th>Changed pixels, late</th><th>SSIM, late</th><th>Score</th><th>Three right</th><th>XOR</th></tr></thead><tbody>
+  <tr><td>no penalty (method 7)</td><td>96</td><td>0.32</td><td>2.1</td><td>1.3</td><td>22</td><td>0.80</td><td>121</td><td>3 of 4</td><td>1 of 4</td></tr>
+  <tr><td>KL penalty, 0.03</td><td>108</td><td>0.29</td><td>2.5</td><td>0.9</td><td>11</td><td>0.92</td><td>82</td><td>4 of 4</td><td>0 of 4</td></tr>
+  <tr><td>KL penalty, 0.1</td><td>108</td><td>0.29</td><td>2.5</td><td>0.9</td><td>11</td><td>0.92</td><td>82</td><td>4 of 4</td><td>0 of 4</td></tr>
+  <tr><td>structural penalty, 0.03</td><td>78</td><td>0.43</td><td>2.0</td><td>1.0</td><td>6</td><td>0.94</td><td>95</td><td>2 of 4</td><td>0 of 4</td></tr>
+  <tr><td>structural penalty, 0.1</td><td>36</td><td>0.61</td><td>1.7</td><td>0.7</td><td>0</td><td>1.00</td><td>55</td><td>0 of 4</td><td>0 of 4</td></tr></tbody></table></div>
+  <p>The pictured grid has 576 pixels. Early means batches 1&ndash;500, late the last 100 batches. Changed pixels, SSIM and movement compare successive grids of the same batch, for which the network is the same, so they measure chance. Drift compares batches that lie ten updates apart and measures learning.</p>
+  <figure><img class="paper" src="../figures/smooth.svg" alt="Smoothness and score over trials for five versions of PPO" loading="lazy"><figcaption>Smoothness of the initial grids over trials, and the score. Thin lines: single runs. Thick lines: means of four.</figcaption></figure>
+@@
+  <h3>All methods on the same measures</h3>
+  <p>The same measures, applied to one successful run of each method, the one that its video shows. The three numbers are for the first tenth, the middle tenth and the last tenth of the trials. Changed pixels are a share of the grid, because the grids differ in size.</p>
+  <div class="wide"><table><thead><tr><th>Method</th><th>Changed pixels (%)</th><th>SSIM</th><th>Neurons moved (pixels)</th></tr></thead><tbody>
+  <tr><td>2. Evolved circuits</td><td>9 &rarr; 12 &rarr; 10</td><td>0.27 &rarr; 0.21 &rarr; 0.52</td><td>3.83 &rarr; 3.68 &rarr; 2.07</td></tr>
+  <tr><td>3. Evolved pixels</td><td>14 &rarr; 12 &rarr; 6</td><td>0.43 &rarr; 0.57 &rarr; 0.73</td><td>3.54 &rarr; 2.41 &rarr; 1.35</td></tr>
+  <tr><td>4. Evolved particles</td><td>14 &rarr; 13 &rarr; 4</td><td>0.22 &rarr; 0.28 &rarr; 0.65</td><td>5.59 &rarr; 4.76 &rarr; 1.28</td></tr>
+  <tr><td>5. Blank grid</td><td>12 &rarr; 17 &rarr; 14</td><td>0.09 &rarr; 0.11 &rarr; 0.22</td><td>6.21 &rarr; 4.12 &rarr; 3.43</td></tr>
+  <tr><td>6. Perceptron, strict</td><td>24 &rarr; 21 &rarr; 16</td><td>0.07 &rarr; 0.20 &rarr; 0.47</td><td>3.65 &rarr; 2.41 &rarr; 0.82</td></tr>
+  <tr><td>6. Perceptron, relaxed</td><td>27 &rarr; 26 &rarr; 9</td><td>0.07 &rarr; 0.12 &rarr; 0.70</td><td>3.61 &rarr; 2.90 &rarr; 0.10</td></tr>
+  <tr><td>7. Painter</td><td>19 &rarr; 20 &rarr; 5</td><td>0.05 &rarr; 0.30 &rarr; 0.76</td><td>5.58 &rarr; 1.29 &rarr; 0.05</td></tr></tbody></table></div>
+  <p>In every method the last trials resemble each other more than the first ones. The painter goes furthest, from an SSIM of 0.05 to 0.76, with neurons that finally move by a twentieth of a pixel per trial. The evolved circuits and the network on a blank grid keep moving their neurons by two or three pixels to the end, because little depends on where these are. In the evolutionary searches successive trials can be children of different parents, so there the measures also reflect how many layouts coexist.</p>
+</section>
+
+<section id="trials">
+  <h2>The initial grids, trial after trial</h2>
+  <p>Two runs with the same seed side by side. Each frame is the beginning of another trial, before anything has moved. The small grid below marks in white the pixels that differ from the frame before. Between two frames the network has learned, so chance and learning act together here.</p>
+  <figure><video controls muted playsinline preload="none" width="1280" height="720" poster="../../plasticity/painter-grpo.jpg" src="../../plasticity/painter-grpo.mp4"></video><figcaption>PPO (method 7) and GRPO with one score per move, seed 41. PPO settles on a layout and solves XOR. GRPO keeps changing more pixels and stays at three right cases.</figcaption></figure>
+  <figure><video controls muted playsinline preload="none" width="1280" height="720" poster="../../plasticity/painter-smooth.jpg" src="../../plasticity/painter-smooth.mp4"></video><figcaption>PPO (method 7) and PPO with the structural penalty 0.03, seed 40. With the penalty the layout settles earlier and fewer pixels flicker.</figcaption></figure>
+</section>
 
 <section id="run">
   <h2>Run it</h2>

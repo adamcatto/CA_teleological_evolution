@@ -15,5 +15,7 @@ python learning.py
 python perceptron_runs.py
 python perceptron_images.py collect
 python painter_runs.py 40 41 42 43 && python painter_runs.py collect
-python figures.py
+# Section 5.5 is not repeated here, since it takes about seven hours more on 4 cores:
+#   bash painter_variants.sh; python ../plasticity/record.py; python smoothness.py; python painter_variants.py
+python figures.py && python painter_variants_figures.py
 python make_numbers.py

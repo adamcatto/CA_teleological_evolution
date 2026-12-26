@@ -2,9 +2,9 @@
 from figures import *
 from backend.neural import painter as Q
 from painter_variants import SEEDS
-NAMES = {'ppo': 'PPO', 'grpo-steps': 'GRPO, per move', 'ppo-total': 'PPO, per grid', 'grpo': 'GRPO, per grid', 'ppo-kl0.1': 'KL 0.1', 'ppo-kl0.3': 'KL 0.3',
-         'ppo-structure0.1': 'structure 0.1', 'ppo-structure0.3': 'structure 0.3'}
-COLOR = {'ppo': '#222222', 'grpo-steps': BLUE, 'ppo-total': '#999999', 'grpo': ORG, 'ppo-kl0.1': '#7fb2ee', 'ppo-kl0.3': BLUE, 'ppo-structure0.1': '#f7a880', 'ppo-structure0.3': ORG}
+NAMES = {'ppo': 'PPO', 'grpo-steps': 'GRPO, per move', 'ppo-total': 'PPO, per grid', 'grpo': 'GRPO, per grid', 'ppo-kl0.1': 'KL 0.1', 'ppo-kl0.03': 'KL 0.03',
+         'ppo-structure0.1': 'structure 0.1', 'ppo-structure0.03': 'structure 0.03'}
+COLOR = {'ppo': '#222222', 'grpo-steps': BLUE, 'ppo-total': '#999999', 'grpo': ORG, 'ppo-kl0.1': BLUE, 'ppo-kl0.03': '#7fb2ee', 'ppo-structure0.1': ORG, 'ppo-structure0.03': '#f7a880'}
 D = load('painter_variants')
 runs = lambda v: [r for r in D if r['variant'] == v]
 LAST = Q.PainterConfig().max_episodes // Q.PainterConfig().batch
@@ -54,7 +54,7 @@ def f_grpogrids():
 
 def f_smooth():
     f, axs = plt.subplots(2, 2, figsize=(6.6, 4.3), gridspec_kw=dict(wspace=.22, hspace=.42, left=.07, right=.99, top=.89, bottom=.09))
-    V = ('ppo', 'ppo-kl0.1', 'ppo-kl0.3', 'ppo-structure0.1', 'ppo-structure0.3')
+    V = ('ppo', 'ppo-kl0.03', 'ppo-kl0.1', 'ppo-structure0.03', 'ppo-structure0.1')
     panel(axs[0, 0], V, step(0), '(a) Changed pixels', 'per trial'); axs[0, 0].set_ylim(0, 215)
     panel(axs[0, 1], V, step(1), '(b) Structural similarity', 'SSIM'); axs[0, 1].set_ylim(0, 1)
     panel(axs[1, 0], V, step(2), '(c) Movement of neurons', 'pixels per trial'); axs[1, 0].set_ylim(0, 6.5)

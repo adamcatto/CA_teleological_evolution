@@ -20,7 +20,8 @@ W, H, RATE, SIDE, HALF, FRAMES = 1280, 720, 10, 408, 168, 420
 
 
 def load(path):
-    first = [(u.episodes, u.grids[0].copy(), int(u.facts[0, Q.RIGHT]) % 5) for u in Q.EpisodeFile(path)]
+    first = [(u.episodes, u.grids[0].copy(), int(u.facts[0, Q.RIGHT]) % 5) for u in Q.EpisodeFile(path)
+             if u.episodes <= Q.PainterConfig().max_episodes]
     return [f[0] for f in first], with_inputs("painter", np.array([f[1] for f in first])), [f[2] for f in first]
 
 
@@ -49,13 +50,15 @@ def frames(runs, titles):
             changed = np.zeros_like(grid, dtype=bool) if last[side] is None else grid != last[side]
             rgb = np.where(changed[..., None], 235, PALETTE[EMPTY] + (PALETTE[grid].astype(int) - PALETTE[EMPTY]) // 3).astype(np.uint8)
             im.paste(tile(rgb, HALF), (x, 520))
-            if last[side] is not None:
-                counts[side].append(int(changed.sum()))
-            recent = np.mean(counts[side][-20:]) if counts[side] else 0
+            last[side] = grid
+            if k > i:                                       # a run that has ended has no next grid
+                d.text((x + HALF + 18, 536), "no further trials", fill=SOFT, font=TINY)
+                continue
+            counts[side].append(int(changed.sum()))
+            recent = np.mean(counts[side][-20:])
             d.text((x + HALF + 18, 536), "changed since the last frame", fill=SOFT, font=TINY)
             d.text((x + HALF + 18, 560), f"{int(changed.sum())} pixels", fill=INK, font=BIG)
             d.text((x + HALF + 18, 604), f"average of the last 20: {recent:.0f}", fill=SOFT, font=TINY)
-            last[side] = grid
         yield im
 
 
