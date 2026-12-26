@@ -25,7 +25,7 @@ def parse_args():
     p.add_argument("--moves", type=int, default=d.moves, help="of the pen, for each grid")
     p.add_argument("--max-episodes", type=int, default=d.max_episodes)
     p.add_argument("--algorithm", choices=ALGORITHMS, default=d.algorithm,
-                   help="ppo (default); grpo: no value estimate, whole grids are compared within a group; grpo-steps: the same "
+                   help="ppo (default); ppo-total: every decision is credited with the total reward of its grid; grpo: no value estimate, whole grids are compared within a group; grpo-steps: the same "
                         "for the reward from each move on")
     p.add_argument("--group", type=int, default=d.group, help="grids in a group, for grpo and grpo-steps")
     p.add_argument("--kl", type=float, default=d.kl,

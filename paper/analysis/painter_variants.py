@@ -20,7 +20,7 @@ import numpy as np  # noqa: E402
 from backend.neural import painter as Q  # noqa: E402
 from smoothness import compare  # noqa: E402
 
-VARIANTS = {"ppo": "", "grpo": "grpo", "grpo-steps": "grpo-steps", "ppo-kl0.1": "ppo-kl0.1", "ppo-kl0.3": "ppo-kl0.3"}
+VARIANTS = {"ppo": ""} | {v: v for v in ("ppo-total", "grpo", "grpo-steps", "ppo-kl0.1", "ppo-kl0.3", "ppo-structure0.1", "ppo-structure0.3")}
 SEEDS, LAG, LAST = (40, 41, 42, 43), 10, Q.PainterConfig().max_episodes
 
 

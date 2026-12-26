@@ -772,7 +772,7 @@ def habits(grids):
 # ------------------------------------------------------------------------------------ learning
 
 
-ALGORITHMS = ("ppo", "grpo", "grpo-steps")
+ALGORITHMS = ("ppo", "ppo-total", "grpo", "grpo-steps")
 
 
 @njit(cache=True)
@@ -836,7 +836,8 @@ class PainterConfig:
     entropy_laws: float = 0.5               # and this for the laws
     target: float = 0.95                    # done when this share of the painted grids is right, five times in a row
     max_episodes: int = 256_000
-    algorithm: str = "ppo"                  # or "grpo", "grpo-steps", which have no value estimate, see ``compare``
+    algorithm: str = "ppo"                  # or "ppo-total": every decision is credited with the total reward of its grid;
+                                            # or "grpo", "grpo-steps", which have no value estimate, see ``compare``
     group: int = 32                         # GRPO: episodes that begin alike and are compared with each other
     kl: float = 0.0                         # penalty for moving away from a slowly following copy of the network
     kl_memory: float = 0.95                 # of this copy: the share of it that stays in each update
@@ -846,7 +847,7 @@ class PainterConfig:
     def __post_init__(self):
         if self.algorithm not in ALGORITHMS:
             raise ValueError("algorithm must be one of " + ", ".join(ALGORITHMS))
-        if self.algorithm != "ppo" and (self.group < 2 or self.batch % self.group):
+        if self.algorithm.startswith("grpo") and (self.group < 2 or self.batch % self.group):
             raise ValueError("group must be at least 2 and divide batch")
         if min(self.kl, self.structure) < 0 or not 0 <= self.kl_memory < 1:
             raise ValueError("kl and structure must not be negative, and kl_memory must be from 0 to below 1")
@@ -919,9 +920,10 @@ def train(cfg: PainterConfig, report: Optional[Callable[[Update], None]] = None)
     entropy[[ROW, COLUMN]] = cfg.entropy_jump
     entropy[LAW:] = cfg.entropy_laws
     rng = np.random.default_rng(cfg.seed)
-    grpo = cfg.algorithm != "ppo"
-    group, trace = (cfg.group, 1.0) if grpo else (1, cfg.trace)
-    discount = 1.0 if cfg.algorithm == "grpo" else cfg.discount
+    grpo, total = cfg.algorithm.startswith("grpo"), cfg.algorithm in ("grpo", "ppo-total")
+    group = cfg.group if grpo else 1
+    trace = cfg.trace if cfg.algorithm == "ppo" else 1.0
+    discount = 1.0 if total else cfg.discount
     slow, habit = theta.copy(), NO_HABIT
     anchor = np.zeros((cfg.batch, LONGEST, MOST_OPTIONS) if cfg.kl else (1, 1, 1), dtype=np.float32)
     streak = update = 0
@@ -937,6 +939,8 @@ def train(cfg: PainterConfig, report: Optional[Callable[[Update], None]] = None)
         if cfg.structure:
             habit = habits(grids)
         rows = np.concatenate([e * LONGEST + np.arange(m) for e, m in enumerate(buf[6])])
+        if cfg.algorithm == "ppo-total":
+            buf[5][:] = buf[5][:, :1]                       # the sum of all rewards, for every decision
         if grpo:
             compare(buf, cfg.group, cfg.algorithm == "grpo-steps")
             scale, value_weight = np.float32(1), np.float32(0)

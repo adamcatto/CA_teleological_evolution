@@ -144,7 +144,7 @@ def test_structure_penalty_is_the_distance_to_the_last_batch():
 
 
 def test_every_algorithm_learns_from_a_batch():
-    for options in (dict(algorithm="grpo"), dict(algorithm="grpo-steps"), dict(kl=0.5), dict(structure=0.1), dict(algorithm="grpo", kl=0.5)):
+    for options in (dict(algorithm="grpo"), dict(algorithm="grpo-steps"), dict(algorithm="ppo-total"), dict(kl=0.5), dict(structure=0.1), dict(algorithm="grpo", kl=0.5)):
         cfg = Q.PainterConfig(batch=32, group=8, max_episodes=96, **options)
         theta = Q.train(cfg)[2]
         assert np.isfinite(theta).all() and not np.array_equal(theta, Q.untrained(0))
