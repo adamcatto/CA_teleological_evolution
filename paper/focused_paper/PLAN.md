@@ -10,7 +10,7 @@ here is retrospective.
   idea: the fine-tuning could be the result of a *learning* process, not only an evolutionary one. Lightly
   address critiques. Include synaptic plasticity. Formal and rigorous, informative figure panels.
 - **Core experiments:** pixel painter (method 7) and learned perceptron (method 6).
-- **Draft:** skeleton only. **Next:** beat I-1, and the questions on reward, venue and earlier methods.
+- **Draft:** beat I-1 is in. **Next:** beat I-2 (critiques, then selection to learning); open questions on reward, venue and earlier methods.
 
 ## Central sentence (provisional)
 
