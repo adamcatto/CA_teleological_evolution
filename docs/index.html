@@ -19,7 +19,7 @@
 
 <nav class="toc" aria-label="Contents">
   <div><h2>On this page</h2><ol><li><a href="#painted">From a blank grid, pixel by pixel</a></li><li><a href="#watch">Where it started: a simpler world</a></li><li><a href="#how">How it works</a></li><li><a href="#evolution">First way: evolution</a></li><li><a href="#learning">Second way: learning from nothing</a></li><li><a href="#perceptron">Third way: a real perceptron</a></li><li><a href="#approaches">Every approach, side by side</a></li><li><a href="#plasticity">Neural/synaptic plasticity</a></li><li><a href="#meaning">What it means</a></li><li><a href="#builtin">What was built in</a></li><li><a href="#run">Read it, run it</a></li></ol></div>
-  <div><h2>Each method in detail</h2><ol><li><a href="method/reinforce/">REINFORCE</a></li><li><a href="method/circuits/">Evolved circuits</a></li><li><a href="method/pixels/">Evolved pixels and 3&times;3 rules</a></li><li><a href="method/particles/">Evolved particles</a></li><li><a href="method/blank-grid/">RL from a blank grid</a></li><li><a href="method/perceptron/">RL perceptron</a></li><li><a href="method/painter/">RL that paints every pixel</a></li></ol><p class="also"><a href="method/">Definitions</a><br><a href="sitemap/">Sitemap</a></p></div>
+  <div><h2>Each method in detail</h2><ol><li><a href="method/reinforce/">REINFORCE</a></li><li><a href="method/circuits/">Evolved circuits</a></li><li><a href="method/pixels/">Evolved pixels and 3&times;3 rules</a></li><li><a href="method/particles/">Evolved particles</a></li><li><a href="method/blank-grid/">RL from a blank grid</a></li><li><a href="method/perceptron/">RL perceptron</a></li><li><a href="method/painter/">RL that paints every pixel</a></li><li><a href="method/painter-grpo/">RL that paints every pixel, with GRPO</a></li></ol><p class="also"><a href="method/">Definitions</a><br><a href="sitemap/">Sitemap</a></p></div>
 </nav>
 
 <section id="painted">
@@ -143,7 +143,7 @@
 
 <section id="approaches">
   <h2>Every approach, side by side</h2>
-  <p>Seven approaches, in the order we tried them. For each: the network or search that makes the choices, the actions it can take, the reward, which kinds of pixel exist, and what we fixed by hand. In all of them the same grid and rules run on the four input cases, and we chose the goal, XOR. Open one for a summary. Each has a page of its own with its results and pictures.</p>
+  <p>Eight approaches, in the order we tried them. For each: the network or search that makes the choices, the actions it can take, the reward, which kinds of pixel exist, and what we fixed by hand. In all of them the same grid and rules run on the four input cases, and we chose the goal, XOR. Open one for a summary. Each has a page of its own with its results and pictures.</p>
   <details><summary><b>1. REINFORCE</b> <span>Two generator networks, trained together. No solution found.</span></summary><dl>
     <dt>Policy networks</dt><dd>Two networks that take no input; each turns a learned vector into probabilities. A convolutional decoder produces the grid, and a transformer (2 layers, 4 heads, width 128) produces the rules. Trained with REINFORCE and a running-average baseline, one episode per update. The default run trains only the grid, without rules; <code>default_session.json</code> trains both.</dd>
     <dt>Action space</dt><dd>Everything at once, in a single shot: one of 13 tokens for each of the 16&times;16 pixels, and 64 rules, each a 3&times;3 pattern before and a 3&times;3 pattern after (18 tokens per rule).</dd>
@@ -201,6 +201,15 @@
     <dt>Code</dt><dd><code>paint.py</code></dd>
     <dt>Result</dt><dd>One of four runs solved XOR (seed 41), within 256,000 grids each. Sixteen runs with earlier rewards did not.</dd>
   </dl><p class="more"><a href="method/painter/">Everything about this method</a></p></details>
+  <details><summary><b>8. RL that paints every pixel, with GRPO</b> <span>The same network and game, another learning rule, and smoother beginnings. No run reached the criterion of success.</span></summary><dl>
+    <dt>Policy network</dt><dd>That of 7. Its last output, the estimate of the reward, is not used by GRPO. Trained with GRPO (group relative policy optimisation): each batch consists of 8 groups of 32 grids, and a decision counts as good if its grid does better than the average of its group. Two versions: one score for the whole grid, as published, or one for each move.</dd>
+    <dt>Action space</dt><dd>That of 7.</dd>
+    <dt>Reward</dt><dd>That of 7. In a second set of experiments, with PPO, a penalty is added that is meant to make the initial grid change more smoothly from trial to trial: a <b>KL penalty</b> for moving away from earlier policies, or a <b>structural penalty</b> for each pixel in which a grid differs from the last batch.</dd>
+    <dt>Vocabulary</dt><dd>That of 7.</dd>
+    <dt>Hardcoded</dt><dd>As in 7: three pixels, the physics and the size of the grid.</dd>
+    <dt>Code</dt><dd><code>paint.py --algorithm grpo</code>, <code>grpo-steps</code> or <code>ppo-total</code>; <code>--kl</code>, <code>--structure</code></dd>
+    <dt>Result</dt><dd>GRPO did not solve XOR in eight runs. With one score per grid it learns almost nothing, and neither does PPO when it is trained that way. With one score per move it paints complete neurons, and three of four runs reach three right cases. The structural penalty makes successive initial grids clearly more alike, at the cost of a lower score. The KL penalty slows the learning but does not reduce the flicker. One run with the structural penalty painted 93 grids that solve XOR among 256,000, too few to count as a solution.</dd>
+  </dl><p class="more"><a href="method/painter-grpo/">Everything about this method</a></p></details>
   <p class="cap">The success rates are not a ranking: the physics, the definition of success and the amount of help differ.</p>
 </section>
 
@@ -248,7 +257,7 @@ python perceptron.py --layers 2,2   # the perceptron with strict layers</code></
   <p>The animations as files: <a href="images/xor-particles.gif">evolved solution</a>, <a href="images/learned-xor.gif">learned solution</a>, <a href="images/perceptron-strict.gif">perceptron with strict layers</a>, <a href="images/perceptron.gif">relaxed perceptron</a>.</p>
   <p class="by">Adam Catto, 2026. Code, experiments and text were made with Claude (Anthropic).</p>
 </section>
-<nav class="foot" aria-label="Site"><b>Start</b> <a href="method/">Definitions</a><a href="method/reinforce/">1. REINFORCE</a><a href="method/circuits/">2. Evolved circuits</a><a href="method/pixels/">3. Evolved pixels and 3&times;3 rules</a><a href="method/particles/">4. Evolved particles</a><a href="method/blank-grid/">5. RL from a blank grid</a><a href="method/perceptron/">6. RL perceptron</a><a href="method/painter/">7. RL that paints every pixel</a><a href="sitemap/">Sitemap</a><a href="https://github.com/adamcatto/CA_teleological_evolution">Code</a></nav>
+<nav class="foot" aria-label="Site"><b>Start</b> <a href="method/">Definitions</a><a href="method/reinforce/">1. REINFORCE</a><a href="method/circuits/">2. Evolved circuits</a><a href="method/pixels/">3. Evolved pixels and 3&times;3 rules</a><a href="method/particles/">4. Evolved particles</a><a href="method/blank-grid/">5. RL from a blank grid</a><a href="method/perceptron/">6. RL perceptron</a><a href="method/painter/">7. RL that paints every pixel</a><a href="method/painter-grpo/">8. RL that paints every pixel, with GRPO</a><a href="sitemap/">Sitemap</a><a href="https://github.com/adamcatto/CA_teleological_evolution">Code</a></nav>
 </main>
 <script src="data.js"></script><script src="grid.js"></script><script src="site.js"></script><script src="plasticity.js"></script>
 <script src="katex/katex.min.js"></script><script src="katex/auto-render.min.js"></script>

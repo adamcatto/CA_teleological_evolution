@@ -15,7 +15,7 @@
 <header>
   <p class="up"><a href="../../">Fix the end. Find the beginning.</a> Method 8 of 8</p>
   <h1>RL that paints every pixel, with GRPO</h1>
-  <p class="lede">@@</p>
+  <p class="lede">The same network paints the same grids, but it learns by comparing its grids with each other. With one score per move it learns to paint neurons and gets three of four input cases right, and it stops earlier than PPO does. Two penalties are tested that make the initial grids change more smoothly from trial to trial.</p>
 </header>
 
 <nav class="toc" aria-label="Contents">
@@ -35,7 +35,7 @@
     <dt>Penalties</dt><dd>With PPO: a KL penalty for moving away from earlier policies, or a structural penalty for each pixel in which a grid differs from the last batch.</dd>
     <dt>Smoothness</dt><dd>Three measures on successive initial grids: changed pixels, structural similarity, and how far neurons move.</dd>
     <dt>Fixed in advance</dt><dd>As in method 7: the input and output pixels, the update function \(\Phi_\ell\) up to the seven laws, and the score \(S\).</dd>
-    <dt>Result</dt><dd>@@</dd>
+    <dt>Result</dt><dd>No version did better than method 7, which solved XOR in one of four runs. GRPO solved it in none of eight: with one score per grid it learns almost nothing, with one score per move three of four runs reach three right cases. The structural penalty makes successive grids clearly more alike, at the cost of a lower score. The KL penalty slows the learning but does not reduce the flicker.</dd>
   </dl>
 </section>
 
@@ -186,7 +186,7 @@
     <li><b>With one score per move GRPO learns, but more slowly than PPO, and it stops earlier.</b> All four runs paint six complete neurons, and three of them end with three right cases. None gets beyond a single neuron that combines A and B. All four PPO runs find two neurons from which XOR can be made, and two of them find a neuron that computes XOR.</li>
     <li><b>A likely reason is the baseline.</b> The value of PPO is computed from what has been painted so far. The group mean of GRPO is the same for all 32 grids at a given move, although by then these look quite different. The comparison is therefore noisier. We have not tested this explanation.</li>
   </ul>
-  <p>One success in four runs against none is no evidence of a different success rate. The difference in the stage reached is the same for all four seeds.</p>
+  <p>One success in four runs against none is no evidence of a different success rate. In the stage reached, however, every PPO run got further than every GRPO run.</p>
   <figure><img class="paper" src="../figures/grpogrids.svg" alt="Eight painted grids" loading="lazy"><figcaption>What the networks paint at the end: the grid with the median score in the last batch of each run. Top row: GRPO with one score per grid. Bottom row: GRPO with one score per move.</figcaption></figure>
 </section>
 
@@ -195,13 +195,18 @@
   <h3>Penalties</h3>
   <div class="wide"><table><thead><tr><th>PPO with</th><th>Changed pixels, early</th><th>SSIM, early</th><th>Neurons moved, early</th><th>Drift, early</th><th>Changed pixels, late</th><th>SSIM, late</th><th>Score</th><th>Three right</th><th>XOR</th></tr></thead><tbody>
   <tr><td>no penalty (method 7)</td><td>96</td><td>0.32</td><td>2.1</td><td>1.3</td><td>22</td><td>0.80</td><td>121</td><td>3 of 4</td><td>1 of 4</td></tr>
-  <tr><td>KL penalty, 0.03</td><td>108</td><td>0.29</td><td>2.5</td><td>0.9</td><td>11</td><td>0.92</td><td>82</td><td>4 of 4</td><td>0 of 4</td></tr>
+  <tr><td>KL penalty, 0.03</td><td>104</td><td>0.32</td><td>2.3</td><td>1.0</td><td>20</td><td>0.85</td><td>95</td><td>4 of 4</td><td>0 of 4</td></tr>
   <tr><td>KL penalty, 0.1</td><td>108</td><td>0.29</td><td>2.5</td><td>0.9</td><td>11</td><td>0.92</td><td>82</td><td>4 of 4</td><td>0 of 4</td></tr>
   <tr><td>structural penalty, 0.03</td><td>78</td><td>0.43</td><td>2.0</td><td>1.0</td><td>6</td><td>0.94</td><td>95</td><td>2 of 4</td><td>0 of 4</td></tr>
   <tr><td>structural penalty, 0.1</td><td>36</td><td>0.61</td><td>1.7</td><td>0.7</td><td>0</td><td>1.00</td><td>55</td><td>0 of 4</td><td>0 of 4</td></tr></tbody></table></div>
-  <p>The pictured grid has 576 pixels. Early means batches 1&ndash;500, late the last 100 batches. Changed pixels, SSIM and movement compare successive grids of the same batch, for which the network is the same, so they measure chance. Drift compares batches that lie ten updates apart and measures learning.</p>
+  <p>A grid has 576 pixels. Early means batches 1&ndash;500, late the last 100 batches. Changed pixels, SSIM and movement compare successive grids of the same batch, for which the network is the same, so they measure chance. Drift compares batches that lie ten updates apart and measures learning.</p>
   <figure><img class="paper" src="../figures/smooth.svg" alt="Smoothness and score over trials for five versions of PPO" loading="lazy"><figcaption>Smoothness of the initial grids over trials, and the score. Thin lines: single runs. Thick lines: means of four.</figcaption></figure>
-@@
+  <ul>
+    <li><b>The structural penalty makes the grids smoother.</b> With \(\kappa=0.1\) an early trial changes 36 pixels in place of 96, and after about 100,000 grids nearly every trial paints the same grid. The price is that the network settles on an early layout: all four runs stop at two right cases or fewer. With \(\kappa=0.03\) the effect is weaker (78 pixels early, 6 late) and more is learned.</li>
+    <li><b>The KL penalty slows the learning, but it does not calm the grids early on.</b> During the first 250 batches it lowers the drift, the part of the change that is due to learning, from 1.0 to 0.6 pixels with \(\beta=0.03\) and to 0.4 with \(\beta=0.1\). The pixels that change from one trial to the next do not become fewer. Most of the flicker is chance, on which this penalty does not act. Only late in the run, with \(\beta=0.1\), are the grids more alike than under PPO alone.</li>
+    <li><b>Smoothness did not help to find XOR.</b> None of the 16 runs with a penalty reached the criterion of success, and their mean scores are lower than that of PPO. One of them (structural penalty 0.03, seed 40) came close. It found a complete wiring for XOR, with a neuron that says &ldquo;A and B&rdquo;. Over the run 93 of its 256,000 grids solve XOR, and grid B above is one of the last. In most of the others one synapse waits for a signal that never comes, so that the output stays silent.</li>
+  </ul>
+  <p>Four runs for each version are too few to compare success rates. The effect of the structural penalty 0.1 on smoothness is much larger than the differences between seeds. With 0.03 three of the four runs are smoother than every PPO run, and the fourth, seed 40, is not. The effects of the KL penalty on changed pixels are of the size of the differences between seeds.</p>
   <h3>All methods on the same measures</h3>
   <p>The same measures, applied to one successful run of each method, the one that its video shows. The three numbers are for the first tenth, the middle tenth and the last tenth of the trials. Changed pixels are a share of the grid, because the grids differ in size.</p>
   <div class="wide"><table><thead><tr><th>Method</th><th>Changed pixels (%)</th><th>SSIM</th><th>Neurons moved (pixels)</th></tr></thead><tbody>

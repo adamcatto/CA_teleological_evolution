@@ -63,3 +63,51 @@ The other three runs got stuck one step earlier. Two of them had neurons that ca
 \caption{Learning to paint a perceptron. Gray: complete neurons, as a share of the six that are paid for. Orange: progress towards XOR in three stages, namely a neuron that combines $A$ and $B$, two from which XOR can be made, and a neuron that computes XOR. Blue: grids that solve XOR at the output pixel, according to their wiring.}\label{fig:painterlearn}\end{figure}
 
 Compared with the game above, much has moved from the moves into the reward. The network is no longer given a neuron, but it is told, pixel by pixel, that something with the shape and the connections of one is worth having. The scaffold has not disappeared. It has become advice instead of a building block, and the network has to work out how to follow it.
+
+\subsection{Painting Every Pixel With GRPO, and Smoother Beginnings}\label{sec:grpo}
+The network of Section~\ref{sec:paint} learns with PPO. In PPO a second output of the network estimates the reward still to come, and a decision counts as good if more follows than was estimated. We asked what changes under group relative policy optimization (GRPO) \cite{grpo}, which was introduced for language models and has no such estimate. The policy answers the same question several times, and an answer counts as good if it is better than the average of its group. The painter fits this scheme, since every episode answers the same question. We left the game, the reward and the network as they were and divided each batch into eight groups of 32 grids that start from the same place of the pen. GRPO as published gives one score to a whole answer, here to a whole grid, and credits all of its 607 or more decisions with it. Since our reward arrives after every pixel, we also tested a version that compares the discounted reward from each move on with that of the group at the same move. To separate the algorithm from the credit, we ran PPO with one score per grid as well.
+
+A second question concerns the path. From one trial to the next many pixels of the initial grid change, partly by chance, because decisions are drawn at random, and partly because the network has learned. We tested two penalties that hold the path back, both added to the PPO of Section~\ref{sec:paint}. The first holds on to the policy. It adds to the loss $\beta$ times the Kullback--Leibler divergence of the policy from a slowly moving average of its own past. The second holds on to the grids. For a grid $g$ let
+\[ d(g)=\sum_{c}\bigl(1-h(c,g(c))\bigr), \]
+where $h(c,\sigma)$ is the share of the 256 grids of the last batch that have token $\sigma$ at place $c$, averaged over the $3\times3$ pixels around $c$. This is the number of pixels in which $g$ is expected to disagree with a grid of the last batch, with a discount for structures that have only moved by a pixel. The score is lowered by $\kappa\,d(g)$. The KL penalty charges only for changes of the policy, the structural penalty also for chance.
+
+To measure smoothness we compare the initial grids of successive trials, reduced to neuron, axon or nothing, so that the measures apply to every method in this paper. We count the pixels that changed, compute the structural similarity SSIM \cite{ssim} of the two maps (1 for equal grids, about 0 for unrelated ones), and match the neurons of the two grids in the cheapest way to see how far they have moved (at most 8 pixels, which is also the price of a neuron without a partner).
+
+\begin{table}[!htbp]\caption{Learning algorithms for the painter, four runs each (seeds 40--43, at most $256{,}000$ grids). ``Three right'': runs in which most grids of the last batch have three or four right cases. Stage: progress towards XOR as in Figure~\ref{fig:painterlearn}, from 0 to 3. Stage and score are means over the last 20 batches.}\label{tab:grpo}\small
+\begin{tabularx}{\linewidth}{@{}Lrrrr@{}}\toprule
+\textbf{Algorithm}&\textbf{XOR solved}&\textbf{Three right}&\textbf{Stage}&\textbf{Score}\\\midrule
+\vAlgorithms
+\bottomrule\end{tabularx}\end{table}
+
+\begin{figure}[!htbp]\centering\includegraphics[width=\linewidth]{grpolearn}
+\caption{PPO and GRPO, with a score for each move or one for each grid. Thin lines: single runs. Thick lines: means of four. A run that ended early keeps its last value.}\label{fig:grpolearn}\end{figure}
+
+\begin{figure}[!htbp]\centering\includegraphics[width=\linewidth]{grpogrids}
+\caption{What the networks paint at the end: the grid with the median score in the last batch of each run. Top: GRPO with one score per grid. Bottom: GRPO with one score per move. Colors as in Figure~\ref{fig:psteps}.}\label{fig:grpogrids}\end{figure}
+
+None of the twelve runs reached the criterion of success, and no grid in any of them solved XOR (Table~\ref{tab:grpo}, Figures~\ref{fig:grpolearn} and \ref{fig:grpogrids}). How the credit is given mattered more than the algorithm. With one score per grid neither algorithm gets anywhere: the networks end with one complete neuron or so among scattered pixels, and not one of their grids gets three cases right. The score of a grid says little about any one of its 607 decisions. In language models the same credit works, but there training starts from a model that already writes sensible answers. Our network starts from noise.
+
+With a score for each move GRPO learns to paint six complete neurons in all four runs and reaches three right cases in three of them. It is slower than PPO, though, and it stops earlier. All four PPO runs find two neurons from which XOR can be made, and two of them a neuron that computes XOR. No GRPO run gets beyond a single neuron that combines $A$ and $B$. A likely reason is the baseline. The value of PPO is computed from what has been painted so far, while the group mean of GRPO is the same for all 32 grids at a given move, although by then they look quite different. The comparison is therefore noisier. With four runs each, one success against none is no evidence of a difference in the success rate. The difference in the stage reached is consistent across the seeds.
+
+\begin{table}[!htbp]\caption{Smoothness of the painter's initial grids, means over four runs. Changed: pixels of 576 that differ between two successive trials. Moved: mean distance in pixels that a neuron moves. Drift: pixels by which grids that lie ten batches apart differ more than grids of the same batch, the part of the change that is due to learning. Early: batches 1--500. Late: the last 100 batches. Penalties are added to PPO with a score per move.}\label{tab:smooth}\footnotesize
+\begin{tabularx}{\linewidth}{@{}Lrrrrrrrrr@{}}\toprule
+&\multicolumn{4}{c}{\textbf{Early}}&\multicolumn{2}{c}{\textbf{Late}}&&&\\
+&Changed&SSIM&Moved&Drift&Changed&SSIM&Score&Three right&Solved\\\midrule
+\vSmooth
+\bottomrule\end{tabularx}\end{table}
+
+\begin{figure}[!htbp]\centering\includegraphics[width=\linewidth]{smooth}
+\caption{Smoothness of the initial grids over trials, under PPO without and with penalties. (a--c) Differences between successive trials of the same batch. (d) The score. Thin lines: single runs. Thick lines: means of four.}\label{fig:smooth}\end{figure}
+
+The two penalties act differently (Table~\ref{tab:smooth}, Figure~\ref{fig:smooth}). The structural penalty makes the initial grids smoother. With $\kappa=0.1$ an early trial changes 36 pixels instead of 96, and after about 100,000 grids nearly every trial paints the same grid. The network then holds on to an early layout, and all four runs stop at two right cases or fewer. With $\kappa=0.03$ the effect is weaker and more is learned. The KL penalty slows the learning. During the first 250 batches it lowers the drift, the part of the change that is due to learning, from 1.0 to 0.6 pixels with $\beta=0.03$ and to 0.4 with $\beta=0.1$. But the pixels that change from one trial to the next do not become fewer, because most of them change by chance, on which this penalty does not act.
+
+Smoothness did not help to find XOR. None of the 16 runs with a penalty reached the criterion of success, and their mean scores are lower than that of PPO alone. One of them came close (structural penalty 0.03, seed 40). It found a complete wiring for XOR, and 93 of its 256,000 grids solve it. They do so in another way than the solutions of Section~\ref{sec:paint}: we ran 16 of them in the reference implementation, and in each a neuron that fires for ``$A$ or $B$'' is held back by one that fires for ``$A$ and $B$''. In most of the other grids of this network one synapse waits for a signal that never comes, and the output stays silent. This was also the least smooth of the four runs with this penalty. A path that must not change much from step to step seems to be a worse path here, because the way to XOR leads through layouts that have to be given up again. With four runs for each version this remains a conjecture.
+
+\begin{table}[!htbp]\caption{Smoothness of the initial grids of all methods, one run each that solves XOR. Begin, middle and end are the first tenth, the middle tenth and the last tenth of the trials. Changed: share of the pixels of the grid, since the grids differ in size.}\label{tab:methodsmooth}\footnotesize
+\begin{tabularx}{\linewidth}{@{}Lrrrrrrrrr@{}}\toprule
+&\multicolumn{3}{c}{\textbf{Changed (\%)}}&\multicolumn{3}{c}{\textbf{SSIM}}&\multicolumn{3}{c}{\textbf{Moved (pixels)}}\\
+\textbf{Method}&begin&middle&end&begin&middle&end&begin&middle&end\\\midrule
+\vMethods
+\bottomrule\end{tabularx}\end{table}
+
+Table~\ref{tab:methodsmooth} applies the same measures to one successful run of every method. Here a trial is whatever the method tries next, and in the evolutionary searches successive trials may be children of different parents. In every method the last trials resemble each other more than the first ones. The painter goes furthest, from an SSIM of 0.05 to 0.76, with neurons that finally move by a twentieth of a pixel per trial. The evolved circuits and the network on a blank grid keep varying their neurons by two or three pixels to the end, because little depends on where these are.

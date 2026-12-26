@@ -29,6 +29,7 @@ Each method in detail, on the website, with its results, pictures and animations
 5. [RL from a blank grid](https://adamcatto.github.io/CA_teleological_evolution/method/blank-grid/)
 6. [RL perceptron](https://adamcatto.github.io/CA_teleological_evolution/method/perceptron/)
 7. [RL that paints every pixel](https://adamcatto.github.io/CA_teleological_evolution/method/painter/)
+8. [RL that paints every pixel, with GRPO](https://adamcatto.github.io/CA_teleological_evolution/method/painter-grpo/)
 
 Each page defines its states, laws, actions and reward formally, and draws the network and what is hardcoded. The notation is on the
 page [Definitions](https://adamcatto.github.io/CA_teleological_evolution/method/), and the
@@ -323,7 +324,7 @@ one of them always sends the same.
 
 ## Every approach, side by side
 
-Seven approaches, in the order we tried them. For each: who makes the choices, what it can choose, what it is rewarded
+Eight approaches, in the order we tried them. For each: who makes the choices, what it can choose, what it is rewarded
 for, which kinds of pixel exist, and what we fixed by hand. In all of them the same grid and rules run on the four
 input cases, and we chose the goal, XOR.
 
@@ -336,6 +337,7 @@ input cases, and we chose the goal, XOR.
 | 5. [RL from a blank grid](https://adamcatto.github.io/CA_teleological_evolution/method/blank-grid/) (`learn.py`) | policy network, PPO | 64 of 64 runs |
 | 6. [RL perceptron](https://adamcatto.github.io/CA_teleological_evolution/method/perceptron/) (`perceptron.py`) | policy network, PPO | strict layers 20 of 20 runs, relaxed 14 of 20 |
 | 7. [RL that paints every pixel](https://adamcatto.github.io/CA_teleological_evolution/method/painter/) (`paint.py`) | policy network, PPO | 1 of 4 runs |
+| 8. [RL that paints every pixel, with GRPO](https://adamcatto.github.io/CA_teleological_evolution/method/painter-grpo/) (`paint.py --algorithm`) | policy network, GRPO | 0 of 8 runs |
 
 The rates are not a ranking: the physics, the definition of success and the amount of help differ. Approaches 2 and 3 are
 no longer in the code; the links lead to the commits that hold them.
@@ -462,6 +464,55 @@ no longer in the code; the links lead to the commits that hold them.
   No neuron or axon is ever drawn for the network, but the rewards describe much of the design, including how many neurons are paid for (up to six).
 
 **Result.** One of four runs solved XOR (seed 41), within 256,000 grids each. Sixteen runs with earlier rewards did not.
+
+### 8. RL that paints every pixel, with GRPO
+
+- **Actor.** The network of 7. Trained with GRPO (group relative policy optimisation) in place of PPO: each batch consists of 8
+  groups of 32 grids, and a decision counts as good if its grid does better than the average of its group. The network's estimate
+  of the reward is not used. `grpo` gives one score to a whole grid, as published. `grpo-steps` gives one to each move.
+- **Action space.** That of 7.
+- **Reward.** That of 7. A second set of experiments keeps PPO and adds one of two penalties that are meant to make the initial
+  grid change more smoothly from trial to trial. The **KL penalty** (`--kl`) charges for moving away from a slow average of earlier
+  policies. The **structural penalty** (`--structure`) charges for each pixel in which a grid differs from the grids of the last
+  batch, less if the structure has only moved by a pixel.
+- **Vocabulary.** That of 7.
+- **Hardcoded.** As in 7.
+
+```bash
+python paint.py --seed 41 --algorithm grpo         # one score per grid
+python paint.py --seed 41 --algorithm grpo-steps   # one score per move
+python paint.py --seed 41 --algorithm ppo-total    # PPO with one score per grid, for comparison
+python paint.py --seed 41 --kl 0.1                 # PPO with the KL penalty
+python paint.py --seed 41 --structure 0.1          # PPO with the structural penalty
+```
+
+**Result.** Four runs each (seeds 40 to 43, at most 256,000 grids). None beats the PPO of 7, which solved XOR in one of four.
+
+| | solved XOR | three right cases | score at the end | changed pixels per trial, early | SSIM, early |
+|---|---|---|---|---|---|
+| PPO, one score per move (7) | 1 of 4 | 3 of 4 | 121 | 96 | 0.32 |
+| GRPO, one score per move | 0 of 4 | 3 of 4 | 78 | 125 | 0.11 |
+| PPO, one score per grid | 0 of 4 | 0 of 4 | 7 | 128 | 0.06 |
+| GRPO, one score per grid | 0 of 4 | 0 of 4 | 4 | 115 | 0.07 |
+| PPO, KL penalty 0.03 | 0 of 4 | 4 of 4 | 95 | 104 | 0.32 |
+| PPO, KL penalty 0.1 | 0 of 4 | 4 of 4 | 82 | 108 | 0.29 |
+| PPO, structural penalty 0.03 | 0 of 4 | 2 of 4 | 95 | 78 | 0.43 |
+| PPO, structural penalty 0.1 | 0 of 4 | 0 of 4 | 55 | 36 | 0.61 |
+
+- **The credit matters more than the algorithm.** With one score per grid neither GRPO nor PPO learns to paint working neurons.
+  With one score per move GRPO does, but it is slower than PPO and stops earlier.
+- **The structural penalty makes the initial grids smoother**, and the stronger it is, the earlier the network settles on a layout
+  that is not good enough. One of its runs painted 93 grids that solve XOR, as "A or B, and not both".
+- **The KL penalty slows the learning but does not reduce the flicker**, most of which is chance.
+
+Changed pixels are out of 576, for two successive grids of the same batch. SSIM is the structural similarity of their maps of
+neurons and axons: 1 for equal grids, about 0 for unrelated ones. Early means the first 500 batches. The page has the other
+measures, the learning curves and a comparison of all methods.
+
+[![Initial grids of two runs side by side, PPO and PPO with the structural penalty](docs/plasticity/painter-smooth.jpg)](docs/plasticity/painter-smooth.mp4)
+
+Seed 40, PPO on the left, with the structural penalty 0.03 on the right (click for the video).
+[A second video](docs/plasticity/painter-grpo.mp4) puts PPO and GRPO side by side.
 
 ## Neural/synaptic plasticity
 
