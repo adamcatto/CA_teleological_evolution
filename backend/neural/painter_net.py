@@ -1,6 +1,6 @@
 """
 The network that paints (``painter.py``) and how it learns: one hidden layer plus a direct path from the features to
-the outputs, trained with PPO (numba). An input is a short list of the features that are on, ended by -1. No ``fastmath``, so that a seed always gives the same run.
+the outputs, trained with PPO or GRPO (numba). An input is a short list of the features that are on, ended by -1. No ``fastmath``, so that a seed always gives the same run.
 """
 import numpy as np
 from numba import njit, prange
@@ -60,10 +60,21 @@ def forward(net, features, first, options, h, p):
 
 
 @njit(cache=True, parallel=True)
-def gradient(theta, shape, sizes, start, rows, buf, scale, clip, entropy, value_weight, parts):
+def policy(theta, shape, sizes, start, buf, out):
+    """Probabilities of all options of every decision in the buffer, for the network ``theta``."""
+    net = views(theta, shape[0], shape[1])
+    for e in prange(len(out)):
+        h = np.empty(WIDTH, dtype=np.float32)
+        for k in range(buf[6][e]):
+            forward(net, buf[0][e, k], start[buf[1][e, k]], sizes[buf[1][e, k]], h, out[e, k])
+
+
+@njit(cache=True, parallel=True)
+def gradient(theta, shape, sizes, start, rows, buf, scale, clip, entropy, value_weight, kl, anchor, parts):
     """
-    Gradient of the PPO loss over the decisions in ``rows``, in ``parts[0]``. ``shape`` = (features, outputs);
-    ``entropy`` = the bonus for staying random, for each kind of decision.
+    Gradient of the clipped policy loss over the decisions in ``rows``, in ``parts[0]``. ``shape`` = (features, outputs);
+    ``entropy`` = the bonus for staying random, for each kind of decision. The advantage is return minus value estimate.
+    ``kl`` = weight of the KL divergence from the policy to the probabilities ``anchor`` (see ``policy``); 0: not used.
     """
     seen, heads, acts, probs, values, returns, _ = buf
     longest = heads.shape[1]
@@ -92,6 +103,15 @@ def gradient(theta, shape, sizes, start, rows, buf, scale, clip, entropy, value_
                 q[o] = -push * ((o == a) - p[o])
                 if p[o] > 1e-8:
                     q[o] += entropy[head] * p[o] * (np.log(p[o]) + ent)
+            if kl > 0:
+                r, apart = anchor[e, k], np.float32(0)
+                for o in range(options):
+                    if p[o] > 1e-8:
+                        apart += p[o] * np.log(p[o] / max(r[o], np.float32(1e-8)))
+                for o in range(options):
+                    if p[o] > 1e-8:
+                        q[o] += kl * p[o] * (np.log(p[o] / max(r[o], np.float32(1e-8))) - apart)
+            for o in range(options):
                 q[o] /= len(rows)
             miss = np.float32(value_weight * (value - returns[e, k]) * scale * scale / len(rows))
             for i in range(WIDTH):
