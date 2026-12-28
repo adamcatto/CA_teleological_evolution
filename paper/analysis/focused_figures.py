@@ -151,7 +151,12 @@ def loop(f, x, y, w, h, solution):
         a.add_patch(Rectangle((c - .5, r - .5), 1, 1, fc=BLUE if name == 'A' else RED, ec='w', lw=.3))
         a.text(c + (-2.2 if name == 'A' else 2.2), r - .3, shown, ha='center', va='center', fontsize=6.0,
                fontweight='bold', color=INK, linespacing=1.1)
-    b.add_patch(Circle((out[1], out[0]), 1.7, fill=False, ec=ORG, lw=1.4))
+    for grid in (a, b):
+        grid.add_patch(Circle((out[1], out[0]), 1.7, fill=False, ec=ORG, lw=1.4))
+    a.plot([out[1] + 1.2, out[1] + 2.6], [out[0] + 1.3, out[0] + 3.5], color=ORG, lw=0.9)
+    a.text(23.2, out[0] + 4.6, 'output pixel', ha='right', va='center', fontsize=6.0, fontweight='bold', color=ORG)
+    a.set_xlim(-.5, 23.5)
+    a.set_ylim(23.5, -.5)
     return value
 
 
