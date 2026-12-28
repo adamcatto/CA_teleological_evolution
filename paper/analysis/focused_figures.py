@@ -2,7 +2,9 @@
 Figures of the focused paper (paper/focused_paper/). Figure drafts, to be revised with the text.
 
   python paper/analysis/focused_figures.py            # focused_intro.pdf and, if the recordings exist, focused_plasticity.pdf
-  python paper/plasticity/record.py strict            # recording needed for the second one (a few minutes)
+  NUMBA_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 python paper/plasticity/record.py strict
+                                                      # recording needed for the second one (a few minutes); with more
+                                                      # threads the run differs from the one stored in paper/data/
   python paper/plasticity/record.py painter RUN.bin   # and this one (the painter's episodes, seed 41)
 """
 import os
