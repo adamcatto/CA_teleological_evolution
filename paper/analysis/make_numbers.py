@@ -93,4 +93,7 @@ P['qSeed']=g['seed']; P['qEp']=f"{round(g['episodes'],-3):,}"; P['qRight']=g['ri
 assert all(sum(h['necessary'] for h in q)==5 and len(q)==6 for _,q in g['reports']); P['qSame']=sum(sorted(h['computes'] for h in q)==sorted(['A','A','A or B','A and not B','B and not A','A xor B']) for _,q in g['reports'])
 for r in BR:
     if not r['solved']: from backend.neural import painter as Q; f,t=r['log'][-1][1:]; print('painter',r['seed'],r['episodes'],'right',t.tolist(),'best',f[Q.BEST],'pair',f[Q.PAIR],'join',f[Q.JOIN]); assert t[3]>.9*t.sum() or r['seed']==40; assert not any(q[4] for _,_,q in r['log'])
+# the same network untrained (painter_untrained.py)
+U=load('painter_untrained')['runs']; UR=sum(r['right'] for r in U); UG=sum(r['grids'] for r in U); assert UR[4]==UR[5]==0 and UG==1_024_000
+P['qUnN']=f"{UG:,}"; P['qUnX']=int(UR[4]+UR[5]); P['qUnT']=int(UR[3]); P['qUnW']=f"{sum(r['working'] for r in U):,}"; P['qUnO']=f"{sum(r['output'] for r in U):,}"; print('untrained painter',UR.tolist(),P['qUnW'],P['qUnO'])
 open(os.path.join(PAPER,'numbers.tex'),'w').write('\n'.join(f'\\newcommand{{\\{k}}}{{{v}}}' for k,v in P.items())+'\n'); print({k:v for k,v in P.items() if k!='ablateRows'})

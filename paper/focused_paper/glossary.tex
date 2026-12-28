@@ -1,0 +1,36 @@
+% Quick reference for the terms of the paper. Draft definitions, to be checked by the author.
+\section*{Glossary}\label{sec:glossary}
+\todo{Draft definitions.}
+\begin{description}[style=sameline,leftmargin=40mm,font=\normalfont\bfseries]\small
+\item[Assembling] Case study~1: the generator builds a perceptron from ready-made neurons. It places them, grows their axons, sets the sign of each synapse and chooses the laws.
+\item[Axon] A line of pixels along which particles travel, one pixel per time step.
+\item[Beginning] The initial grid of a universe together with its laws; what the generator proposes.
+\item[Case] One of the four assignments of truth values to the inputs $A$ and $B$.
+\item[Cellular automaton] A grid whose pixels change in discrete time steps, all by the same rule applied to their $3\times3$ neighbourhood.
+\item[Decision] One choice of the generator within a trial, such as where to place a neuron or what to paint. The reinforcement-learning formulas count decisions with $k$.
+\item[End] The property fixed in advance that a universe should reach: the output pixel holds $A\oplus B$ in all four cases.
+\item[Fine-tuning] An end that is lost when the constants or initial conditions are changed even slightly.
+\item[Generator] The neural network that proposes beginnings and learns from what follows from them (the policy).
+\item[Goal-directed learning] A generator is given an end and rewards, and changes what it proposes next according to them.
+\item[GRPO] Group relative policy optimization: a sample is judged by its reward relative to the others of its group.
+\item[Hillock] The pixel through which a neuron sends its particle into its own axon.
+\item[Laws] The seven open values of the update rule: which particle each truth value releases, the firing threshold of each neuron type, and how the output is read.
+\item[Move] One round of painting: the pen paints a pixel or leaves it, then moves.
+\item[Neuron] A nucleus with its body, synapses and hillock; a threshold unit on the grid.
+\item[Painting] Case study~2: the network paints every pixel except the two inputs and the output, one at a time, then chooses the laws.
+\item[Particle] A signal on an axon, excited ($+$) or quiet ($-$).
+\item[Pen] The place where the painting network paints next.
+\item[Plasticity] The change, from trial to trial, in the beginnings that the generator proposes.
+\item[PPO] Proximal policy optimization: a policy-gradient method that limits how far each update moves the policy.
+\item[Reward] The number the generator learns from: given once at the end of a trial (assembling) or after every decision (painting).
+\item[Score] The painting case's hand-made measure of how much of a working perceptron is on the grid; its change is the reward.
+\item[Step] Only a \emph{time step}: one update of every pixel of a universe by its laws, counted with $t$. The generator's choices are decisions and its attempts are trials; neither is called a step.
+\item[Strict, relaxed layers] Strict: the inputs feed two neurons, these feed two more, and these feed the output neuron. Relaxed: hidden neurons may also feed one another, without cycles.
+\item[Synapse] A pixel where an axon meets a neuron, exciting or inhibiting it.
+\item[Teleological] Here: explained by an end, through what was learned from earlier trials. Nothing acts backwards in time, and nothing inside a universe aims at the end.
+\item[Trial] One beginning proposed, run and rewarded; also called an episode.
+\item[Universe] A cellular automaton run from one beginning.
+\item[Untrained generator] The network before any learning; its trials are the chance baseline.
+\item[Vocabulary] The finite set of things a pixel can hold, such as empty, particle, axon or nucleus; written $V$ in the introduction and $\Sigma$ in Section~\ref{sec:bg-ca}. The model universe has 26, each also called a token or an occupant.
+\item[Verification] Running a reported solution again, pixel by pixel, in a separate reference automaton.
+\end{description}

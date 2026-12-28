@@ -3,6 +3,17 @@
 \usepackage{mathpazo}\usepackage[scaled=.92]{helvet}\linespread{1.06}
 \usepackage[a4paper,left=27mm,right=27mm,top=24mm,bottom=25mm]{geometry}
 \usepackage{amsmath,amssymb,amsthm,graphicx,booktabs,array,tabularx,xcolor,microtype,caption,enumitem,titlesec,fancyhdr,lineno,url}
+% ---- Citations: \apatrue gives APA 7 author--date (what Artificial Life asks for), \apafalse gives numbers. ----
+\newif\ifapa
+\apatrue
+\ifapa
+  \usepackage[round,authoryear,sort]{natbib}
+  \setcitestyle{aysep={,},citesep={;}}
+\else
+  \usepackage[numbers,square,sort&compress]{natbib}
+\fi
+\DeclareRobustCommand{\apaamp}{\apaconj}\newcommand{\apaconj}{\&}
+\newcommand{\textcite}[1]{{\renewcommand{\apaconj}{and}\citet{#1}}}% in the sentence: Smith and Jones (2020)
 \usepackage[hidelinks]{hyperref}
 \graphicspath{{../figs/}}
 \captionsetup{font=small,labelfont=bf,labelsep=period,justification=justified,singlelinecheck=false}
@@ -38,5 +49,6 @@
 \input{results}
 \input{discussion}
 \input{conclusions}
+\input{glossary}
 \input{references}
 \end{document}

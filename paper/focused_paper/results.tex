@@ -6,16 +6,28 @@
 \begin{itemize}
 \item Untrained generators solve XOR in none of \mUnS{} trials with strict layers and none of \mUnR{} relaxed ones.
 \item They get three of the four cases right in only \mUnTS{} and \mUnTR{} of these trials.
-\item Not measured yet for painting.
+\item Painting: untrained networks almost never put together a neuron that fires (\qUnW{} of \qUnN{} grids), and in no grid does the output pixel hear one.
 \end{itemize}
-\todo{Question: shall I run the untrained painting baseline? Without it we cannot say that chance does not reach the end in case study 2.}
+
+\begin{table}[!htbp]\centering\small
+\caption{\todo{Draft caption.} The chance baseline: 20 untrained generators for each setting.}\label{tab:chance}
+\begin{tabularx}{\linewidth}{@{}Lrrr@{}}
+\toprule
+Setting & Trials & Solve XOR & Three cases right\\
+\midrule
+Assembling, strict layers & \mUnS & \mUnXS & \mUnTS\\
+Assembling, relaxed & \mUnR & \mUnXR & \mUnTR\\
+Painting & \qUnN & \qUnX & \qUnT\\
+\bottomrule
+\end{tabularx}
+\end{table}
 
 \subsection{Learning Reaches the End}\label{sec:r-success}
 \begin{itemize}
 \item Case study 1: every run with strict layers succeeds, and most relaxed runs (Table~\ref{tab:success}, Figure~\ref{fig:learn-assemble}).
 \item Three right cases is the ceiling for AND, OR and their relatives; XOR takes off after the first success.
 \item Asking for more made it easier: with the same reward, the stricter version succeeds more often.
-\item Case study 2: one run of four succeeds, after \qEp{} grids; the other three stop one step short (Figure~\ref{fig:learn-paint}).
+\item Case study 2: one run of four succeeds, after \qEp{} grids; the other three stop one case short (Figure~\ref{fig:learn-paint}).
 \end{itemize}
 
 \begin{table}[!htbp]\centering\small
@@ -52,7 +64,7 @@ Painting & 1 of 4 & \qCI & \qEp & \\
 \end{itemize}
 
 \begin{figure}[!htbp]\centering
-\includegraphics[width=\linewidth]{psteps_strict}\\[6pt]
+\includegraphics[width=\linewidth]{focused_built}\\[6pt]
 \includegraphics[width=\linewidth]{painter}
 \caption{\todo{Draft caption.} Top block: case study 1, the untrained network's first four grids and four learned ones. Bottom block: the same for case study 2.}\label{fig:built}
 \end{figure}
@@ -97,7 +109,7 @@ One axon pixel added beside the tissue & \mPa{} of \mPaN{} (\mPaP)\\
 \begin{itemize}
 \item One score per grid teaches nothing, with PPO or GRPO: credit for each move matters more than the algorithm (Table~\ref{tab:rules}, Figure~\ref{fig:grpo}).
 \item GRPO with one score per move learns more slowly than PPO and stops earlier. A likely but untested reason is its noisier baseline.
-\item Painting: three of four seeds stop one step short. In seed 42 a neuron computes XOR but the output listens to another one.
+\item Painting: three of four seeds stop one case short. In seed 42 a neuron computes XOR but the output listens to another one.
 \item Sixteen runs with four earlier versions of the painting reward failed; say what was changed each time.
 \item Smoother beginnings did not help: none of the 16 penalised runs reached success (Table~\ref{tab:penalty}). One came close and painted 93 XOR grids of 256,000.
 \end{itemize}

@@ -1,12 +1,13 @@
 """
 Figures of the focused paper (paper/focused_paper/). Figure drafts, to be revised with the text.
 
-  python paper/analysis/focused_figures.py            # focused_intro.pdf and, if the recordings exist, focused_plasticity.pdf
+  python paper/analysis/focused_figures.py            # focused_intro, focused_built, focused_process and, if recorded, focused_plasticity
   NUMBA_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 python paper/plasticity/record.py strict
                                                       # recording needed for the second one (a few minutes); with more
                                                       # threads the run differs from the one stored in paper/data/
   python paper/plasticity/record.py painter RUN.bin   # and this one (the painter's episodes, seed 41)
 """
+import json
 import os
 import sys
 
@@ -14,6 +15,9 @@ from figures import *  # noqa: F401,F403  (palette, drawing of grids, data loadi
 from matplotlib.colors import LinearSegmentedColormap
 from matplotlib.patches import Circle
 
+from backend.neural import painter as Q
+from backend.neural import perceptron as P
+from backend.neural.engine import seed_cells
 from backend.neural.perceptron_solution import compiled_frames
 
 INK, SOFT, FAINT, PALE = '#222222', '#555555', '#9a9a9a', '#f6f6f4'
@@ -274,7 +278,158 @@ def f_plasticity():
     plt.close(f)
 
 
+def f_built():
+    """Case study 1: the untrained network's first four grids and four learned ones, as figures.f_psteps, but
+    numbered in trials: in the paper a step is a time step."""
+    d = load('perceptron_example')['strict']
+    grids = [(f'trial {k}: {c}/4 correct', g) for k, c, g in d['first']]
+    grids += [(f"seed {r['seed']}, trial {r['episodes'] / 1000:.0f}k: 4/4 correct", r['solution'][0]) for r in d['runs']]
+    f, axs = plt.subplots(2, 4, figsize=(6.6, 3.75),
+                          gridspec_kw=dict(wspace=.05, hspace=.16, left=0, right=1, top=.945, bottom=0))
+    for ax, (title, g) in zip(axs.ravel(), grids):
+        pdraw(ax, g, True)
+        ax.set_title(title, fontsize=6.9, loc='center', pad=3, fontweight='normal')
+    f.savefig(O + 'focused_built.pdf', bbox_inches='tight', pad_inches=.03)
+    plt.close(f)
+
+
+def recorded_trials():
+    """One trial of each trained generator, decision by decision (docs/method/formal.js, from site_formal.py)."""
+    text = open(os.path.join(ROOT, 'docs', 'method', 'formal.js')).read()
+    return json.loads(text[text.index('{'):text.rindex('}') + 1])
+
+
+def painted_grids(trial):
+    """The painter's grid and pen after each of its moves, replayed from the decisions of the trial."""
+    r, a, b = seed_cells(24)
+    g = np.full((24, 24), P.EMPTY, dtype=np.int8)
+    g[r, a] = g[r, b] = P.TRUE
+    g[Q.OUTPUT] = P.OUT
+    pen, row, states, painted_at = list(trial['start']), 0, [(g.copy(), tuple(trial['start']))], [0]
+    for n, (head, act, _, _) in enumerate(trial['steps'], 1):
+        if head == Q.PAINT:
+            if act != Q.KEEP and tuple(pen) not in ((r, a), (r, b), Q.OUTPUT):
+                g[tuple(pen)] = Q.PALETTE[act]
+            states.append((g.copy(), tuple(pen)))
+            painted_at.append(n)
+        elif head == Q.MOVE and act < Q.JUMP:
+            pen = [min(max(pen[0] + int(Q.STEP_Y[act]), 0), 23), min(max(pen[1] + int(Q.STEP_X[act]), 0), 23)]
+        elif head == Q.ROW:
+            row = act
+        elif head == Q.COLUMN:
+            pen = [row, act]
+    assert (g == np.array([ord(c) - 97 for c in trial['final']]).reshape(24, 24)).all()
+    return states, painted_at
+
+
+def f_process():
+    """How each case study builds one beginning: snapshots of a real trial, and the reward of each decision."""
+    trials = recorded_trials()
+    built, painted = trials['strict'], trials['painter']
+    width, height = 6.6, 4.86
+    f = plt.figure(figsize=(width, height))
+    side, gap = 1.19, (width - 5 * 1.19) / 4
+
+    def grid_panel(x, y, g, note, pen=None):
+        ax = f.add_axes([x / width, 1 - (y + side) / height, side / width, side / height])
+        pdraw(ax, g, True)
+        for col, name in zip((6, 17), 'AB'):
+            ax.text(col, 2.05, name, ha='center', va='center', fontsize=4.6, color='w', fontweight='bold')
+        if pen is not None:
+            ax.add_patch(Rectangle((pen[1] - 1, pen[0] - 1), 2, 2, fill=False, ec=ORG, lw=1.1))
+        ax.set_xlim(-0.5, 23.5)
+        ax.set_ylim(23.5, -0.5)
+        for spine in ax.spines.values():
+            spine.set_visible(True)
+            spine.set_color('#cccccc')
+        f.text((x + side / 2) / width, 1 - (y + side + 0.05) / height, note, ha='center', va='top', fontsize=6.2,
+               color=SOFT, linespacing=1.25)
+
+    def law_panel(x, y, laws, note):
+        said = ['excited', 'quiet']
+        read = ['true', 'false']
+        lines = [('the input releases', True), (f'true:  {said[laws[0]]}', False), (f'false: {said[laws[1]]}', False),
+                 ('thresholds, by type', True), (f'{laws[2]}, {laws[3]}, {laws[4]}', False),
+                 ('the output reads', True), (f'excited as {read[laws[5]]}', False), (f'quiet as {read[laws[6]]}', False)]
+        ax = panel(f, x, y, side, side)
+        ax.add_patch(FancyBboxPatch((0.02, 0.02), side - 0.04, side - 0.04, boxstyle='round,pad=0,rounding_size=0.05',
+                                    fc=PALE, ec='#cccccc', lw=0.6))
+        for n, (line, head) in enumerate(lines):
+            ax.text(0.09, 0.13 + 0.135 * n, line, ha='left', va='center', fontsize=6.3 if head else 6.6,
+                    color=SOFT if head else INK, fontweight='bold' if head else 'normal')
+        f.text((x + side / 2) / width, 1 - (y + side + 0.05) / height, note, ha='center', va='top', fontsize=6.2,
+               color=SOFT, linespacing=1.25)
+
+    def reward_strip(y, rewards, marks, label, low, high):
+        ax = f.add_axes([0.42 / width, 1 - (y + 0.42) / height, (width - 0.44) / width, 0.42 / height])
+        n = len(rewards)
+        ax.axhline(0, color='#bbbbbb', lw=0.5)
+        ax.vlines(np.arange(1, n + 1), 0, rewards, color=[BLUE if v >= 0 else ORG for v in rewards], lw=0.9)
+        for m in marks:
+            ax.axvline(m, color='#999999', lw=0.5, ls=(0, (2, 2)))
+        ax.set_xlim(0, n + 2)
+        ax.set_ylim(low, high)
+        ax.tick_params(labelsize=5.8, length=2, pad=1)
+        ax.set_ylabel('reward', fontsize=6, labelpad=1)
+        ax.text(0.01, 0.97, label, transform=ax.transAxes, ha='left', va='top', fontsize=6.2, color=SOFT)
+
+    def title(y, text):
+        f.text(0.01 / width, 1 - y / height, text, ha='left', va='center', fontsize=7.8, fontweight='bold')
+
+    # assembling: the grid before decision n is stored with it
+    decisions = built['steps']
+    grids = [np.array([ord(c) - 97 for c in d[5]]).reshape(24, 24) for d in decisions]
+    heads = [d[0] for d in decisions]
+    placed = heads.index(P.CONE)
+    inputs_grown = heads.index(P.SIDE)
+    grown = heads.index(P.EMIT_AS)
+    title(0.08, f'(a) Assembling: one trial of the trained generator, {len(decisions)} decisions')
+    notes = ['given: A, B', f'after decision {placed}:\nneurons placed',
+             f'after decision {inputs_grown}:\naxons of A and B grown',
+             f'after decision {grown}:\nall axons and synapses']
+    for k, (g, note) in enumerate(zip([grids[0], grids[placed], grids[inputs_grown], grids[grown]], notes)):
+        grid_panel(k * (side + gap), 0.2, g, note)
+    law_panel(4 * (side + gap), 0.2, built['laws'], f'decisions {grown + 1} to {len(decisions)}:\nthe laws')
+    hidden = 4
+    types, wires = np.array(built['types'] + [0] * 2), np.zeros((P.SOURCES, P.MOST_BODIES), dtype=np.int64)
+    wires[:len(built['wires']), :len(built['wires'][0])] = built['wires']
+    told = P.different(np.array(built['laws']), types, wires, hidden)
+    final = 0.5 + 0.3 * told / hidden + 0.2                       # strict layers, solved with every neuron connected
+    rewards = [0.0] * (len(decisions) - 1) + [final]
+    reward_strip(1.69, rewards, [placed, inputs_grown, grown], f'one reward, at the end: R = {final:.2f}', 0, 1.15)
+
+    # painting
+    states, painted_at = painted_grids(painted)
+    steps = painted['steps']
+    title(2.33, f'(b) Painting: one trial of the trained generator, {len(steps)} decisions')
+    shown = [0, 100, 200, 300]
+    notes = ['given: A, B, output', 'after 100 of 300 moves', 'after 200 moves', 'after 300 moves']
+    for k, (m, note) in enumerate(zip(shown, notes)):
+        g, pen = states[m]
+        grid_panel(k * (side + gap), 2.45, g, note, pen=pen if 0 < m < 300 else None)
+    law_panel(4 * (side + gap), 2.45, painted['laws'], f'decisions {len(steps) - 6} to {len(steps)}:\nthe laws')
+    gains = [s[3] for s in steps]
+    reward_strip(3.86, gains, [painted_at[m] for m in shown[1:]], 'a reward after every decision: the change of the score',
+                 min(gains) * 1.1, max(gains) * 1.25)
+    f.text((0.42 + (width - 0.44) / 2) / width, 1 - 4.46 / height, 'decision', ha='center', va='center', fontsize=6,
+           color=SOFT)
+
+    key = [('empty', 1), ('input marker', 5), ('axon', 10), ('neuron body', 6), ('nucleus', 18), ('hillock', 27),
+           ('exciting synapse', 21), ('inhibiting synapse', 24), ('output', 11)]
+    ax = panel(f, 0.0, 4.6, width, 0.2)
+    x = 0.05
+    for name, token in key:
+        ax.add_patch(Rectangle((x, 0.045), 0.1, 0.1, fc=PCOL[token], ec='#999999', lw=0.4))
+        ax.text(x + 0.14, 0.1, name, ha='left', va='center', fontsize=6, color=INK)
+        x += 0.24 + 0.052 * len(name)
+    f.savefig(O + 'focused_process.pdf')
+    preview(f, 'focused_process')
+    plt.close(f)
+
+
 if __name__ == '__main__':
     f_intro()
+    f_built()
+    f_process()
     if all(os.path.exists(os.path.join(RECORDED, n + '.npz')) for n, _, _ in RUNS):
         f_plasticity()

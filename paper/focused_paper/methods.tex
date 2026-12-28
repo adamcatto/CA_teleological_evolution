@@ -19,7 +19,7 @@
 \item The \emph{laws} are its seven open values $\ell=(\lambda(T),\lambda(F),\theta_1,\theta_2,\theta_3,\omega(+),\omega(-))$: which particle each truth value releases, the firing threshold (0, 1 or 2) of each neuron type, and how the output is read. There are $2^4\cdot3^3=432$ settings.
 \item A neuron is a threshold unit. With $s_i\in\{+,-\}$ sent by source $i$ and $W_{ij}\in\{-1,0,1\}$ its synapse on neuron $j$ of type $\tau(j)$:
 \[s_j=+\iff\sum_{i:\,W_{ij}=1}[s_i=+]\ge\theta_{\tau(j)}\quad\text{and}\quad\sum_{i:\,W_{ij}=-1}[s_i=+]=0.\]
-\item One layer of such units cannot compute XOR \cite{minsky}; give the two-line argument.
+\item One layer of such units cannot compute XOR \citep{minsky}; give the two-line argument.
 \end{itemize}
 
 \begin{table}[!htbp]\centering\small
@@ -55,9 +55,15 @@ output & the truth value $\omega(+)$ or $\omega(-)$ when a particle arrives\\
 \begin{itemize}
 \item One trial builds one universe by a sequence of decisions; the next trial starts from a blank grid again.
 \item Policy network: one hidden layer of 64 ReLU units, a softmax over the allowed options, and a value output.
-\item Learning: PPO (Section~\ref{sec:bg-rl}), Adam \cite{adam}, learning rate $10^{-3}$, clip 0.2, three passes over each batch.
+\item Learning: PPO (Section~\ref{sec:bg-rl}), Adam \citep{adam}, learning rate $10^{-3}$, clip 0.2, three passes over each batch.
 \item The generator has weights and learns. The perceptron on the grid has no weights and never learns.
+\item Figure~\ref{fig:process} shows one trial of each case study.
 \end{itemize}
+
+\begin{figure}[!htbp]\centering
+\includegraphics[width=\linewidth]{focused_process}
+\caption{\todo{Draft caption.} How each case study builds one beginning, on one trial of a trained generator: the grid as decisions are made, then the seven laws, and below, the reward of each decision. (a) Assembling with strict layers (seed 0), taking the most likely choice each time. (b) Painting (seed 41), a sampled trial; the square marks the pen. The GRPO variations paint in the same way.}\label{fig:process}
+\end{figure}
 
 \subsection{Case Study 1: Assembling a Perceptron}\label{sec:m-assemble}
 \begin{itemize}
@@ -78,8 +84,9 @@ $\alpha$ scores connected neurons and $\delta$ counts the different functions th
 \item Found by it: every other pixel, including input markers, and the seven laws. Neurons and axons exist only where the right pixels are painted next to each other.
 \item Actions: a pen. In each of 300 rounds it paints (one of 10 tokens, or keep) and then moves (8 neighbours, stay, or jump to a row and column); the seven laws come last. 607 decisions per trial, plus two per jump.
 \item Observation (1,404 inputs): the $5\times5$ pixels around the pen and their signals, the places of nuclei, the way to the nearest waiting synapse, to one that could use the signal at hand, and to the output. 217,636 weights, with direct links from inputs to outputs.
-\item Reward after every decision: the change of a hand-made score, $r_t=S(s_{t+1})-S(s_t)$, so the rewards of a trial add up to the score of its grid:
+\item Reward after every decision: the change of a hand-made score, $r_k=S(s_{k+1})-S(s_k)$, so the rewards of a trial add up to the score of its grid:
 \[S=\underbrace{\textstyle\sum_c\varsigma(c)}_{\text{shape}}+0.5\,\mu+\underbrace{5\phi-d+a}_{\text{wiring}}+\underbrace{4.4\,k+D+F}_{\text{function}}+20\,j+\underbrace{4\,o+Q}_{\text{answer}}\]
+\item While the laws are still open, $S$ takes the best choice of them for the wiring so far, so the search over laws is partly done for the generator.
 \item Credit by generalised advantage estimation ($\gamma=0.99$, $\lambda=0.92$). Batches of 256 grids. Stop when 95\% are right five batches in a row; give up after 256,000 grids.
 \end{itemize}
 \todo{Question: explain the terms of $S$ in a table here, or in an appendix?}
@@ -100,7 +107,7 @@ $\alpha$ scores connected neurons and $\delta$ counts the different functions th
 
 \begin{table}[!htbp]\centering\small
 \caption{\todo{Draft caption.} The two case studies. \emph{Given}: fixed by us. \emph{Limited}: found within limits or from ready-made pieces. \emph{Found}: found freely.}\label{tab:cases}
-\begin{tabularx}{\linewidth}{@{}p{34mm}LL@{}}
+\begin{tabularx}{\linewidth}{@{}p{20mm}LL@{}}
 \toprule
  & 1: assembling & 2: painting\\
 \midrule
@@ -117,7 +124,7 @@ Decisions per trial & about 130 to 180 & 607, plus 2 per jump\\
 Observation; weights & 469; 34,955 & 1,404; 217,636\\
 Reward & once, $R$ & every decision, change of $S$\\
 Batch; limit of trials & 1,024; 200,000 & 256; 256,000\\
-Stops when & 80\% of a batch solve XOR & 95\% do, five batches in a row\\
+Stops when & 80\% of a batch solve XOR & 95\% of a batch solve XOR, 5 batches in a row\\
 Runs (seeds) & 20 per version & 4\\
 \bottomrule
 \end{tabularx}
@@ -130,6 +137,6 @@ Runs (seeds) & 20 per version & 4\\
 \item Reliability and cost: share of seeds that succeed, with 95\% intervals; trials until success.
 \item Yield of a trained generator: the share of its draws that solve XOR, and how many of them differ.
 \item How finely tuned a solution is: every setting of the laws; each pixel erased; each possible neighbour added.
-\item How the beginnings change over trials: the last 2,000 initial grids overlaid; changed pixels, structural similarity \cite{ssim}, movement of neurons, and drift between batches.
+\item How the beginnings change over trials: the last 2,000 initial grids overlaid; changed pixels, structural similarity \citep{ssim}, movement of neurons, and drift between batches.
 \end{itemize}
 \todo{Question: the two cases stop by different rules, and 4 of 100 painted grids leave a particle behind, although the website's definition of the end rules that out. Harmonise, or state both?}

@@ -15,5 +15,6 @@ python learning.py
 python perceptron_runs.py
 python perceptron_images.py collect
 python painter_runs.py 40 41 42 43 && python painter_runs.py collect
+python painter_untrained.py
 python figures.py
 python make_numbers.py
