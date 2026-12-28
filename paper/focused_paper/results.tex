@@ -1,2 +1,138 @@
 \section{Results}\label{sec:results}
-\todo{The experiments that support the argument.}
+% Scaffolding (2026-12-28). Numbers are macros of ../numbers.tex where one exists, otherwise from the website.
+% Earlier note for this section: the experiments that support the argument.
+
+\subsection{Chance Does Not Reach the End}\label{sec:r-chance}
+\begin{itemize}
+\item Untrained generators solve XOR in none of \mUnS{} trials with strict layers and none of \mUnR{} relaxed ones.
+\item They get three of the four cases right in only \mUnTS{} and \mUnTR{} of these trials.
+\item Not measured yet for painting.
+\end{itemize}
+\todo{Question: shall I run the untrained painting baseline? Without it we cannot say that chance does not reach the end in case study 2.}
+
+\subsection{Learning Reaches the End}\label{sec:r-success}
+\begin{itemize}
+\item Case study 1: every run with strict layers succeeds, and most relaxed runs (Table~\ref{tab:success}, Figure~\ref{fig:learn-assemble}).
+\item Three right cases is the ceiling for AND, OR and their relatives; XOR takes off after the first success.
+\item Asking for more made it easier: with the same reward, the stricter version succeeds more often.
+\item Case study 2: one run of four succeeds, after \qEp{} grids; the other three stop one step short (Figure~\ref{fig:learn-paint}).
+\end{itemize}
+
+\begin{table}[!htbp]\centering\small
+\caption{\todo{Draft caption.} Runs that solve XOR.}\label{tab:success}
+\begin{tabularx}{\linewidth}{@{}Lllll@{}}
+\toprule
+Setting & Runs & 95\% interval & Trials to success & Median\\
+\midrule
+Assembling, strict layers & \mS{} of \mN & \mCIS & \mMinS{} to \mMaxS & \mEpS\\
+Assembling, relaxed & \mR{} of \mN & \mCIR & \mMinR{} to \mMaxR & \mEpR\\
+Relaxed, with the strict reward & \mQ{} of \mN & \mCIQ & \mMinQ{} to \mMaxQ & \mEpQ\\
+Painting & 1 of 4 & \qCI & \qEp & \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{figure}[!htbp]\centering
+\includegraphics[width=\linewidth]{plearn}
+\caption{\todo{Draft caption.} Case study 1. (a) Trials with three and four right cases in one run (strict layers, seed 0). (b) Share of the \mN{} runs in each setting that have succeeded.}\label{fig:learn-assemble}
+\end{figure}
+
+\begin{figure}[!htbp]\centering
+\includegraphics[width=\linewidth]{painterlearn}
+\caption{\todo{Draft caption.} Case study 2, four seeds. Gray: complete neurons, as a share of six. Orange: progress towards XOR in three stages. Blue: grids that solve XOR, by their wiring.}\label{fig:learn-paint}
+\end{figure}
+
+\subsection{What the Generators Build}\label{sec:r-built}
+\begin{itemize}
+\item Figure~\ref{fig:built}: the first draws of untrained generators and learned beginnings.
+\item Case study 1, strict: all solutions divide the work alike (the first layer passes on $A$ and $B$ or their negations; the second says ``$A$ but not $B$'' and ``$B$ but not $A$'').
+\item Case study 1, relaxed: \mVarR{} different sets of hidden functions among the solutions.
+\item In \mAllNeeded{} of the \mAll{} assembled solutions every neuron is needed, which the reward did not ask for.
+\item Case study 2: of 1,000 grids from the trained generator, \qRight{} are wired to solve XOR, \qDiff{} of them distinct; the \qRun{} run pixel by pixel are all right.
+\end{itemize}
+
+\begin{figure}[!htbp]\centering
+\includegraphics[width=\linewidth]{psteps_strict}\\[6pt]
+\includegraphics[width=\linewidth]{painter}
+\caption{\todo{Draft caption.} Top block: case study 1, the untrained network's first four grids and four learned ones. Bottom block: the same for case study 2.}\label{fig:built}
+\end{figure}
+
+\subsection{How Finely Tuned Are the Universes?}\label{sec:r-tuning}
+\begin{itemize}
+\item The laws are tight: on every finished grid exactly two settings work, and they are one solution with the names of true and false exchanged.
+\item The initial grids are looser (Table~\ref{tab:perturb}).
+\item The toy form of fine-tuning: no freedom in the laws, some in the initial state.
+\item Measured for case study 1 only.
+\end{itemize}
+
+\begin{table}[!htbp]\centering\small
+\caption{\todo{Draft caption.} Changes to the \mAll{} assembled solutions.}\label{tab:perturb}
+\begin{tabularx}{\linewidth}{@{}LL@{}}
+\toprule
+Change to a finished universe & XOR still solved\\
+\midrule
+Another setting of the laws (48 to 432 tried on each grid) & exactly 2 settings work on every grid\\
+One pixel erased & \mEr{} of \mErN{} (\mErP)\\
+One axon pixel added beside the tissue & \mPa{} of \mPaN{} (\mPaP)\\
+\bottomrule
+\end{tabularx}
+\end{table}
+\todo{To add: a figure of the law settings that work and a map of the pixels that can be erased.}
+
+\subsection{How the Beginnings Change over Trials}\label{sec:r-plasticity}
+\begin{itemize}
+\item Figure~\ref{fig:plasticity}: single initial grids and the last 2,000 overlaid, for one successful run of each case study.
+\item Case study 1: the first layer settles below the inputs long before anything works; the rest sharpens only once XOR has been found.
+\item Case study 2: noise, then neurons, then axons, then a long stretch at three right cases, then XOR.
+\item Successive grids grow more alike: SSIM from the first to the last tenth of the trials rises from 0.07 to 0.47 (case study 1, strict) and from 0.05 to 0.76 (case study 2).
+\item A history of selection without descent: no grid is copied from one trial to the next.
+\end{itemize}
+
+\begin{figure}[!htbp]\centering
+\includegraphics[width=\linewidth]{focused_plasticity}
+\caption{\todo{Draft caption.} The initial grids over trials. Odd rows: the grid of one trial. Even rows: the last 2,000 initial grids overlaid. Top: assembling (strict layers, seed 0). Bottom: painting (seed \qSeed).}\label{fig:plasticity}
+\end{figure}
+
+\subsection{What Did Not Work}\label{sec:r-failed}
+\begin{itemize}
+\item One score per grid teaches nothing, with PPO or GRPO: credit for each move matters more than the algorithm (Table~\ref{tab:rules}, Figure~\ref{fig:grpo}).
+\item GRPO with one score per move learns more slowly than PPO and stops earlier. A likely but untested reason is its noisier baseline.
+\item Painting: three of four seeds stop one step short. In seed 42 a neuron computes XOR but the output listens to another one.
+\item Sixteen runs with four earlier versions of the painting reward failed; say what was changed each time.
+\item Smoother beginnings did not help: none of the 16 penalised runs reached success (Table~\ref{tab:penalty}). One came close and painted 93 XOR grids of 256,000.
+\end{itemize}
+
+\begin{table}[!htbp]\centering\small
+\caption{\todo{Draft caption.} Painting with four learning rules, seeds 40 to 43. Stage: progress towards XOR (of 3), mean over the last 20 batches; score: mean final score.}\label{tab:rules}
+\begin{tabularx}{\linewidth}{@{}Lcccc@{}}
+\toprule
+Learning rule & Solve XOR & Three right cases & Stage & Score\\
+\midrule
+PPO, one score per move & 1 of 4 & 3 of 4 & 2.5 & 121\\
+GRPO, one score per move & 0 of 4 & 3 of 4 & 1.0 & 78\\
+PPO, one score per grid & 0 of 4 & 0 of 4 & 0.0 & 7\\
+GRPO, one score per grid & 0 of 4 & 0 of 4 & 0.0 & 4\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{table}[!htbp]\centering\small\setlength{\tabcolsep}{4pt}
+\caption{\todo{Draft caption.} PPO with penalties for smoother beginnings, four seeds each. Early: batches 1 to 500; late: the last 100. Changed pixels and SSIM compare successive grids of a batch.}\label{tab:penalty}
+\begin{tabularx}{\linewidth}{@{}Lcccccc@{}}
+\toprule
+ & \multicolumn{2}{c}{Changed pixels} & \multicolumn{2}{c}{SSIM} & & \\
+Penalty & early & late & early & late & Score & XOR\\
+\midrule
+none & 96 & 22 & 0.32 & 0.80 & 121 & 1 of 4\\
+KL, 0.03 & 104 & 20 & 0.32 & 0.85 & 95 & 0 of 4\\
+KL, 0.1 & 108 & 11 & 0.29 & 0.92 & 82 & 0 of 4\\
+structural, 0.03 & 78 & 6 & 0.43 & 0.94 & 95 & 0 of 4\\
+structural, 0.1 & 36 & 0 & 0.61 & 1.00 & 55 & 0 of 4\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{figure}[!htbp]\centering
+\includegraphics[width=\linewidth]{grpolearn}
+\caption{\todo{Draft caption.} PPO and GRPO, with a score for each move or one for each grid. Thin lines: single runs; thick lines: means of four.}\label{fig:grpo}
+\end{figure}

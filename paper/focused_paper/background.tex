@@ -1,2 +1,50 @@
-\section{Background}
-\todo{Only the prior work the argument depends on.}
+\section{Background}\label{sec:background}
+% Scaffolding (2026-12-28): talking points, to become prose only after review.
+% Earlier note for this section: only the prior work the argument depends on.
+
+\subsection{Fine-Tuning and Its Explanations}\label{sec:bg-tuning}
+\begin{itemize}
+\item Fine-tuning: small changes to constants, laws or boundary conditions would rule out complexity and observers \cite{carter,barrowtipler,leslie}.
+\item Beyond the introduction's survey, the critiques we answer later: whether the improbability is well defined \cite{mcgrew}, the single sample, and observation selection \cite{white,freivogel}.
+\item Terms used in this paper: a \emph{beginning} is an initial state with its laws; an \emph{end} is a property of what follows; fine-tuning is relative to a \emph{generator} of beginnings.
+\end{itemize}
+\todo{Question: should this subsection only add what the introduction does not already say?}
+
+\subsection{Ends and Teleology}\label{sec:bg-ends}
+\begin{itemize}
+\item Ends in nature: Aristotle's final cause \cite{aristotle}; Kant's natural purposes \cite{kant}.
+\item Naturalised ends: teleonomy \cite{pittendrigh,mayr74}; functions grounded in a history of selection \cite{wright,millikan}.
+\item Our restricted sense: the end shapes a beginning only through the outcomes of earlier trials; nothing inside a universe aims at it.
+\item Bridge to the method: learning is a history of selection without reproduction or descent.
+\end{itemize}
+
+\subsection{Laws That Change and Universes That Compute}\label{sec:bg-related}
+% No systematic literature search yet. Still to read: Vanchurin, The world as a neural network (2020).
+\begin{itemize}
+\item Laws that vary or are learned: cosmological natural selection \cite{smolin}; the autodidactic universe \cite{autodidactic}. Our difference: a stated end, and a learner outside the universe.
+\item Computation in cellular automata: self-reproduction \cite{vonneumann}; universality \cite{cook}; rules evolved for a given computation \cite{mch}; wires and gates \cite{dewdney}.
+\item Neural cellular automata: learned local rules that grow a target pattern \cite{nca}; learned logic-gate rules \cite{miotti}.
+\item Learning to construct: reinforcement learning that builds a game level tile by tile \cite{pcgrl}; search for simulations that match a described target \cite{asal}.
+\item Where we sit: initial state and laws are learned together, for an end defined only on what the run produces.
+\end{itemize}
+
+\subsection{Cellular Automata}\label{sec:bg-ca}
+\begin{itemize}
+\item A grid assigns a token of a finite vocabulary $\Sigma$ to every place of $\Lambda=\{0,\dots,n-1\}^2$: $g\colon\Lambda\to\Sigma$.
+\item A pixel sees only its window, the $3\times3$ piece of the grid around it: $W_c(g)=(g(c+\delta))_{\delta\in\{-1,0,1\}^2}$.
+\item Laws fix one synchronous time step, $x_{t+1}(c)=\Phi_\ell(W_c(x_t))$ for all places $c$, starting from $x_0=g$.
+\item The run is deterministic and ends when nothing changes.
+\item A \emph{universe} is $u=(g,\ell)$ in a fixed local physics $\Phi$; an \emph{end} is the set $E$ of universes whose final states have the wanted property.
+\end{itemize}
+
+\subsection{Reinforcement Learning}\label{sec:bg-rl}
+\begin{itemize}
+\item Markov decision process: states $s$, actions $a$, a mapping $T_a\colon s\mapsto s'$ for each action (deterministic here) and rewards $r_t$; all chance is in the choice of $a$.
+\item A policy $\pi_\theta(a\mid s)$ is trained to maximise the expected return $J(\theta)=\mathbb E_{\pi_\theta}\big[\sum_t\gamma^t r_t\big]$.
+\item Policy gradients \cite{reinforce}; credit by generalised advantage estimation \cite{gae}:
+\[\Delta_t=r_t+\gamma V(s_{t+1})-V(s_t),\qquad \hat A_t=\sum_{i\ge0}(\gamma\lambda)^i\,\Delta_{t+i}.\]
+\item PPO \cite{ppo}, with $q_t=\pi_\theta(a_t\mid s_t)/\pi_{\rm old}(a_t\mid s_t)$, entropy $\mathcal H_t$ and return $R_t$:
+\[\mathcal L(\theta)=\operatorname{mean}_t\Big[-\min\big(q_t\hat A_t,\ \operatorname{clip}(q_t,0.8,1.2)\,\hat A_t\big)-c_H\mathcal H_t+\tfrac{c_V}{2}\big(V_\theta(s_t)-R_t\big)^2\Big].\]
+\item GRPO \cite{grpo}: no value network; an episode $i$ is compared with the others of its group $G$, $\hat A_i=(R_i-\operatorname{mean}_G R)/\operatorname{std}_G R$.
+\item Credit assignment, how one outcome is divided among many decisions, is where the two case studies and the GRPO test differ.
+\end{itemize}

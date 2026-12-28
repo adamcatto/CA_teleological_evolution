@@ -1,2 +1,135 @@
-\section{Materials and Methods}\label{sec:methods}
-\todo{Model, search and verification.}
+\section{Model and Methods}\label{sec:methods}
+% Scaffolding (2026-12-28). Source of truth: the website, docs/method/ (definitions, perceptron, painter, painter-grpo).
+% Earlier note for this section: model, search and verification.
+
+\subsection{Overview}\label{sec:m-overview}
+\begin{itemize}
+\item Two time scales (Figure~\ref{fig:intro}c): inside a universe only local laws act; outside it a generator learns from trial to trial.
+\item The two case studies share the grid, the physics and the end. They differ in what the generator is handed (Table~\ref{tab:cases}).
+\item Case study 1 assembles a perceptron from ready-made neurons; case study 2 paints every pixel.
+\end{itemize}
+\todo{Question: are ``assembling'' and ``painting'' good short names for the two case studies?}
+
+\subsection{The Model Universe}\label{sec:m-universe}
+\begin{itemize}
+\item A grid of $24\times24$ places and 26 tokens: empty, truth values, particles, axon, neuron body (three types), nucleus, synapses, hillock, output.
+\item Inputs $A$ and $B$ sit at two fixed pixels near the top.
+\item Signals leave the inputs as particles, excited ($+$) or quiet ($-$), and move one pixel per time step along axons.
+\item One update function $\Phi_\ell$ for every pixel and every universe (Table~\ref{tab:phi}, Figure~\ref{fig:physics}).
+\item The \emph{laws} are its seven open values $\ell=(\lambda(T),\lambda(F),\theta_1,\theta_2,\theta_3,\omega(+),\omega(-))$: which particle each truth value releases, the firing threshold (0, 1 or 2) of each neuron type, and how the output is read. There are $2^4\cdot3^3=432$ settings.
+\item A neuron is a threshold unit. With $s_i\in\{+,-\}$ sent by source $i$ and $W_{ij}\in\{-1,0,1\}$ its synapse on neuron $j$ of type $\tau(j)$:
+\[s_j=+\iff\sum_{i:\,W_{ij}=1}[s_i=+]\ge\theta_{\tau(j)}\quad\text{and}\quad\sum_{i:\,W_{ij}=-1}[s_i=+]=0.\]
+\item One layer of such units cannot compute XOR \cite{minsky}; give the two-line argument.
+\end{itemize}
+
+\begin{table}[!htbp]\centering\small
+\caption{\todo{Draft caption.} The update function $\Phi_\ell$: the next state of each kind of pixel.}\label{tab:phi}
+\begin{tabularx}{\linewidth}{@{}lL@{}}
+\toprule
+Pixel & Next state\\
+\midrule
+truth value below an input marker & the particle $\lambda(T)$ or $\lambda(F)$\\
+axon & a particle if a neighbour holds one or is a firing hillock; else unchanged\\
+particle & recovering axon, then axon; so a particle does not turn back\\
+synapse (exciting or inhibiting) & holds an arriving particle until the nucleus fires\\
+nucleus & takes $+$ or $-$ once no synapse around it is empty (threshold rule below)\\
+hillock & passes the nucleus's particle into the neuron's own axon\\
+output & the truth value $\omega(+)$ or $\omega(-)$ when a particle arrives\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{figure}[!htbp]\centering
+\includegraphics[width=\linewidth]{pfilm}
+\caption{\todo{Draft caption.} One learned perceptron run on the four input cases (strict layers, seed 0). Excited particles black, quiet ones green; T blue, F red.}\label{fig:physics}
+\end{figure}
+
+\subsection{The End and Its Verification}\label{sec:m-end}
+\begin{itemize}
+\item Four cases $\kappa=(A,B)$ with the same grid and laws; only the two input pixels differ, and nothing else says which case runs.
+\item Right cases: $c(g,\ell)=\sum_\kappa\mathbf 1\big[x^\kappa_{\rm end}(o)=A\oplus B\big]$, with $o$ the output pixel. Success is $c=4$.
+\item Reported solutions are run again pixel by pixel in a separate reference automaton.
+\end{itemize}
+
+\subsection{The Generator}\label{sec:m-generator}
+\begin{itemize}
+\item One trial builds one universe by a sequence of decisions; the next trial starts from a blank grid again.
+\item Policy network: one hidden layer of 64 ReLU units, a softmax over the allowed options, and a value output.
+\item Learning: PPO (Section~\ref{sec:bg-rl}), Adam \cite{adam}, learning rate $10^{-3}$, clip 0.2, three passes over each batch.
+\item The generator has weights and learns. The perceptron on the grid has no weights and never learns.
+\end{itemize}
+
+\subsection{Case Study 1: Assembling a Perceptron}\label{sec:m-assemble}
+\begin{itemize}
+\item Handed to the generator: the bodies of four hidden neurons and one output neuron, the input markers, an empty margin, and the lower quarter for the output.
+\item Found by it: where the neurons sit and their types, the course and branches of the axons, the sign of each synapse, and the seven laws.
+\item Actions in three phases: place each neuron (row, column, type); grow the axons of $A$, $B$ and each neuron (start, grow to one of 8 neighbours, branch, finish) and choose each synapse's sign; set the laws. About 130 to 180 decisions per trial.
+\item Observation (469 inputs): the kind of decision, the place, the axon, the wiring so far, where the neurons are, the pixels around, types and laws. 34,955 weights.
+\item Two versions. \emph{Strict layers}: the inputs feed two neurons, these feed two more, these feed the output neuron. \emph{Relaxed}: hidden neurons may also feed each other, without cycles. In both, no input reaches the output neuron directly.
+\item Reward, once per trial and credited to every decision:
+\[R=w_1\,\alpha+w_2\,\frac{\delta}{4}+w_3\,\rho(c),\qquad\rho(c)=\begin{cases}1 & c=4,\ \alpha=1\\ 1/2 & c=4,\ \alpha<1\\ \rho_3 & c=3\\ 0 & c\le2.\end{cases}\]
+$\alpha$ scores connected neurons and $\delta$ counts the different functions that hidden neurons compute. Strict: $(w_1,w_2,w_3,\rho_3)=(0.5,0.3,0.2,0.1)$; relaxed: $(0.2,0.5,0.3,0.25)$.
+\item Batches of 1,024 trials, with a memory of the 128 best. Stop when 80\% of a batch solve XOR with every neuron connected; give up after 200,000 trials.
+\end{itemize}
+
+\subsection{Case Study 2: Painting Every Pixel}\label{sec:m-paint}
+\begin{itemize}
+\item Handed to the generator: three fixed pixels (two inputs, one output), the physics, what it can see, and a score.
+\item Found by it: every other pixel, including input markers, and the seven laws. Neurons and axons exist only where the right pixels are painted next to each other.
+\item Actions: a pen. In each of 300 rounds it paints (one of 10 tokens, or keep) and then moves (8 neighbours, stay, or jump to a row and column); the seven laws come last. 607 decisions per trial, plus two per jump.
+\item Observation (1,404 inputs): the $5\times5$ pixels around the pen and their signals, the places of nuclei, the way to the nearest waiting synapse, to one that could use the signal at hand, and to the output. 217,636 weights, with direct links from inputs to outputs.
+\item Reward after every decision: the change of a hand-made score, $r_t=S(s_{t+1})-S(s_t)$, so the rewards of a trial add up to the score of its grid:
+\[S=\underbrace{\textstyle\sum_c\varsigma(c)}_{\text{shape}}+0.5\,\mu+\underbrace{5\phi-d+a}_{\text{wiring}}+\underbrace{4.4\,k+D+F}_{\text{function}}+20\,j+\underbrace{4\,o+Q}_{\text{answer}}\]
+\item Credit by generalised advantage estimation ($\gamma=0.99$, $\lambda=0.92$). Batches of 256 grids. Stop when 95\% are right five batches in a row; give up after 256,000 grids.
+\end{itemize}
+\todo{Question: explain the terms of $S$ in a table here, or in an appendix?}
+
+\subsection{Variations of the Learning Rule}\label{sec:m-variants}
+\begin{itemize}
+\item Case study 2 only: same game, network and seeds; only the learning rule changes.
+\item GRPO with one score per grid, as published, and with one score per move; groups of 32 within a batch of 256.
+\item PPO with one score per grid, to separate the effect of the algorithm from that of credit per move.
+\item Two penalties for smoother beginnings: a KL penalty (weight $\beta$) towards a slowly following copy of the policy; a structural penalty (weight $\kappa$) for each pixel that differs from the last batch. $\beta,\kappa\in\{0.03,0.1\}$.
+\end{itemize}
+
+\subsection{What Is Given and What Is Found}\label{sec:m-given}
+\begin{itemize}
+\item Table~\ref{tab:cases}: from case study 1 to 2 the help moves from building blocks to the reward.
+\item Tie back to the introduction's scale from happenstance to design: the reward is part of what the designer writes.
+\end{itemize}
+
+\begin{table}[!htbp]\centering\small
+\caption{\todo{Draft caption.} The two case studies. \emph{Given}: fixed by us. \emph{Limited}: found within limits or from ready-made pieces. \emph{Found}: found freely.}\label{tab:cases}
+\begin{tabularx}{\linewidth}{@{}p{34mm}LL@{}}
+\toprule
+ & 1: assembling & 2: painting\\
+\midrule
+Places of the inputs & given & given\\
+Place of the output & limited (lower quarter) & given\\
+Shape of a neuron & given & found\\
+Number of neurons & given & found (up to six rewarded)\\
+Course of the axons & limited (connected lines) & found\\
+Form of the laws & given (seven values) & given (seven values)\\
+What a neuron computes & limited & limited\\
+\midrule
+Actions & place, grow, sign, law & paint, move, jump, law\\
+Decisions per trial & about 130 to 180 & 607, plus 2 per jump\\
+Observation; weights & 469; 34,955 & 1,404; 217,636\\
+Reward & once, $R$ & every decision, change of $S$\\
+Batch; limit of trials & 1,024; 200,000 & 256; 256,000\\
+Stops when & 80\% of a batch solve XOR & 95\% do, five batches in a row\\
+Runs (seeds) & 20 per version & 4\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Evaluation Criteria}\label{sec:m-eval}
+\begin{itemize}
+\item Success of a run (stopping rules above), verified in the reference automaton.
+\item Chance baseline: trials of the untrained generator.
+\item Reliability and cost: share of seeds that succeed, with 95\% intervals; trials until success.
+\item Yield of a trained generator: the share of its draws that solve XOR, and how many of them differ.
+\item How finely tuned a solution is: every setting of the laws; each pixel erased; each possible neighbour added.
+\item How the beginnings change over trials: the last 2,000 initial grids overlaid; changed pixels, structural similarity \cite{ssim}, movement of neurons, and drift between batches.
+\end{itemize}
+\todo{Question: the two cases stop by different rules, and 4 of 100 painted grids leave a particle behind, although the website's definition of the end rules that out. Harmonise, or state both?}
