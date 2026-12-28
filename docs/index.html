@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Fixing the end, finding the beginning: a cellular automaton that computes XOR</title>
-<meta name="description" content="We fix how a cellular automaton must end, and let evolution or reinforcement learning find the starting grid and local rules that get it there.">
+<meta name="description" content="Can a process that is given an end, but not the means to it, arrive at a finely tuned beginning? We study the question in cellular automata that must compute XOR, with beginnings found by reinforcement learning or evolution.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@500;700&family=Literata:opsz,wght@7..72,400;7..72,600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="katex/katex.min.css"><link rel="stylesheet" href="style.css">
@@ -14,13 +14,44 @@
 <main>
 <header>
   <h1>Fix the end.<br>Find the beginning.</h1>
-  <p class="lede">A cellular automaton normally starts from a grid and rules, and you watch what follows. Here only the ending is fixed: one pixel must finish as <b>A xor B</b>. Evolution, and separately reinforcement learning, had to find a starting grid and local rules that get there.</p>
+  <p class="lede">Can a process that is given an end, but not the means to it, arrive at a finely tuned beginning? We study this question in universes small enough to run by the million: cellular automata, grids of pixels that change by local laws.</p>
+  <p class="lede">We state how such a universe must end: one pixel has to hold <b>A xor B</b>. A generator outside the universe, either a neural network that learns or an evolutionary search, proposes how it begins: the initial grid and the laws. Each attempt is scored by how close it comes to the end, and the scores shape what is proposed next.</p>
 </header>
 
 <nav class="toc" aria-label="Contents">
-  <div><h2>On this page</h2><ol><li><a href="#painted">From a blank grid, pixel by pixel</a></li><li><a href="#watch">Where it started: a simpler world</a></li><li><a href="#how">How it works</a></li><li><a href="#evolution">First way: evolution</a></li><li><a href="#learning">Second way: learning from nothing</a></li><li><a href="#perceptron">Third way: a real perceptron</a></li><li><a href="#approaches">Every approach, side by side</a></li><li><a href="#plasticity">Neural/synaptic plasticity</a></li><li><a href="#meaning">What it means</a></li><li><a href="#builtin">What was built in</a></li><li><a href="#run">Read it, run it</a></li></ol></div>
+  <div><h2>On this page</h2><ol><li><a href="#idea">What we are doing, and why</a></li><li><a href="#painted">From a blank grid, pixel by pixel</a></li><li><a href="#watch">Where it started: a simpler world</a></li><li><a href="#how">How it works</a></li><li><a href="#evolution">First way: evolution</a></li><li><a href="#learning">Second way: learning from nothing</a></li><li><a href="#perceptron">Third way: a real perceptron</a></li><li><a href="#approaches">Every approach, side by side</a></li><li><a href="#plasticity">Neural/synaptic plasticity</a></li><li><a href="#meaning">What it means</a></li><li><a href="#builtin">What was built in</a></li><li><a href="#run">Read it, run it</a></li></ol></div>
   <div><h2>Each method in detail</h2><ol><li><a href="method/reinforce/">REINFORCE</a></li><li><a href="method/circuits/">Evolved circuits</a></li><li><a href="method/pixels/">Evolved pixels and 3&times;3 rules</a></li><li><a href="method/particles/">Evolved particles</a></li><li><a href="method/blank-grid/">RL from a blank grid</a></li><li><a href="method/perceptron/">RL perceptron</a></li><li><a href="method/painter/">RL that paints every pixel</a></li><li><a href="method/painter-grpo/">RL that paints every pixel, with GRPO</a></li></ol><p class="also"><a href="method/">Definitions</a><br><a href="sitemap/">Sitemap</a></p></div>
 </nav>
+
+<section id="idea">
+  <h2>What we are doing, and why</h2>
+  <h3>The question: where can a finely tuned beginning come from?</h3>
+  <p>If the laws, constants or initial conditions of our universe had been slightly different, complex chemistry and observers might never have appeared. This is called fine-tuning, and it is commonly taken to need an explanation. The best-known answers are design, chance, and a multiverse in which observers can only find themselves where observers are possible. Two others describe a process: universes that reproduce and are filtered by <a href="https://arxiv.org/abs/hep-th/0612185">natural selection</a>, and a universe that <a href="https://arxiv.org/abs/2104.03902">learns its own laws</a> without supervision.</p>
+  <p>Design has an end but does not say by what mechanism the tuning was achieved. Reproduction and unsupervised learning have a mechanism but no stated end. We study a process that has both.</p>
+  <h3>The proposal: goal-directed learning</h3>
+  <p>A <b>universe</b> here is an initial grid together with its laws. This pair is its <b>beginning</b>, and everything that happens afterwards follows from it. An <b>end</b> is a property that the final state must have. A <b>generator</b> proposes one beginning after another. Each proposal is one <b>trial</b>.</p>
+  <figure class="loop" id="loop">
+    <ol>
+      <li><b>Generator</b><svg viewBox="0 0 120 120" role="img" aria-label="A small neural network"></svg><span>A neural network draws a beginning, one decision at a time.</span></li>
+      <li><b>Beginning</b><canvas role="img" aria-label="A learned initial grid, with input A true and input B false"></canvas><span>The initial grid. Here A is true (blue) and B is false (red).</span></li>
+      <li><b>End</b><canvas role="img" aria-label="The same grid at the end of its run, with the output pixel true"></canvas><span>Local laws run until nothing changes. The circled output is now true.</span></li>
+      <li><b>Reward</b><table><thead><tr><th>A</th><th>B</th><th>Output must be</th></tr></thead><tbody><tr><td>true</td><td>false</td><td>true</td></tr><tr><td>false</td><td>true</td><td>true</td></tr><tr><td>true</td><td>true</td><td>false</td></tr><tr><td>false</td><td>false</td><td>false</td></tr></tbody></table><span>A score says how close this universe comes to the end, over all four cases.</span></li>
+    </ol>
+    <p class="back">After every batch of trials the rewards change the generator. Each trial starts again from a blank grid.</p>
+    <figcaption>Goal-directed learning, shown with a universe that a trained network drew. Inside the universe only local laws act. The learning takes place outside it, from trial to trial.</figcaption>
+  </figure>
+  <p>AlphaZero learned chess in a similar way. The end, a won game, was fixed, and the moves that lead to it were found by playing. An opening that it came to prefer can look tuned to a win many moves later, although nobody programmed it: it is the product of a history of learning. We ask whether the beginning of a universe can be finely tuned in the same sense.</p>
+  <p>This is <b>teleological</b> in a restricted sense. The end helps to explain why a beginning is the way it is, but it does not act backwards in time, and nothing inside the universe aims at it. It acts only through the outcomes of earlier trials. In the methods that use evolution instead of a neural network, the outcomes decide which grids are kept and mutated further.</p>
+  <h3>The test case: a universe that computes XOR</h3>
+  <p>The universe is a square grid, 24&times;24 pixels in most of our methods. Every pixel holds one of a small set of tokens, such as empty, axon, true or false. At each time step it changes according to a law that sees only the 3&times;3 pixels around it. Two pixels hold the inputs A and B, and one is the output. The output must end as true if exactly one of the inputs is true, and as false otherwise.</p>
+  <p>The same grid and the same laws must be right in all four cases, so the answer cannot be drawn into the grid in advance. It has to be computed from two signals that start far apart. XOR is the classic small problem for this, because a single layer of simple neurons cannot solve it. In the later methods the grid therefore has to become a spatial version of a multilayer perceptron, with neurons, synapses and axons made of pixels.</p>
+  <h3>What we give, and what has to be found</h3>
+  <p>We write down the physics (which tokens exist and what kinds of law are possible), the end, the reward and the learning algorithm. The reward may also say in general terms what a good universe is like, for example that its neurons are connected and respond differently from one another. The generator has to find the particular universe: which pixel goes where, what connects to what, and which of the possible laws hold. How much is handed over differs between methods, and each <a href="#approaches">method&rsquo;s entry</a> lists it.</p>
+  <p>The approach lies between two extremes. With pure chance, nothing about the end enters, and a suitable beginning has to be drawn by luck. With design by hand, someone who knows a solution writes every pixel and every law. Here we say what counts as success, and the generator works out how to reach it.</p>
+  <h3>What we have found so far</h3>
+  <p>Beginnings that never turn up by chance become common after learning. When an untrained network assembled perceptrons from ready-made neurons, none of 1,024,000 trials solved XOR. With learning, <a href="#perceptron">20 of 20 runs</a> with strict layers did, and 14 of 20 where hidden neurons may also feed each other. In the hardest version the network <a href="#painted">paints every pixel itself</a>. One of four runs succeeded with the first learning rule and <a href="method/painter-grpo/">none of eight</a> with another, GRPO. Of the successful network&rsquo;s grids, 968 of 1,000 are wired to solve XOR.</p>
+  <p>This shows that learning towards an end can produce finely tuned beginnings in a small world. It is no evidence that our own universe came about in this way. <a href="#meaning">What it means</a> discusses this further.</p>
+</section>
 
 <section id="painted">
   <h2>From a blank grid, pixel by pixel</h2>

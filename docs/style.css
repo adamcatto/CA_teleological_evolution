@@ -71,3 +71,12 @@ figure img.paper{max-width:100%;width:100%;background:#fff;padding:10px;border-r
 .pairs.one{grid-template-columns:minmax(0,1fr);max-width:640px}.pair>div{width:calc(50% - 1rem)}.pair .graph{width:100%}.nobr{white-space:nowrap}.also{margin:.7rem 0 0;padding-left:1.5rem;font-size:1rem;line-height:1.7}
 @media (max-width:620px){.act,.beside{grid-template-columns:minmax(0,1fr)}.act dl{grid-template-columns:7rem minmax(0,1fr)}.act dd{margin:0}.act .see{max-width:320px}.katex{font-size:1em}}
 .method dd ul:not(.key){margin:.3rem 0 0;padding-left:1.1rem}.method dd li{padding:.12rem 0}
+/* the start page's figure of one trial and the learning around it */
+.loop{font-family:"Familjen Grotesk","Helvetica Neue",Arial,sans-serif}.loop ol{list-style:none;padding:0;margin:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1.4rem 34px}
+.loop li{position:relative;font-size:.95rem;line-height:1.35}.loop li>b{display:block;font-size:1.05rem;margin-bottom:.4rem}.loop li>span{display:block;margin-top:.5rem;color:var(--soft)}
+.loop canvas,.loop svg,.loop table{width:100%;aspect-ratio:1}.loop canvas{image-rendering:pixelated}.loop svg{display:block;background:var(--panel);border:1px solid var(--line)}
+.loop table{margin:0;background:var(--panel);border:1px solid var(--line);font-size:.88rem;line-height:1.2}.loop th,.loop td{padding:.2rem .45rem;vertical-align:middle}.loop tbody tr:last-child td{border-bottom:0}
+.loop li+li::before{content:"\2192";position:absolute;left:-34px;width:34px;text-align:center;top:5.6rem;font-size:1.4rem;color:var(--accent)}
+.loop .back{position:relative;max-width:none;margin:1rem 11% 1.4rem;padding:.9rem 1rem .6rem;border:2px solid var(--accent);border-top:0;text-align:center;font-size:1rem;line-height:1.35}
+.loop .back::before{content:"";position:absolute;left:-7px;top:-9px;border:6px solid transparent;border-top:0;border-bottom:10px solid var(--accent)}
+@media (max-width:620px){.loop ol{grid-template-columns:repeat(2,minmax(0,1fr));gap:1.4rem 28px}.loop li+li::before{left:-28px;width:28px;top:4.6rem}.loop li:nth-child(3)::before{display:none}.loop .back{margin:1.1rem 0 1.4rem;border:0;border-top:2px solid var(--accent);padding:.7rem 0 0;text-align:left}.loop .back::before{display:none}}
