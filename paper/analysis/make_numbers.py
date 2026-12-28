@@ -96,4 +96,10 @@ for r in BR:
 # the same network untrained (painter_untrained.py)
 U=load('painter_untrained')['runs']; UR=sum(r['right'] for r in U); UG=sum(r['grids'] for r in U); assert UR[4]==UR[5]==0 and UG==1_024_000
 P['qUnN']=f"{UG:,}"; P['qUnX']=int(UR[4]+UR[5]); P['qUnT']=int(UR[3]); P['qUnW']=f"{sum(r['working'] for r in U):,}"; P['qUnO']=f"{sum(r['output'] for r in U):,}"; print('untrained painter',UR.tolist(),P['qUnW'],P['qUnO'])
+# what the designer writes and what a universe takes, in bits (economy.py)
+E=load('economy'); P['ePhys']=f"{round(E['physics'],-2):,}"; P['eGram']=f"{round(E['assembling']['grammar'],-2):,}"
+for case,n in (('assembling','A'),('painting','P')):
+    e=E[case]; spec=e['reward']+e['generator']; P['eRew'+n]=f"{round(e['reward'],-2):,}"; P['eGen'+n]=f"{round(e['generator'],-2):,}"; P['eSpec'+n]=f"{round(spec,-2):,}"
+    P['eOne'+n]=f"{round(e['alone'],-1):,.0f}"; P['eMany'+n]=f"{e['together']:.0f}"; P['eDist'+n]=f"{e['distinct']:,}"; P['ePix'+n]=f"{e['pixels']:.0f}"; P['eDiff'+n]=f"{e['differ']:.0f}"
+    P['eEven'+n]=f"{spec/e['alone']:.0f}"; P['eEvenT'+n]=f"{round(spec/e['together'],-1):,.0f}"
 open(os.path.join(PAPER,'numbers.tex'),'w').write('\n'.join(f'\\newcommand{{\\{k}}}{{{v}}}' for k,v in P.items())+'\n'); print({k:v for k,v in P.items() if k!='ablateRows'})

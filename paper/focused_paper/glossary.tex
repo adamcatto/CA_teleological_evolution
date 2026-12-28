@@ -8,6 +8,7 @@
 \item[Case] One of the four assignments of truth values to the inputs $A$ and $B$.
 \item[Cellular automaton] A grid whose pixels change in discrete time steps, all by the same rule applied to their $3\times3$ neighbourhood.
 \item[Decision] One choice of the generator within a trial, such as where to place a neuron or what to paint. The reinforcement-learning formulas count decisions with $k$.
+\item[Description length] The number of bits needed to write something down.
 \item[End] The property fixed in advance that a universe should reach: the output pixel holds $A\oplus B$ in all four cases.
 \item[Fine-tuning] An end that is lost when the constants or initial conditions are changed even slightly.
 \item[Generator] The neural network that proposes beginnings and learns from what follows from them (the policy).
@@ -24,6 +25,7 @@
 \item[PPO] Proximal policy optimization: a policy-gradient method that limits how far each update moves the policy.
 \item[Reward] The number the generator learns from: given once at the end of a trial (assembling) or after every decision (painting).
 \item[Score] The painting case's hand-made measure of how much of a working perceptron is on the grid; its change is the reward.
+\item[Specification] What the designer writes for the learner: the physics, the end and its reward, and the generator with its learning rule.
 \item[Step] Only a \emph{time step}: one update of every pixel of a universe by its laws, counted with $t$. The generator's choices are decisions and its attempts are trials; neither is called a step.
 \item[Strict, relaxed layers] Strict: the inputs feed two neurons, these feed two more, and these feed the output neuron. Relaxed: hidden neurons may also feed one another, without cycles.
 \item[Synapse] A pixel where an axon meets a neuron, exciting or inhibiting it.

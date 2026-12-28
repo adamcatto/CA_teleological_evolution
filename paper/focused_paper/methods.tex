@@ -140,3 +140,15 @@ Runs (seeds) & 20 per version & 4\\
 \item How the beginnings change over trials: the last 2,000 initial grids overlaid; changed pixels, structural similarity \citep{ssim}, movement of neurons, and drift between batches.
 \end{itemize}
 \todo{Question: the two cases stop by different rules, and 4 of 100 painted grids leave a particle behind, although the website's definition of the end rules that out. Harmonise, or state both?}
+
+\subsection{The Cost of Writing a Universe}\label{sec:m-cost}
+\begin{itemize}
+\item The question from the introduction: is writing the specification once shorter than writing the universes by hand?
+\item Measured in bits of description. Compute is counted apart, as trials to success (Table~\ref{tab:success}).
+\item Specification: the source code of a case study without comments, compressed (LZMA), in two parts: the end and reward, and the generator with its learning rule. This is an upper bound that depends on the language.
+\item The physics (\ePhys{} bits) is left out, as a designer who writes by hand needs it too.
+\item A universe on its own: the number $k$ of non-empty pixels, which pixels, one of 25 tokens on each, and the laws: $\log_2 577+\log_2\binom{576}{k}+k\log_2 25+\log_2 432$ bits.
+\item Many universes together: the last 1,000 successful grids of a run compressed as one file. This stands for a designer who copies and edits.
+\item Break-even: $N^{*}=L_{\rm spec}/L_{\rm universe}$, the number of universes from which the specification is the shorter thing to write.
+\end{itemize}
+\todo{Question: is source length a fair measure? The alternative is to count the choices that the designer makes by hand.}

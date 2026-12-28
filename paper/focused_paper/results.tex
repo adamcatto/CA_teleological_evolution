@@ -148,3 +148,32 @@ structural, 0.1 & 36 & 0 & 0.61 & 1.00 & 55 & 0 of 4\\
 \includegraphics[width=\linewidth]{grpolearn}
 \caption{\todo{Draft caption.} PPO and GRPO, with a score for each move or one for each grid. Thin lines: single runs; thick lines: means of four.}\label{fig:grpo}
 \end{figure}
+
+\subsection{What the Designer Saves}\label{sec:r-economy}
+\begin{itemize}
+\item For one universe, nothing. The specification is \eEvenA{} (assembling) and \eEvenP{} (painting) times longer than a universe written by hand (Table~\ref{tab:cost}).
+\item The specification is shorter only beyond that many universes, or beyond about \eEvenTA{} and \eEvenTP{} for a designer who copies and edits.
+\item A trained generator can supply them: its last 1,000 successful grids hold \eDistA{} and \eDistP{} different ones.
+\item Assembled universes are real alternatives: two differ in \eDiffA{} pixels (median), of some \ePixA{} that are not empty. Painted ones are variations on one design (\eDiffP{} of \ePixP{}).
+\item The designer's knowledge sits in different places: painting has the long reward (\eRewP{} against \eRewA{} bits), assembling has building rules inside its generator (\eGram{} bits).
+\item Not counted: what one must know to find a solution by hand, compute, and the libraries. No one writes the generator's weights, but they are far longer than a universe (34,955 and 217,636 numbers).
+\end{itemize}
+
+\begin{table}[!htbp]\centering\small
+\caption{\todo{Draft caption.} What is written, in bits, and the number of universes from which the specification is the shorter way.}\label{tab:cost}
+\begin{tabularx}{\linewidth}{@{}Lrr@{}}
+\toprule
+ & Assembling & Painting\\
+\midrule
+End and reward (bits) & \eRewA & \eRewP\\
+Generator and learning rule (bits) & \eGenA & \eGenP\\
+Specification, sum (bits) & \eSpecA & \eSpecP\\
+\midrule
+One universe, written alone (bits) & \eOneA & \eOneP\\
+One of 1,000, written together (bits) & \eManyA & \eManyP\\
+\midrule
+Break-even number of universes, alone & \eEvenA & \eEvenP\\
+Break-even number of universes, together & \eEvenTA & \eEvenTP\\
+\bottomrule
+\end{tabularx}
+\end{table}
