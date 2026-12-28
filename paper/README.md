@@ -20,8 +20,8 @@ the images of the README).
 `data/painter.pkl.xz` holds the runs of the network that paints whole grids (`analysis/painter_runs.py 40 41 42 43`, then
 `collect`; one core and up to 80 minutes each).
 `data/painter_untrained.pkl.xz` counts what the same network paints before any learning (`analysis/painter_untrained.py`).
-`data/economy.pkl.xz` compares the bits of the code with the bits of the universes it learns (`analysis/economy.py`, which
-reads the recorded runs of `plasticity/record.py`).
+`data/economy.pkl.xz` compares the bits of the code with the bits of the universes it learns, part by part, and counts
+what it takes to check one universe (`analysis/economy.py`, which reads the recorded runs of `plasticity/record.py`).
 The pages in `docs/method/` show three methods that this paper does not cover. `analysis/site_early.py` repeats a run of each
 (the commits of the evolved circuits and pixels, and `train.py` with and without rules) and writes `docs/method/early.js`.
 `analysis/site_formal.py` writes `docs/method/formal.js`, the data of the formal drawings: rule windows, mutations, what is fixed, and

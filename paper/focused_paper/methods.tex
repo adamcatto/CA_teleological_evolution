@@ -145,10 +145,25 @@ Runs (seeds) & 20 per version & 4\\
 \begin{itemize}
 \item The question from the introduction: is writing the specification once shorter than writing the universes by hand?
 \item Measured in bits of description. Compute is counted apart, as trials to success (Table~\ref{tab:success}).
-\item Specification: the source code of a case study without comments, compressed (LZMA), in two parts: the end and reward, and the generator with its learning rule. This is an upper bound that depends on the language.
+\item Specification, item by item: $L_{\rm spec}=L_{\rm fixed}+L_R+L_{\rm net}+L_{\rm alg}+L_{\rm build}$.
+\item $L_{\rm fixed}$: the grid size ($2\lceil\log_2 24\rceil=10$ bits), the size of the vocabulary ($\lceil\log_2 26\rceil=5$ bits; what each type does belongs to the physics) and the place of each fixed pixel (10 bits each).
+\item $L_R$ (end and reward), $L_{\rm net}$ (neural network), $L_{\rm alg}$ (learning algorithm) and $L_{\rm build}$ (how the network's choices become a grid): source code without comments, compressed (LZMA). This is an upper bound that depends on the language. Each part of the generator is measured given the ones before it.
+\item The trained weights are not counted: they follow from the specification and a random seed (32 bits).
 \item The physics (\ePhys{} bits) is left out, as a designer who writes by hand needs it too.
 \item A universe on its own: the number $k$ of non-empty pixels, which pixels, one of 25 tokens on each, and the laws: $\log_2 577+\log_2\binom{576}{k}+k\log_2 25+\log_2 432$ bits.
 \item Many universes together: the last 1,000 successful grids of a run compressed as one file. This stands for a designer who copies and edits.
 \item Break-even: $N^{*}=L_{\rm spec}/L_{\rm universe}$, the number of universes from which the specification is the shorter thing to write.
 \end{itemize}
 \todo{Question: is source length a fair measure? The alternative is to count the choices that the designer makes by hand.}
+
+\subsection{The Work of Finding a Universe}\label{sec:m-work}
+\begin{itemize}
+\item Writing is only part of the cost of a designer who works by hand: they must also find a universe that reaches the end, and check that it does.
+\item Work: the number of candidates checked, times the cost of checking one.
+\item Checking by running: all four cases, until nothing changes.
+\item Computational irreducibility \citep{wolfram85}: where no shortcut exists, the only way to know what a universe does is to run it.
+\item Logical depth \citep{bennett}: something with a short description can still take a long computation to produce.
+\item Checking by shortcut, in our physics: read the wiring off the grid, then make at most $5\times4$ threshold checks. The learner is rewarded from this shortcut, which agrees with the automaton.
+\item Measured: successes of untrained generators (how rare a solution is), trials to the first success, and what one erased pixel does to a learned universe.
+\end{itemize}
+\todo{Question: we cannot claim irreducibility as a lower bound for this universe, since the shortcut exists. Even some irreducible automata can be predicted at a coarser grain \citep{israeli}. Claim it only for richer physics?}

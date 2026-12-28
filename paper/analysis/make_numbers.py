@@ -102,4 +102,11 @@ for case,n in (('assembling','A'),('painting','P')):
     e=E[case]; spec=e['reward']+e['generator']; P['eRew'+n]=f"{round(e['reward'],-2):,}"; P['eGen'+n]=f"{round(e['generator'],-2):,}"; P['eSpec'+n]=f"{round(spec,-2):,}"
     P['eOne'+n]=f"{round(e['alone'],-1):,.0f}"; P['eMany'+n]=f"{e['together']:.0f}"; P['eDist'+n]=f"{e['distinct']:,}"; P['ePix'+n]=f"{e['pixels']:.0f}"; P['eDiff'+n]=f"{e['differ']:.0f}"
     P['eEven'+n]=f"{spec/e['alone']:.0f}"; P['eEvenT'+n]=f"{round(spec/e['together'],-1):,.0f}"
+# the specification item by item, and the work of finding a universe
+for case,n in (('assembling','A'),('painting','P')):
+    e=E[case]; P['eNet'+n]=f"{round(e['network'],-2):,}"; P['eLearn'+n]=f"{round(e['learning'],-2):,}"; P['eBuild'+n]=f"{round(e['building'],-2):,}"; P['eFix'+n]=e['fixed']
+M=load('perceptron'); first=lambda k:[r['first'] if r['first'] is not None else np.inf for r in M['runs'] if r['kind']==k]
+for k,n in (('strict','S'),('relaxed','R')): P['eFirst'+n]=f"{round(float(np.median(first(k))),-3):,.0f}"; print('first success',k,np.median(first(k)))
+P['eChance']=f"{int(UG/3//10000*10000):,}"          # none in UG draws: at 95% the chance is below 3/UG
+P['eSteps']=f"{E['checking']['steps']:.0f}"; P['eUpd']=f"{round(E['checking']['updates'],-3):,.0f}"
 open(os.path.join(PAPER,'numbers.tex'),'w').write('\n'.join(f'\\newcommand{{\\{k}}}{{{v}}}' for k,v in P.items())+'\n'); print({k:v for k,v in P.items() if k!='ablateRows'})

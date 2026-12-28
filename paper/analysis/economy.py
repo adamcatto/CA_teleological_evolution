@@ -13,12 +13,21 @@ import ast, lzma, math, os, pickle
 import numpy as np
 
 from paths import ROOT, DATA
+from focused_figures import load
+from backend.neural import perceptron as P
 
 PIXELS, TOKENS, EMPTY = 24 * 24, 26, 1
 LAW_BITS = math.log2(2 ** 4 * 3 ** 3)
 UNIVERSES = 1000                            # the last successful trials of a run
 
 ALL = None                                  # every function and class of the file
+# the generator split in two (the rest of it turns the network's choices into a grid)
+NETWORK = {'assembling': {'ppo': ['new_network', 'unpack', 'forward', 'decide', 'appraise']},
+           'painting': {'painter_net': ['new_net', 'views', 'forward']}}
+LEARNER = {'assembling': {'ppo': ALL, 'perceptron': ['Memory', 'PerceptronConfig', 'strict_config', 'Update', 'train']},
+           'painting': {'painter_net': ALL, 'painter': ['PainterConfig', 'Update', 'new_buffer', 'train']}}
+FIXED_PIXELS = {'assembling': 2, 'painting': 3}         # inputs, and for painting the output
+SIDE_BITS = math.ceil(math.log2(24))
 PHYSICS = {'perceptron': ['_is_particle', 'next_state', 'simulate']}
 # part of the assembling generator: what the designer builds in about how a universe may be put together
 GRAMMAR = {'perceptron': ['_centre_ok', '_landing', '_may_connect', '_cone_options', '_axon']}
@@ -86,10 +95,33 @@ def universes(name):
                 differ=float(np.median(differ)))
 
 
+def parts(case, generator):
+    """The generator in parts, each given the ones before it, and the few bits of grid, vocabulary and fixed pixels."""
+    net = bits_of(NETWORK[case])
+    both = bits_of(LEARNER[case])                       # the network's file is part of the learner's
+    return dict(network=net, learning=both - net, building=generator - both,
+                fixed=2 * SIDE_BITS + math.ceil(math.log2(TOKENS)) + FIXED_PIXELS[case] * 2 * SIDE_BITS)
+
+
+def checking():
+    """Running one learned universe in all four cases until nothing changes: steps and pixel updates (strict runs)."""
+    steps, updates = [], []
+    for run in load('perceptron')['runs']:
+        if run['kind'] != 'strict' or not run['solved']:
+            continue
+        grid, laws = np.array(run['solution'][0]), run['solution'][1]
+        ran = [P.simulate(grid, laws, 24, a, b, 480)[1] for a in (P.TRUE, P.FALSE) for b in (P.TRUE, P.FALSE)]
+        steps.append(sum(ran))
+        updates.append(sum(ran) * int((grid != P.EMPTY).sum()))
+    return dict(steps=float(np.median(steps)), updates=float(np.median(updates)))
+
+
 if __name__ == '__main__':
     out = dict(physics=bits_of(PHYSICS), dense=PIXELS * math.log2(TOKENS) + LAW_BITS)
     for case, run in (('assembling', 'strict'), ('painting', 'painter')):
         out[case] = dict({part: bits_of(files) for part, files in SPEC[case].items()}, **universes(run))
+        out[case].update(parts(case, out[case]['generator']))
+    out['checking'] = checking()
     out['assembling']['grammar'] = bits_of(GRAMMAR)
     print(out)
     with lzma.open(os.path.join(DATA, 'economy.pkl.xz'), 'wb') as f:

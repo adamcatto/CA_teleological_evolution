@@ -155,7 +155,8 @@ structural, 0.1 & 36 & 0 & 0.61 & 1.00 & 55 & 0 of 4\\
 \item The specification is shorter only beyond that many universes, or beyond about \eEvenTA{} and \eEvenTP{} for a designer who copies and edits.
 \item A trained generator can supply them: its last 1,000 successful grids hold \eDistA{} and \eDistP{} different ones.
 \item Assembled universes are real alternatives: two differ in \eDiffA{} pixels (median), of some \ePixA{} that are not empty. Painted ones are variations on one design (\eDiffP{} of \ePixP{}).
-\item The designer's knowledge sits in different places: painting has the long reward (\eRewP{} against \eRewA{} bits), assembling has building rules inside its generator (\eGram{} bits).
+\item The designer's knowledge sits in different places: painting has the long reward (\eRewP{} against \eRewA{} bits), assembling has more building rules inside its generator (\eBuildA{} against \eBuildP{} bits, of which \eGram{} restrict what may be built).
+\item The grid size, vocabulary size and fixed pixels are a negligible part (\eFixA{} and \eFixP{} bits).
 \item Not counted: what one must know to find a solution by hand, compute, and the libraries. No one writes the generator's weights, but they are far longer than a universe (34,955 and 217,636 numbers).
 \end{itemize}
 
@@ -165,8 +166,11 @@ structural, 0.1 & 36 & 0 & 0.61 & 1.00 & 55 & 0 of 4\\
 \toprule
  & Assembling & Painting\\
 \midrule
+Grid size, vocabulary size, fixed pixels (bits) & \eFixA & \eFixP\\
 End and reward (bits) & \eRewA & \eRewP\\
-Generator and learning rule (bits) & \eGenA & \eGenP\\
+Neural network (bits) & \eNetA & \eNetP\\
+Learning algorithm (bits) & \eLearnA & \eLearnP\\
+Building rules of the generator (bits) & \eBuildA & \eBuildP\\
 Specification, sum (bits) & \eSpecA & \eSpecP\\
 \midrule
 One universe, written alone (bits) & \eOneA & \eOneP\\
@@ -177,3 +181,15 @@ Break-even number of universes, together & \eEvenTA & \eEvenTP\\
 \bottomrule
 \end{tabularx}
 \end{table}
+
+\subsection{The Work of Finding One}\label{sec:r-work}
+\begin{itemize}
+\item Blind search is hopeless: none of \mUnS{} untrained trials solves XOR, so at 95\% confidence a success takes more than \eChance{} trials on average.
+\item Learning finds its first success after a median of \eFirstS{} trials (strict layers, all \mN{} runs).
+\item After that the cost falls: a strict run stops when 80\% of its trials succeed, so a further universe costs little more than one trial and no work by the designer.
+\item Checking one universe by running it: \eSteps{} time steps over the four cases, about \eUpd{} pixel updates (median of the strict solutions).
+\item A hand-made universe cannot be roughly right: erasing one pixel of a neuron or axon leaves XOR intact in only \mErP{} of cases.
+\item Against the argument: our wiring can be checked without running it, and a designer who understands the physics can build it part by part. We have not measured that work.
+\item Also against: the designer's work on the specification is more than its length. The painting reward was changed four times before a run succeeded.
+\end{itemize}
+\todo{Reading: the saving is in the work of finding universes, not in writing them. It should grow with size and with laws that admit no shortcut; neither is shown here.}
