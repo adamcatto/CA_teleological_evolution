@@ -141,29 +141,28 @@ Runs (seeds) & 20 per version & 4\\
 \end{itemize}
 \todo{Question: the two cases stop by different rules, and 4 of 100 painted grids leave a particle behind, although the website's definition of the end rules that out. Harmonise, or state both?}
 
-\subsection{The Cost of Writing a Universe}\label{sec:m-cost}
+\subsection{What the Designer Supplies}\label{sec:m-cost}
 \begin{itemize}
-\item The question from the introduction: is writing the specification once shorter than writing the universes by hand?
-\item Measured in bits of description. Compute is counted apart, as trials to success (Table~\ref{tab:success}).
-\item Specification, item by item: $L_{\rm spec}=L_{\rm fixed}+L_R+L_{\rm net}+L_{\rm alg}+L_{\rm build}$.
+\item On both routes, by hand and by learning, the designer knows the physics, the end, and what a good universe is like. The routes differ in who works out how to build one.
+\item What a good universe is like enters as two hints in the reward of case study~1: every neuron is connected, and the hidden neurons respond differently from one another. They say nothing about where a neuron goes, how an axon runs or what a neuron computes, and they are the same for every goal.
+\item Size of the specification, in bits: $L_{\rm spec}=L_{\rm fixed}+L_R+L_{\rm net}+L_{\rm alg}+L_{\rm build}$.
 \item $L_{\rm fixed}$: the grid size ($2\lceil\log_2 24\rceil=10$ bits), the size of the vocabulary ($\lceil\log_2 26\rceil=5$ bits; what each type does belongs to the physics) and the place of each fixed pixel (10 bits each).
 \item $L_R$ (end and reward), $L_{\rm net}$ (neural network), $L_{\rm alg}$ (learning algorithm) and $L_{\rm build}$ (how the network's choices become a grid): source code without comments, compressed (LZMA). This is an upper bound that depends on the language. Each part of the generator is measured given the ones before it.
-\item The trained weights are not counted: they follow from the specification and a random seed (32 bits).
-\item The physics (\ePhys{} bits) is left out, as a designer who writes by hand needs it too.
+\item The physics (\ePhys{} bits) is left out, as a designer who works by hand needs it too.
 \item A universe on its own: the number $k$ of non-empty pixels, which pixels, one of 25 tokens on each, and the laws: $\log_2 577+\log_2\binom{576}{k}+k\log_2 25+\log_2 432$ bits.
-\item Many universes together: the last 1,000 successful grids of a run compressed as one file. This stands for a designer who copies and edits.
-\item Break-even: $N^{*}=L_{\rm spec}/L_{\rm universe}$, the number of universes from which the specification is the shorter thing to write.
+\item Length cannot show the saving. The specification, a random seed and the number of a trial regenerate a learned universe, so its shortest description is never much longer than these. What is handed over is work: a short description can take a long computation to unfold (logical depth; \citealp{bennett}).
 \end{itemize}
-\todo{Question: is source length a fair measure? The alternative is to count the choices that the designer makes by hand.}
 
-\subsection{The Work of Finding a Universe}\label{sec:m-work}
+\subsection{The Work That Is Handed Over}\label{sec:m-work}
 \begin{itemize}
-\item Writing is only part of the cost of a designer who works by hand: they must also find a universe that reaches the end, and check that it does.
-\item Work: the number of candidates checked, times the cost of checking one.
-\item Checking by running: all four cases, until nothing changes.
-\item Computational irreducibility \citep{wolfram85}: where no shortcut exists, the only way to know what a universe does is to run it.
-\item Logical depth \citep{bennett}: something with a short description can still take a long computation to produce.
-\item Checking by shortcut, in our physics: read the wiring off the grid, then make at most $5\times4$ threshold checks. The learner is rewarded from this shortcut, which agrees with the automaton.
-\item Measured: successes of untrained generators (how rare a solution is), trials to the first success, and what one erased pixel does to a learned universe.
+\item Equal knowledge: compare two designers who know the same things. One draws universes by hand; the other writes the knowledge down as a specification for a learner.
+\item Missing design information: $I=-\log_2 p_0$, where $p_0$ is the chance that a proposal made without learning reaches the end. This is functional information \citep{hazen} measured relative to a generator instead of to all configurations.
+\item Estimate: $p_0=P(C)\,P(E\mid C)$, where $C$ means that every neuron is connected. $P(C)$ comes from untrained generators, and $P(E\mid C)$ from the connected trials up to the first success of each strict run. The second is measured while the network learns, so $I$ is a rough estimate.
+\item By hand, the designer supplies these bits, by working them out or by trying. Each missing bit doubles the expected number of trials.
+\item By learning, feedback from the reward supplies them.
+\item Learning is less work for the designer when $A/m<N\cdot D$. $A$: the work of building the learner; $m$: the number of ends it is reused for; $N$: the number of universes wanted for each end; $D$: the work of supplying the missing bits by hand for one universe.
+\item Test of reuse: the same learner, with only the four entries of the truth table changed, for all ten functions that depend on both $A$ and $B$.
+\item Test of the hints: the reward without the first, the second, or both, three runs each. The weight of a hint that is removed goes to right answers.
+\item Checking a candidate is cheap in this physics: read the wiring off the grid, then make at most $5\times4$ threshold checks. In a physics without such a shortcut the only way to know is to run the universe (computational irreducibility; \citealp{wolfram85}), which would raise $D$.
 \end{itemize}
-\todo{Question: we cannot claim irreducibility as a lower bound for this universe, since the shortcut exists. Even some irreducible automata can be predicted at a coarser grain \citep{israeli}. Claim it only for richer physics?}
+\todo{Question: keep irreducibility as a remark about richer physics? Some irreducible automata can still be predicted at a coarser grain \citep{israeli}.}

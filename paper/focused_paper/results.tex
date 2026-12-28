@@ -149,47 +149,59 @@ structural, 0.1 & 36 & 0 & 0.61 & 1.00 & 55 & 0 of 4\\
 \caption{\todo{Draft caption.} PPO and GRPO, with a score for each move or one for each grid. Thin lines: single runs; thick lines: means of four.}\label{fig:grpo}
 \end{figure}
 
-\subsection{What the Designer Saves}\label{sec:r-economy}
+\subsection{A Small Specification, Reused}\label{sec:r-economy}
 \begin{itemize}
-\item For one universe, nothing. The specification is \eEvenA{} (assembling) and \eEvenP{} (painting) times longer than a universe written by hand (Table~\ref{tab:cost}).
-\item The specification is shorter only beyond that many universes, or beyond about \eEvenTA{} and \eEvenTP{} for a designer who copies and edits.
-\item A trained generator can supply them: its last 1,000 successful grids hold \eDistA{} and \eDistP{} different ones.
-\item Assembled universes are real alternatives: two differ in \eDiffA{} pixels (median), of some \ePixA{} that are not empty. Painted ones are variations on one design (\eDiffP{} of \ePixP{}).
-\item The designer's knowledge sits in different places: painting has the long reward (\eRewP{} against \eRewA{} bits), assembling has more building rules inside its generator (\eBuildA{} against \eBuildP{} bits, of which \eGram{} restrict what may be built).
-\item The grid size, vocabulary size and fixed pixels are a negligible part (\eFixA{} and \eFixP{} bits).
-\item Not counted: what one must know to find a solution by hand, compute, and the libraries. No one writes the generator's weights, but they are far longer than a universe (34,955 and 217,636 numbers).
+\item The two hints of case study~1 take about \hBits{} bits, \hPct{} of the specification (Table~\ref{tab:cost}).
+\item The same specification serves other ends. With only the truth table changed (four bits), the learner reached all ten goals (Table~\ref{tab:goals}). Eight of them do not need a hidden layer and were found sooner.
+\item Each hint is necessary: without the first, the second, or both, no run solved XOR once in 200,000 trials.
+\item So a few simple statements about what a good universe is like are enough for a narrow learner to work out how to build one, and without them it does not.
+\item Case study~2 needs more advice: its reward describes the parts of a perceptron in detail (\eRewP{} against \eRewA{} bits). The argument rests on case study~1.
+\item Length alone shows no saving for one universe: the specification is \eEvenA{} and \eEvenP{} times longer than a universe written on its own.
 \end{itemize}
 
 \begin{table}[!htbp]\centering\small
-\caption{\todo{Draft caption.} What is written, in bits, and the number of universes from which the specification is the shorter way.}\label{tab:cost}
-\begin{tabularx}{\linewidth}{@{}Lrr@{}}
+\caption{\todo{Draft caption.} The same learner with other goals and with fewer hints (strict layers). First success: trials until a universe first reaches the end.}\label{tab:goals}
+\begin{tabularx}{\linewidth}{@{}LLrr@{}}
 \toprule
- & Assembling & Painting\\
+Goal & Hints in the reward & Runs that succeed & First success\\
 \midrule
-Grid size, vocabulary size, fixed pixels (bits) & \eFixA & \eFixP\\
-End and reward (bits) & \eRewA & \eRewP\\
-Neural network (bits) & \eNetA & \eNetP\\
-Learning algorithm (bits) & \eLearnA & \eLearnP\\
-Building rules of the generator (bits) & \eBuildA & \eBuildP\\
-Specification, sum (bits) & \eSpecA & \eSpecP\\
+XOR & both & 3 of 3 & \hXorA{} to \hXorB\\
+XNOR & both & 1 of 1 & \hXnor\\
+Eight other functions & both & 8 of 8 & \hEasyA{} to \hEasyB\\
 \midrule
-One universe, written alone (bits) & \eOneA & \eOneP\\
-One of 1,000, written together (bits) & \eManyA & \eManyP\\
-\midrule
-Break-even number of universes, alone & \eEvenA & \eEvenP\\
-Break-even number of universes, together & \eEvenTA & \eEvenTP\\
+XOR & neurons are connected & 0 of 3 & none\\
+XOR & neurons respond differently & 0 of 3 & none\\
+XOR & none & 0 of 3 & none\\
 \bottomrule
 \end{tabularx}
 \end{table}
 
-\subsection{The Work of Finding One}\label{sec:r-work}
+\begin{table}[!htbp]\centering\small
+\caption{\todo{Draft caption.} The size of what the designer writes and of one universe, in bits.}\label{tab:cost}
+\begin{tabularx}{\linewidth}{@{}Lrr@{}}
+\toprule
+ & Assembling & Painting\\
+\midrule
+Grid size, vocabulary size, fixed pixels & \eFixA & \eFixP\\
+End and reward & \eRewA & \eRewP\\
+Neural network & \eNetA & \eNetP\\
+Learning algorithm & \eLearnA & \eLearnP\\
+Building rules of the generator & \eBuildA & \eBuildP\\
+Specification, sum & \eSpecA & \eSpecP\\
+\midrule
+One universe, written on its own & \eOneA & \eOneP\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{The Learner Finds the Rest}\label{sec:r-work}
 \begin{itemize}
-\item Blind search is hopeless: none of \mUnS{} untrained trials solves XOR, so at 95\% confidence a success takes more than \eChance{} trials on average.
-\item Learning finds its first success after a median of \eFirstS{} trials (strict layers, all \mN{} runs).
-\item After that the cost falls: a strict run stops when 80\% of its trials succeed, so a further universe costs little more than one trial and no work by the designer.
-\item Checking one universe by running it: \eSteps{} time steps over the four cases, about \eUpd{} pixel updates (median of the strict solutions).
-\item A hand-made universe cannot be roughly right: erasing one pixel of a neuron or axon leaves XOR intact in only \mErP{} of cases.
-\item Against the argument: our wiring can be checked without running it, and a designer who understands the physics can build it part by part. We have not measured that work.
-\item Also against: the designer's work on the specification is more than its length. The painting reward was changed four times before a run succeeded.
+\item Before learning, about 1 trial in \hConn{} connects every neuron. Of the connected trials, about 1 in \hGiven{} solves XOR.
+\item Together: about 1 in \hRare{} million, or some \hInfo{} bits of missing design information. This agrees with no success in \mUnS{} untrained trials.
+\item Knowing that neurons should be connected is not knowing how to connect them: about half of these bits lie in meeting the first hint.
+\item Learning first succeeds after a median of \eFirstS{} trials (all \mN{} strict runs), and stops when 80\% of its trials succeed. A further universe then costs little more than one trial and no work by the designer.
+\item It supplies many: the last 1,000 successful grids of a run are \eDistA{} different ones, and two of them differ in \eDiffA{} pixels (median), of some \ePixA{} that are not empty.
+\item The details matter: erasing one pixel of a neuron or axon leaves XOR intact in only \mErP{} of cases.
+\item Limits: one run for each goal other than XOR; the work of drawing a universe by hand was not measured; the weights of the reward were chosen on a few runs, which is also work by the designer.
 \end{itemize}
-\todo{Reading: the saving is in the work of finding universes, not in writing them. It should grow with size and with laws that admit no shortcut; neither is shown here.}
+\todo{Reading: the designer must know the end and what a good universe is like. The learner works out how to lay one out, and does so again for each new end at almost no further cost to the designer.}

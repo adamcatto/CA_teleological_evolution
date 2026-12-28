@@ -71,9 +71,12 @@ def bits_of(parts):
     for module, names in parts.items():
         found = definitions(module)
         text += [found[n] for n in (found if names is ALL else names)]
-    packed = lzma.compress('\n'.join(text).encode(), format=lzma.FORMAT_RAW,
-                           filters=[dict(id=lzma.FILTER_LZMA2, preset=9 | lzma.PRESET_EXTREME)])
-    return 8 * len(packed)
+    return packed_bits('\n'.join(text))
+
+
+def packed_bits(text):
+    return 8 * len(lzma.compress(text.encode(), format=lzma.FORMAT_RAW,
+                                 filters=[dict(id=lzma.FILTER_LZMA2, preset=9 | lzma.PRESET_EXTREME)]))
 
 
 def sparse_bits(grid):
@@ -103,6 +106,14 @@ def parts(case, generator):
                 fixed=2 * SIDE_BITS + math.ceil(math.log2(TOKENS)) + FIXED_PIXELS[case] * 2 * SIDE_BITS)
 
 
+def hints():
+    """The two hints of the assembling reward (neurons that differ, neurons that are connected), given the end."""
+    code, play = definitions('perceptron'), definitions('perceptron')['play']
+    connected = play[play.rindex('for j in range(hidden + 1):'):play.index('correct = answers')]
+    end = code['fire'] + '\n' + code['answers']
+    return packed_bits(end + '\n' + code['different'] + '\n' + connected) - packed_bits(end)
+
+
 def checking():
     """Running one learned universe in all four cases until nothing changes: steps and pixel updates (strict runs)."""
     steps, updates = [], []
@@ -121,6 +132,7 @@ if __name__ == '__main__':
     for case, run in (('assembling', 'strict'), ('painting', 'painter')):
         out[case] = dict({part: bits_of(files) for part, files in SPEC[case].items()}, **universes(run))
         out[case].update(parts(case, out[case]['generator']))
+    out['assembling']['hints'] = hints()
     out['checking'] = checking()
     out['assembling']['grammar'] = bits_of(GRAMMAR)
     print(out)

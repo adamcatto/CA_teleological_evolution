@@ -108,5 +108,15 @@ for case,n in (('assembling','A'),('painting','P')):
 M=load('perceptron'); first=lambda k:[r['first'] if r['first'] is not None else np.inf for r in M['runs'] if r['kind']==k]
 for k,n in (('strict','S'),('relaxed','R')): P['eFirst'+n]=f"{round(float(np.median(first(k))),-3):,.0f}"; print('first success',k,np.median(first(k)))
 P['eChance']=f"{int(UG/3//10000*10000):,}"          # none in UG draws: at 95% the chance is below 3/UG
+# what the learner supplies: the chance of connected neurons before learning, and of XOR once they are connected
+# (all strict runs, trials up to the batch of the first XOR, so drawn while the network learns)
+con=M['untrained'][True]; P['hConn']=f"{round(con.sum()/con[1].sum(),-2):,.0f}"
+up=[sum(int(np.asarray(t)[1].sum()) for ep,t,_ in r['log'] if ep<=r['first']) for r in M['runs'] if r['kind']=='strict']
+P['hGiven']=f"{round(float(np.mean(up)),-3):,.0f}"; rare=con.sum()/con[1].sum()*np.mean(up); P['hRare']=f"{rare/1e6:.0f}"; P['hInfo']=f"{np.log2(rare):.0f}"
+P['hBits']=f"{round(E['assembling']['hints'],-1):,}"; P['hPct']=f"{100*E['assembling']['hints']/(E['assembling']['reward']+E['assembling']['generator']):.0f}\\%"
+W=load('designer_work'); assert all(r['right']==4 for r in W if r['solved']); print('designer work',up,rare)
+kr=lambda v:f"{round(v,-3):,}"; xor=[r for r in W if r['goal']=='1100' and r['hints']=='both']; easy=[r for r in W if r['goal'] not in ('1100','0011')]; xn=[r for r in W if r['goal']=='0011']
+assert len(xor)==3 and len(easy)==8 and len(xn)==1 and all(r['solved'] for r in xor+easy+xn) and not any(r['successes'] for r in W if r['hints']!='both') and sum(r['hints']!='both' for r in W)==9
+P['hXorA'],P['hXorB']=kr(min(r['first'] for r in xor)),kr(max(r['first'] for r in xor)); P['hXnor']=kr(xn[0]['first']); P['hEasyA'],P['hEasyB']=kr(min(r['first'] for r in easy)),kr(max(r['first'] for r in easy))
 P['eSteps']=f"{E['checking']['steps']:.0f}"; P['eUpd']=f"{round(E['checking']['updates'],-3):,.0f}"
 open(os.path.join(PAPER,'numbers.tex'),'w').write('\n'.join(f'\\newcommand{{\\{k}}}{{{v}}}' for k,v in P.items())+'\n'); print({k:v for k,v in P.items() if k!='ablateRows'})
