@@ -8,10 +8,13 @@ Figures of the focused paper (paper/focused_paper/). Figure drafts, to be revise
   python paper/plasticity/record.py painter RUN.bin   # and this one (the painter's episodes, seed 41)
 """
 import json
+import lzma
 import os
+import pickle
 import sys
 
 from figures import *  # noqa: F401,F403  (palette, drawing of grids, data loading)
+from matplotlib.collections import LineCollection
 from matplotlib.colors import LinearSegmentedColormap
 from matplotlib.patches import Circle
 
@@ -596,10 +599,240 @@ def f_background():
     print('focused_background: window at time step', t, 'place', (int(r), int(c)), 'run ends at', end, 'painter move', k)
 
 
+DARK = '#1f3f66'
+
+
+def cells(ax, x, y, cols, rows, size, on=(), off='#eceef1'):
+    """A group of inputs as small squares, ``cols`` by ``rows`` in inches; ``on`` holds (row, column) pairs."""
+    ax.add_patch(Rectangle((x, y), cols * size, rows * size, fc=off, ec='#9a9a9a', lw=0.4))
+    lines = [[(x + j * size, y), (x + j * size, y + rows * size)] for j in range(1, cols)]
+    lines += [[(x, y + i * size), (x + cols * size, y + i * size)] for i in range(1, rows)]
+    ax.add_collection(LineCollection(lines, colors='white', linewidths=0.35 if size > 0.035 else 0.2))
+    for i, j in on:
+        ax.add_patch(Rectangle((x + j * size, y + i * size), size, size, fc=ORG, ec='none'))
+
+
+def named(ax, x, y, name, size):
+    say(ax, x, y, f'{name}  [{size:,}]', size=5.6, ha='left', color=INK)
+
+
+def bars(ax, x, y, w, names, probs, chosen, step=0.118, colors=None, closed=()):
+    """Probabilities of the options of one decision, one row for each."""
+    for n, (name, v) in enumerate(zip(names, probs)):
+        at = y + n * step
+        if colors is not None and colors[n] is not None:
+            ax.add_patch(Rectangle((x, at - 0.035), 0.07, 0.07, fc=colors[n], ec='#999999', lw=0.4))
+        say(ax, x + (0.1 if colors is not None else 0), at, name, size=5.6, ha='left', color=FAINT if n in closed else INK,
+            fontweight='bold' if n == chosen else 'normal')
+        start = x + 0.62
+        ax.add_patch(Rectangle((start, at - 0.035), w - 0.62, 0.07, fc='#f1f2f4', ec='none'))
+        ax.add_patch(Rectangle((start, at - 0.035), (w - 0.62) * v, 0.07, fc=ORG if n == chosen else '#9ab8e8', ec='none'))
+        say(ax, x + w + 0.03, at, 'closed' if n in closed else f'{v:.2f}', size=5.4, ha='left', color=FAINT if v < 0.005 else INK)
+
+
+def network_column(ax, x, y, h, inputs, outputs, direct):
+    """The network between its input and its outputs."""
+    w = 0.66
+    for k, (text, fc, ec) in enumerate(((f'input\n{inputs:,} values\n0 or 1', PALE, FAINT), ('hidden layer\n64 units\nReLU', BLUEFILL, BLUE),
+                                        (f'outputs\n{outputs} numbers', PALE, FAINT))):
+        at = y + k * (h - 0.55) / 2
+        box(ax, x, at, w, 0.55, fc, ec, 1.1)
+        say(ax, x + w / 2, at + 0.275, text, size=6)
+        if k < 2:
+            gap = (h - 0.55) / 2 - 0.55
+            arrow(ax, (x + w / 2, at + 0.57), (x + w / 2, at + 0.55 + gap - 0.01))
+            say(ax, x + w / 2 + 0.05, at + 0.55 + gap / 2, f'{inputs:,} × 64' if k == 0 else f'64 × {outputs}', size=5.2,
+                ha='left', color=SOFT)
+    if direct:
+        arrow(ax, (x, y + 0.275), (x, y + h - 0.275), color=BLUE, rad=0.22)
+        say(ax, x - 0.14, y + h / 2, f'direct weights {inputs:,} × {outputs}', size=5.2, color=BLUE, rotation=90)
+
+
+def state_panel(ax, f, x, y, g, box_at, note):
+    a = grid_in(f, x, y, 1.42, g)
+    a.add_patch(Rectangle((box_at[1] - 2.5, box_at[0] - 2.5), 5, 5, fill=False, ec=ORG, lw=1.3))
+    for spine in a.spines.values():
+        spine.set_visible(True)
+        spine.set_color('#cccccc')
+
+
+def window(ax, x, y, size, colors):
+    """The 5 x 5 pixels around the pen or the tip, enlarged; ``colors`` by (row, column)."""
+    for i in range(5):
+        for j in range(5):
+            ax.add_patch(Rectangle((x + j * size, y + i * size), size, size, fc=colors.get((i, j), PCOL[P.EMPTY]), ec='white', lw=0.8))
+    ax.add_patch(Rectangle((x, y), 5 * size, 5 * size, fill=False, ec=ORG, lw=1.3))
+    ax.add_patch(Rectangle((x + 2 * size, y + 2 * size), size, size, fill=False, ec=INK, lw=1.0))
+
+
+def recorded_decisions():
+    with lzma.open(os.path.join(DATA, 'decisions.pkl.xz'), 'rb') as f:
+        return pickle.load(f)
+
+
+def f_decision_painting():
+    """The painting network: what it sees at one decision, its layers, and the probabilities it gives the options."""
+    both = recorded_decisions()['painting']
+    d, move = both['paint'], both['move']
+    on = d['on']
+    take = lambda start, stop: [v - start for v in on if start <= v < stop]
+    width, height = 6.6, 4.3
+    f = plt.figure(figsize=(width, height))
+    ax = panel(f, 0, 0, width, height)
+    say(ax, 0.02, 0.09, '(a) The state', size=8, ha='left', fontweight='bold')
+    state_panel(ax, f, 0.02, 0.2, d['grid'], d['pen'], '')
+    say(ax, 0.73, 1.72, f'before decision {d["number"]}: paint', size=6, color=SOFT)
+    codes = {(v // Q.CODES // 5, v // Q.CODES % 5): v % Q.CODES for v in take(Q.F_CELL, Q.F_LIVE)}
+    colors = {k: PCOL[Q.PALETTE[c]] if c < Q.KEEP else ('#444444' if c == Q.FIXED else '#bbbbbb') for k, c in codes.items()}
+    say(ax, 0.73, 1.92, '5 × 5 pixels around the pen', size=6)
+    window(ax, 0.23, 2.0, 0.2, colors)
+    kind_names = ('only A', 'only B', 'A and B', 'neither')
+    live = {(v // 4 // 5, v // 4 % 5): v % 4 for v in take(Q.F_LIVE, Q.F_ROW)}
+    shades = {0: '#2a6fdb', 1: '#c2185b', 2: '#6a3d9a', 3: '#999999'}
+    say(ax, 0.73, 3.16, 'what their signals depend on', size=6)
+    window(ax, 0.23, 3.24, 0.14, {k: shades[v] for k, v in live.items()})
+    for n, name in enumerate(kind_names):
+        ax.add_patch(Rectangle((0.02 + 0.39 * n + (0.03 if n == 3 else 0), 4.08), 0.07, 0.07, fc=shades[n], ec='none'))
+        say(ax, 0.11 + 0.39 * n + (0.03 if n == 3 else 0), 4.115, name, size=5.2, ha='left')
+
+    say(ax, 1.62, 0.09, f'(b) Input: 1,404 values, {len(on)} are 1 (orange)', size=8, ha='left', fontweight='bold')
+    x1, x2 = 1.62, 3.0
+    named(ax, x1, 0.27, 'kind of decision', 11)
+    cells(ax, x1, 0.34, 11, 1, 0.07, [(0, v) for v in take(0, Q.F_CELL)])
+    named(ax, x1, 0.53, 'token at each of 25 pixels', 300)
+    cells(ax, x1, 0.6, 25, 12, 0.046, [(v % Q.CODES, v // Q.CODES) for v in take(Q.F_CELL, Q.F_LIVE)])
+    named(ax, x1, 1.27, 'signal at each of 25 pixels', 100)
+    cells(ax, x1, 1.34, 25, 4, 0.046, [(v % 4, v // 4) for v in take(Q.F_LIVE, Q.F_ROW)])
+    named(ax, x1, 1.64, 'row of the pen', 24)
+    cells(ax, x1, 1.71, 24, 1, 0.048, [(0, v) for v in take(Q.F_ROW, Q.F_COLUMN)])
+    named(ax, x1, 1.87, 'column of the pen', 24)
+    cells(ax, x1, 1.94, 24, 1, 0.048, [(0, v) for v in take(Q.F_COLUMN, Q.F_NUCLEUS)])
+    named(ax, x1, 2.11, 'places of the nuclei', 576)
+    cells(ax, x1, 2.18, 24, 24, 0.048, [divmod(v, 24) for v in take(Q.F_NUCLEUS, Q.F_NEAREST)])
+    named(ax, x1, 3.45, 'progress: last move, neurons, …', 40)
+    cells(ax, x1, 3.52, 20, 2, 0.058, [divmod(v, 20) for v in take(Q.F_STATE, Q.F_TARGET)])
+    for n, (name, start) in enumerate((('to the nearest waiting synapse', Q.F_NEAREST), ('to one that can use this signal', Q.F_USEFUL),
+                                       ('to the output pixel', Q.F_OUTPUT))):
+        at = 0.27 + 0.66 * n
+        named(ax, x2, at, name, 50)
+        way = take(start, start + 50)
+        cells(ax, x2, at + 0.07, 7, 7, 0.066, [divmod(v, 7) for v in way if v < 49])
+        cells(ax, x2 + 0.54, at + 0.07, 1, 1, 0.066, [(0, 0) for v in way if v == 49])
+        say(ax, x2 + 0.64, at + 0.11, 'none', size=5.2, ha='left', color=SOFT)
+        say(ax, x2 + 0.54, at + 0.38, 'direction and\nrough distance', size=5, ha='left', color=SOFT)
+    named(ax, x2, 2.27, 'row chosen for a jump', 24)
+    cells(ax, x2, 2.34, 24, 1, 0.048)
+    say(ax, x2, 2.52, 'only when a law is chosen:', size=5.6, ha='left', color=SOFT)
+    named(ax, x2, 2.66, 'laws so far', 21)
+    cells(ax, x2, 2.73, 21, 1, 0.048)
+    named(ax, x2, 2.9, 'types of the neurons', 18)
+    cells(ax, x2, 2.97, 18, 1, 0.048)
+    named(ax, x2, 3.14, 'synapses: from whom, sign', 108)
+    cells(ax, x2, 3.21, 18, 6, 0.048)
+    named(ax, x2, 3.61, 'which neuron the output hears', 8)
+    cells(ax, x2, 3.68, 8, 1, 0.048)
+
+    say(ax, 4.45, 0.09, '(c) Network', size=8, ha='left', fontweight='bold')
+    network_column(ax, 4.5, 0.3, 3.5, Q.FEATURES, Q.OUTPUTS, True)
+
+    say(ax, 5.3, 0.09, '(d) Outputs', size=8, ha='left', fontweight='bold')
+    names = ['empty', 'body 1', 'body 2', 'body 3', 'nucleus', 'exciting', 'inhibiting', 'hillock', 'axon', 'marker', 'keep']
+    say(ax, 5.3, 0.3, f'decision {d["number"]}: paint', size=6.2, ha='left', color=SOFT)
+    bars(ax, 5.3, 0.45, 1.05, names, d['p'], d['chosen'], colors=[PCOL[t] for t in Q.PALETTE] + [None])
+    say(ax, 5.3, 1.86, f'decision {move["number"]}: move', size=6.2, ha='left', color=SOFT)
+    places = [(int(Q.STEP_Y[k]), int(Q.STEP_X[k]), k) for k in range(8)] + [(0, 0, 9)]
+    for dy, dx, k in places:
+        v = float(move['p'][k])
+        px, py = 5.52 + 0.27 * dx, 2.3 + 0.27 * dy
+        ax.add_patch(Rectangle((px, py - 0.12), 0.25, 0.25, fc=plt.cm.Blues(0.08 + 0.75 * v), ec=ORG if k == move['chosen'] else 'white', lw=1.2))
+        say(ax, px + 0.125, py, f'{v:.2f}'.lstrip('0') if v < 0.995 else '1.0', size=5.2, color='white' if v > 0.5 else INK)
+    say(ax, 6.11, 2.2, 'middle:\nstay', size=5.2, ha='left', color=SOFT)
+    say(ax, 5.38, 2.82, f'jump: {float(move["p"][8]):.2f}', size=5.6, ha='left')
+    say(ax, 5.3, 3.02, 'other kinds of decision', size=6.2, ha='left', color=SOFT)
+    for n, (name, size) in enumerate((('row of a jump', 24), ('column of a jump', 24), ('laws: T, F release', '2, 2'),
+                                      ('thresholds', '3, 3, 3'), ('output reads', '2, 2'))):
+        say(ax, 5.3, 3.17 + 0.115 * n, name, size=5.6, ha='left')
+        say(ax, 6.55, 3.17 + 0.115 * n, str(size), size=5.6, ha='right')
+    say(ax, 5.3, 3.86, f'value V = {d["value"]:.1f}', size=6.2, ha='left', fontweight='bold')
+    say(ax, 5.3, 4.02, '(score still to come)', size=5.4, ha='left', color=SOFT)
+    f.savefig(O + 'focused_painting_net.pdf')
+    preview(f, 'focused_painting_net')
+    plt.close(f)
+
+
+def f_decision_assembling():
+    """The assembling network in the same way, at one move of an axon."""
+    d = recorded_decisions()['assembling']
+    on = d['on']
+    take = lambda start, stop: [v - start for v in on if start <= v < stop]
+    sizes = (9, 24, 24, 9, 7, 9, 4, 126, 112, 100, 21, 21, 3)
+    at_ = np.concatenate(([0], np.cumsum(sizes)))
+    assert at_[-1] == P.num_features(24)
+    kind, row, column, source, item, last, branch, wiring, around, pixels, types, laws, rest = [take(a, b) for a, b in zip(at_, at_[1:])]
+    width, height = 6.6, 3.95
+    f = plt.figure(figsize=(width, height))
+    ax = panel(f, 0, 0, width, height)
+    say(ax, 0.02, 0.09, '(a) The state', size=8, ha='left', fontweight='bold')
+    state_panel(ax, f, 0.02, 0.2, d['grid'], d['tip'], '')
+    say(ax, 0.73, 1.72, f'before decision {d["number"]}: move an axon', size=6, color=SOFT)
+    shades = ('#bbbbbb', '#c9ddb9', PCOL[P.AXON], PCOL[P.BODY])
+    say(ax, 0.73, 1.92, '5 × 5 pixels around the tip', size=6)
+    window(ax, 0.23, 2.0, 0.2, {(v // 4 // 5, v // 4 % 5): shades[v % 4] for v in pixels})
+    for n, name in enumerate(('outside the grid', 'another axon', 'this axon', 'neuron body')):
+        ax.add_patch(Rectangle((0.08 + 0.72 * (n % 2), 3.14 + 0.14 * (n // 2)), 0.07, 0.07, fc=shades[n], ec='none'))
+        say(ax, 0.17 + 0.72 * (n % 2), 3.175 + 0.14 * (n // 2), name, size=5.2, ha='left')
+
+    say(ax, 1.62, 0.09, f'(b) Input: 469 values, {len(on)} are 1 (orange)', size=8, ha='left', fontweight='bold')
+    x1, x2 = 1.62, 3.0
+    named(ax, x1, 0.27, 'kind of decision', 9)
+    cells(ax, x1, 0.34, 9, 1, 0.07, [(0, v) for v in kind])
+    named(ax, x1, 0.53, 'row of the tip', 24)
+    cells(ax, x1, 0.6, 24, 1, 0.048, [(0, v) for v in row])
+    named(ax, x1, 0.77, 'column of the tip', 24)
+    cells(ax, x1, 0.84, 24, 1, 0.048, [(0, v) for v in column])
+    for n, (name, size, values) in enumerate((('which axon', 9, source), ('neuron or type in question', 7, item),
+                                              ('last move', 9, last), ('branch', 4, branch))):
+        named(ax, x1, 1.01 + 0.24 * n, name, size)
+        cells(ax, x1, 1.08 + 0.24 * n, size, 1, 0.07, [(0, v) for v in values])
+    named(ax, x1, 1.99, 'the 25 pixels around the tip', 100)
+    cells(ax, x1, 2.06, 25, 4, 0.046, [(v % 4, v // 4) for v in pixels])
+    named(ax, x1, 2.37, 'way to each neuron: direction, near', 112)
+    cells(ax, x1, 2.44, 16, 7, 0.062, [divmod(v, 16) for v in around])
+    named(ax, x2, 0.27, 'synapses so far: from, to, sign', 126)
+    cells(ax, x2, 0.34, 14, 9, 0.07, [(v // 2 // 7, v // 2 % 7 * 2 + v % 2) for v in wiring])
+    say(ax, x2 + 1.02, 0.65, '9 sources\n× 7 neurons\n× 2 signs', size=5.2, ha='left', color=SOFT)
+    named(ax, x2, 1.12, 'types of the neurons', 21)
+    cells(ax, x2, 1.19, 21, 1, 0.05, [(0, v) for v in types])
+    named(ax, x2, 1.37, 'laws so far (chosen last)', 21)
+    cells(ax, x2, 1.44, 21, 1, 0.05, [(0, v) for v in laws])
+    named(ax, x2, 1.62, 'never set', 3)
+    cells(ax, x2, 1.69, 3, 1, 0.07)
+
+    say(ax, 4.45, 0.09, '(c) Network', size=8, ha='left', fontweight='bold')
+    network_column(ax, 4.5, 0.3, 3.3, P.num_features(24), int(P.head_sizes(24).sum()) + 1, False)
+
+    say(ax, 5.3, 0.09, '(d) Outputs', size=8, ha='left', fontweight='bold')
+    say(ax, 5.3, 0.3, f'decision {d["number"]}: move the tip', size=6.2, ha='left', color=SOFT)
+    names = ['up', 'up right', 'right', 'down right', 'down', 'down left', 'left', 'up left', 'leave a bud', 'end as output']
+    bars(ax, 5.3, 0.45, 1.05, names, d['p'], d['chosen'], closed=[k for k in range(10) if not d['mask'] >> k & 1])
+    say(ax, 5.3, 1.72, 'other kinds of decision', size=6.2, ha='left', color=SOFT)
+    for n, (name, size) in enumerate((('row of a neuron', 24), ('column of a neuron', 24), ('type of a neuron', 3), ('side of its hillock', 4),
+                                      ('sign of a synapse', 2), ('laws: T, F release', 2), ('thresholds', 3), ('output reads', 2))):
+        say(ax, 5.3, 1.88 + 0.12 * n, name, size=5.6, ha='left')
+        say(ax, 6.55, 1.88 + 0.12 * n, str(size), size=5.6, ha='right')
+    say(ax, 5.3, 2.98, f'value V = {d["value"]:.2f}', size=6.2, ha='left', fontweight='bold')
+    say(ax, 5.3, 3.14, '(reward expected)', size=5.4, ha='left', color=SOFT)
+    f.savefig(O + 'focused_assembling_net.pdf')
+    preview(f, 'focused_assembling_net')
+    plt.close(f)
+
+
 if __name__ == '__main__':
     f_intro()
     f_background()
     f_built()
     f_process()
+    f_decision_assembling()
+    f_decision_painting()
     if all(os.path.exists(os.path.join(RECORDED, n + '.npz')) for n, _, _ in RUNS):
         f_plasticity()

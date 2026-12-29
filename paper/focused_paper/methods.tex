@@ -54,7 +54,35 @@ During learning, $c$ is computed from the wiring: we follow which source feeds w
 \subsection{The Generator}\label{sec:m-generator}
 In both cases one trial builds one universe by a sequence of decisions, and the next trial starts from a blank grid again. No universe is copied, changed or inherited. What is carried from trial to trial is held in the weights of the policy.
 
-The policy $\pi_\theta$ is a neural network with one hidden layer of 64 rectified linear units. Its input is a list of binary features that describe the situation at the current decision. From the hidden layer it computes a probability for each option of that decision, through a softmax, and one further number, the value $V_\theta$. One forward pass makes one decision. The weights are set at random at the start, with small output weights, so that an untrained network chooses almost uniformly.
+The policy $\pi_\theta$ is a neural network with one hidden layer (Table~\ref{tab:nets}). Its input at a decision is a vector $x\in\{0,1\}^n$ that describes the situation, in which only a few tens of entries are 1. With $A(s)$ the options that are open in state $s$,
+\[h=\operatorname{ReLU}(W_1x+b_1),\qquad z=W_2h+b_2+W_{\rm d}\,x,\]
+\[\pi_\theta(a\mid s)=\frac{e^{z_a}}{\sum_{a'\in A(s)}e^{z_{a'}}}\quad(a\in A(s)),\qquad V_\theta(s)=z_V.\]
+The output vector $z$ has one entry for every option of every kind of decision, and one further entry, $z_V$, for the value. Each decision has a kind, such as the place of a neuron or what to paint, and the softmax is taken over the options of that kind only. The direct weights $W_{\rm d}$ are used in the second case study ($b_2=0$ there) and are absent in the first ($W_{\rm d}=0$). One forward pass makes one decision: the action is drawn from $\pi_\theta$. The weights are set at random at the start, with small output weights, so that an untrained network chooses almost uniformly. The inputs and outputs of each case are given in Sections~\ref{sec:m-assemble} and~\ref{sec:m-paint}.
+
+\begin{table}[!htbp]\centering\small
+\caption{\todo{Draft caption.} The two policy networks and how they are trained.}\label{tab:nets}
+\begin{tabularx}{\linewidth}{@{}p{38mm}LL@{}}
+\toprule
+ & 1: assembling & 2: painting\\
+\midrule
+Inputs $n$ (each 0 or 1) & 469 & 1,404\\
+Hidden units & 64, ReLU & 64, ReLU\\
+Outputs: options and value & $74+1$ & $86+1$\\
+Direct weights $W_{\rm d}$ & no & yes\\
+Trainable weights & 34,955 & 217,636\\
+Initial weights $W_1$; $W_2$; $W_{\rm d}$ & $\mathcal N(0,0.25^2)$; $\mathcal N(0,0.01^2)$; none & $\mathcal N(0,0.2^2)$; $\mathcal N(0,0.01^2)$; 0\\
+Optimizer & \multicolumn{2}{l}{Adam, learning rate $10^{-3}$, gradient norm at most 0.5}\\
+PPO & \multicolumn{2}{l}{clip 0.2, three passes over each batch}\\
+Discount $\gamma$; trace $\lambda$ & 1; 1 & 0.99; 0.92\\
+Trials in a batch & 1,024, and up to 51 remembered & 256\\
+Decisions in a minibatch & 1,024 & 4,096\\
+Entropy weight $c_H$ & 0.02 or 0.1, by kind & 0.08, later 0.02\\
+Value weight $c_V$ & 0.5 & 1\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\paragraph{Software and hardware.} We use no deep-learning library. Both networks, their gradients, PPO and the optimizer are written in Python over NumPy arrays \citep{numpy} and compiled with Numba \citep{numba} (Python 3.13, NumPy 2.5, Numba 0.68). All training ran on the processor of a virtual machine with four cores of an Intel Xeon at 2.1\,GHz and 16\,GB of memory, without a graphics processor. Each run used one core, with four runs at a time. A run of the first case study took a median of 111\,s with strict layers and 169\,s without, the successful run of the second 38 minutes, and the runs of Section~\ref{sec:m-variants} between 40 and 90 minutes.
 
 After each batch of trials the weights are changed by PPO (Section~\ref{sec:bg-rl}). Advantages are divided by the root mean square of the differences between returns and value estimates in the batch. The decisions of the batch are shuffled into minibatches, and we make three passes over them with the Adam optimizer \citep{adam}, a learning rate of $10^{-3}$, a clip of 0.2 and a limit of 0.5 on the norm of the gradient. The batch is then discarded, including any universe in it that solved XOR, except for a small memory in the first case.
 
@@ -66,11 +94,59 @@ The generator has weights and learns. The perceptron that it builds on the grid 
 \end{figure}
 
 \subsection{Case Study 1: Assembling a Perceptron}\label{sec:m-assemble}
-\paragraph{What is given and what is found.} The generator is handed two input pixels with their markers, and the bodies of four hidden neurons and one output neuron, each a $3\times3$ block around a nucleus. It finds where the neurons sit and of which type they are, how their axons run and branch, the sign of each synapse, where the output pixel is, and the seven laws.
+\paragraph{What is given and what is learned.} The generator is handed two input pixels with their markers, and the bodies of four hidden neurons and one output neuron, each a $3\times3$ block around a nucleus. It learns where the neurons sit and of which type they are, how their axons run and branch, the sign of each synapse, where the output pixel is, and the seven laws.
 
 \paragraph{Actions.} A trial has three phases. First the five neurons are placed, each by choosing a row, a column and a type, with nuclei at least six pixels apart. Then an axon is grown from input $A$, from input $B$ and from each neuron. A neuron's axon starts at a hillock on one of its four sides. The tip of an axon moves to one of the eight neighboring pixels, or leaves a bud from which a further branch grows later, up to four branches. An axon keeps clear of other axons. Where it touches a neuron it makes a synapse, the generator chooses whether that synapse excites or inhibits, and the branch ends. The axon of the output neuron ends in the output pixel, which must lie in the lower quarter of the grid. Branches that lead nowhere are erased. Last, the laws are chosen. Options that would break these rules are excluded from the softmax. A trial has about 130 to 180 decisions.
 
-The features describe the kind of decision, the place and the axon in question, the wiring so far, the directions to the neurons, the $5\times5$ pixels around the tip of the axon, the types of the neurons and the laws chosen so far. There are 469 of them, and the network has 34,955 weights.
+\paragraph{Inputs and outputs.} The network sees the decision that is to be made, where it is being made, and what has been built (Table~\ref{tab:in-assemble}). Its outputs are the actions (Table~\ref{tab:out-assemble}). Figure~\ref{fig:net-assemble} shows both at one decision.
+
+\begin{table}[!htbp]\centering\small
+\caption{\todo{Draft caption.} Inputs of the assembling network.}\label{tab:in-assemble}
+\begin{tabularx}{\linewidth}{@{}Lrp{68mm}@{}}
+\toprule
+Group & Size & Entry that is 1\\
+\midrule
+Kind of decision & 9 & the kind: row, column, type, side, move, sign, or one of three kinds of law\\
+Row and column & $24+24$ & where the decision is made, such as the tip of the axon\\
+Axon & 9 & which of the two inputs and seven possible neurons is growing its axon\\
+Neuron or type in question & 7 & the neuron being placed or reached\\
+Last move; branch & $9+4$ & the previous direction of the tip and the number of the branch\\
+Synapses so far & $9\times7\times2$ & one for each synapse: source, target neuron, sign\\
+Way to each neuron & $7\times16$ & one per neuron: eight directions, near or far\\
+Pixels around the tip & $25\times4$ & for each pixel that is not empty: outside, another axon, this axon, or a neuron\\
+Neuron types & $7\times3$ & the type of each neuron placed\\
+Laws so far & $7\times3$ & each law already chosen\\
+Unused & 3 & never\\
+\midrule
+Sum & 469 & \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{table}[!htbp]\centering\small
+\caption{\todo{Draft caption.} Outputs of the assembling network, by kind of decision.}\label{tab:out-assemble}
+\begin{tabularx}{\linewidth}{@{}Lrp{68mm}@{}}
+\toprule
+Decision & Options & Meaning\\
+\midrule
+Row; column of a neuron & 24; 24 & the place of its nucleus\\
+Type of a neuron & 3 & which of three thresholds it will have\\
+Side of its hillock & 4 & where its axon leaves\\
+Move of an axon's tip & 10 & one of 8 neighbors, leave a bud, or make this pixel the output\\
+Sign of a synapse & 2 & exciting or inhibiting\\
+Laws: release of T, F & 2 & excited or quiet\\
+Laws: thresholds & 3 & 0, 1 or 2\\
+Laws: output reading & 2 & T or F\\
+\midrule
+Sum, plus the value & $74+1$ & \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{figure}[!htbp]\centering
+\includegraphics[width=\linewidth]{focused_assembling_net}
+\caption{\todo{Draft caption.} The assembling network at one decision of a trial, a move of an axon's tip (strict layers, seed 0). (a) The grid before the decision, with the $5\times5$ pixels around the tip framed. (b) The input, group by group, each in its own shape; entries that are 1 are orange. (c) The layers. (d) The probabilities of the ten moves, six of which the rules close here, and the value. The outputs for other kinds of decision are not read at this decision.}\label{fig:net-assemble}
+\end{figure}
 
 \paragraph{Two versions.} With \emph{strict layers}, the two inputs feed two hidden neurons, these feed the other two, and these feed the output neuron. A single layer of four does not fit, because the output neuron has room for at most three synapses beside its own axon. In the \emph{relaxed} version hidden neurons may also feed one another in any order. A loop of neurons then waits for itself and never fires. In both versions no input reaches the output neuron directly, and no axon makes two synapses on one neuron.
 
@@ -81,11 +157,60 @@ Here $\alpha$ is the share of the ten connections that are present, namely an in
 \paragraph{Training.} A batch has 1,024 trials. Because a first success is rare and would be learned from only once, the 128 best trials of the run are kept in a memory, and up to 51 of them, the better ones more often, are learned from again with each batch. Minibatches have 1,024 decisions. The entropy weight $c_H$ is 0.02 for places and axons and 0.1 for types, synapses and laws, and $c_V=0.5$. A run stops when 80\% of the trials of a batch solve XOR with every neuron connected, or after 200,000 trials. It succeeds if the most probable choices of the final network also do so, in the reference implementation. Settings were chosen in runs with seeds below 12, and each of the three settings is reported for 20 new seeds (1000 to 1019).
 
 \subsection{Case Study 2: Painting Every Pixel}\label{sec:m-paint}
-\paragraph{What is given and what is found.} Only three pixels are fixed: the two inputs and the output. The generator paints every other pixel, including the input markers, and chooses the laws. Nothing marks a group of pixels as a neuron. A nucleus with a ring around it acts as one because of what each of its pixels does to its neighbors.
+\paragraph{What is given and what is learned.} Only three pixels are fixed: the two inputs and the output. The generator paints every other pixel, including the input markers, and chooses the laws. Nothing marks a group of pixels as a neuron. A nucleus with a ring around it acts as one because of what each of its pixels does to its neighbors.
 
 \paragraph{Actions.} The generator moves a pen, which starts at a random place on the blank grid. In each of 300 rounds it first paints the pixel under the pen with one of ten tokens (empty, the three body types, nucleus, the two synapses, hillock, axon, input marker) or leaves it, and then moves the pen to one of the eight neighbors, keeps it where it is, or makes it jump to a chosen row and column. The seven laws come last. No option is excluded, but painting on a fixed pixel has no effect. A trial has 607 decisions, plus two for each jump.
 
-The features describe the $5\times5$ pixels around the pen and whether they carry a signal, the place of the pen and of the nuclei, the direction of the nearest synapse that still waits for a signal, of one that could use the signal at hand, and of the output, and how far the construction has come. For the laws they describe how the neurons are wired. There are 1,404 features. The network also has direct weights from the features to the options, 217,636 weights in all.
+\paragraph{Inputs and outputs.} The network sees the pixels around the pen, the signals on them, where the nuclei are, in which direction something is missing, and how far the construction has come (Table~\ref{tab:in-paint}). Its outputs are the actions (Table~\ref{tab:out-paint}). Figure~\ref{fig:net-paint} shows both at one round of the pen.
+
+\begin{table}[!htbp]\centering\small
+\caption{\todo{Draft caption.} Inputs of the painting network.}\label{tab:in-paint}
+\begin{tabularx}{\linewidth}{@{}Lrp{68mm}@{}}
+\toprule
+Group & Size & Entry that is 1\\
+\midrule
+Kind of decision & 11 & the kind: paint, move, row, column, or one of the seven laws\\
+Pixels around the pen & $25\times12$ & for each of the $5\times5$ pixels that is not empty: its token, outside, or fixed\\
+Signals around the pen & $25\times4$ & for each that carries a signal: whether it depends on $A$, on $B$, on both or on neither\\
+Pen & $24+24$ & its row and its column\\
+Nuclei & $24\times24$ & the places of up to eight nuclei\\
+Nearest waiting synapse & 50 & direction and rough distance, or none\\
+Nearest one that can use this signal & 50 & the same\\
+Output pixel & 50 & the same\\
+Progress & 40 & last move; neurons complete and firing; best number of right cases; input markers; moves left\\
+Row of a jump & 24 & the row just chosen, when the column is chosen\\
+Laws so far & $7\times3$ & when a law is chosen\\
+Neuron types & $6\times3$ & when a law is chosen\\
+Synapses & $6\times9\times2$ & when a law is chosen: neuron, source, sign\\
+Heard by the output & 8 & when a law is chosen: which neuron\\
+\midrule
+Sum & 1,404 & \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{table}[!htbp]\centering\small
+\caption{\todo{Draft caption.} Outputs of the painting network, by kind of decision.}\label{tab:out-paint}
+\begin{tabularx}{\linewidth}{@{}Lrrp{58mm}@{}}
+\toprule
+Decision & Options & Per trial & Meaning\\
+\midrule
+Paint & 11 & 300 & one of ten tokens under the pen, or keep\\
+Move & 10 & 300 & one of 8 neighbors, jump, or stay\\
+Row; column of a jump & 24; 24 & one per jump & where the pen goes\\
+Laws: release of T, F & 2 & 2 & excited or quiet\\
+Laws: thresholds & 3 & 3 & 0, 1 or 2\\
+Laws: output reading & 2 & 2 & T or F\\
+\midrule
+Sum, plus the value & $86+1$ & & \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{figure}[!htbp]\centering
+\includegraphics[width=\linewidth]{focused_painting_net}
+\caption{\todo{Draft caption.} The painting network at one round of the pen in a trial (seed 41). (a) The grid, the $5\times5$ pixels around the pen, and what the signals there depend on. (b) The input at the paint decision, group by group; entries that are 1 are orange. (c) The layers. (d) The probabilities of the paint decision and of the move that follows it, and the value. The pen is on an inhibiting synapse; the network is divided between painting an exciting one over it (0.47) and leaving it inhibiting (0.52), draws the first, and then moves down and to the right.}\label{fig:net-paint}
+\end{figure}
 
 \paragraph{Reward.} An untrained network paints scattered pixels in which no signal goes anywhere, so a reward for right answers alone gives it nothing to learn from. We instead define a score $S$ of an unfinished universe and reward every decision with the change that it causes, $r_k=S(s_{k+1})-S(s_k)$. Moves and jumps change nothing and earn 0. The rewards of a trial add up to the score of its finished grid,
 \[S=\sum_c\varsigma(c)+0.5\,\mu+5\phi-d+a+4.4\,k+D+F+20\,j+4\,o+Q,\]
@@ -125,26 +250,26 @@ In the second case study we also change the learning rule, keeping the task, the
 
 We also test two penalties meant to make successive beginnings change more smoothly, both with PPO and one score per move. The \emph{KL penalty} adds $\beta\,\mathrm{KL}(\pi_\theta\,\|\,\pi_{\bar\theta})$ to the loss, where $\bar\theta$ is a slowly following copy of the weights, moved by $\bar\theta\leftarrow0.95\,\bar\theta+0.05\,\theta$ after each batch. The \emph{structural penalty} compares a grid with the previous batch. Let $h(c,\sigma)$ be the share of that batch with token $\sigma$ at place $c$, averaged over the $3\times3$ places around it with weights 1, 2, 1 in each direction, and $d(g)=\sum_c\big(1-h(c,g(c))\big)$. The reward of a painted pixel is reduced by $\kappa$ times the change of $d$ that it causes. We use $\beta,\kappa\in\{0.03,0.1\}$. The values were chosen in short runs with a seed that is not among those reported.
 
-\subsection{What Is Given and What Is Found}\label{sec:m-given}
+\subsection{What Is Given and What Is Learned}\label{sec:m-given}
 The two case studies move help from one place to another (Table~\ref{tab:cases}). In the first, much is built into the actions: neurons come ready-made and axons grow as connected lines, and the reward is short. In the second, almost nothing is built into the actions, and the reward describes what a working net is made of. In the terms of the introduction, both lie between happenstance and design by hand. The designer writes the physics, the end, the reward and the learner, but no universe.
 
 \begin{table}[!htbp]\centering\small
-\caption{\todo{Draft caption.} The two case studies. \emph{Given}: fixed by us. \emph{Limited}: found within limits or from ready-made pieces. \emph{Found}: found freely.}\label{tab:cases}
+\caption{\todo{Draft caption.} The two case studies. \emph{Given}: fixed by us. \emph{Limited}: learned within limits or from ready-made pieces. \emph{Learned}: learned freely.}\label{tab:cases}
 \begin{tabularx}{\linewidth}{@{}p{34mm}>{\hsize=.8\hsize}L>{\hsize=1.2\hsize}L@{}}
 \toprule
  & 1: assembling & 2: painting\\
 \midrule
 Places of the inputs & given & given\\
 Place of the output & limited (lower quarter) & given\\
-Shape of a neuron & given & found\\
-Number of neurons & given & found (up to six rewarded)\\
-Course of the axons & limited (connected lines) & found\\
+Shape of a neuron & given & learned\\
+Number of neurons & given & learned (up to six rewarded)\\
+Course of the axons & limited (connected lines) & learned\\
 Form of the laws & given (seven values) & given (seven values)\\
 What a neuron computes & limited & limited\\
 \midrule
 Actions & place, grow, sign, law & paint, move, jump, law\\
 Decisions per trial & about 130 to 180 & 607, plus 2 per jump\\
-Features; weights & 469; 34,955 & 1,404; 217,636\\
+Inputs; weights & 469; 34,955 & 1,404; 217,636\\
 Reward & once, $R$ & every decision, change of $S$\\
 Batch; limit of trials & 1,024; 200,000 & 256; 256,000\\
 Stops when & 80\% of a batch solve XOR, all neurons connected & 95\% of a batch solve XOR, 5 batches in a row\\
