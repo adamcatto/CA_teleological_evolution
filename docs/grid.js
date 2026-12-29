@@ -105,6 +105,21 @@ function gallery(root) {
   });
 }
 
+// ---- one trial: the generator, the beginning and the end of a learned universe, for A true and B false
+function trial(root) {
+  const layers = [[20, [30, 60, 90]], [60, [20, 47, 73, 100]], [100, [40, 80]]], lines = [], dots = [];
+  layers.forEach(([x, ys], i) => ys.forEach(y => {
+    dots.push(`<circle cx="${x}" cy="${y}" r="7"/>`);
+    if (i) layers[i - 1][1].forEach(from => lines.push(`<path d="M${layers[i - 1][0]} ${from}L${x} ${y}"/>`));
+  }));
+  root.querySelector('svg').innerHTML = `<g stroke="var(--soft)" stroke-width=".8">${lines.join('')}</g><g fill="var(--accent)">${dots.join('')}</g>`;
+  const run = DATA.strict, first = run[0][0], [before, after] = root.querySelectorAll('canvas');
+  paint(before, first, null, true); paint(after, run.at(-1)[0], null, true);
+  const out = [...first].findIndex((_, i) => token(first, i) === OUT), s = after.width / DATA.n, c = after.getContext('2d');
+  c.strokeStyle = '#fff'; c.lineWidth = 4; c.beginPath();
+  c.arc((out % DATA.n + .5) * s, (Math.floor(out / DATA.n) + .5) * s, s * 1.8, 0, 7); c.stroke();
+}
+
 // ---- a curve over a run, with the grid at each point: root is a .learn with a .chart and a .now in it
 // o: points [{e, g, ...}], series [{key, name}], ticks and marks on x, ticks on y, unit, xlabel, label, text(d), step, net
 function curve(root, o) {

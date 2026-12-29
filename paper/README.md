@@ -1,14 +1,19 @@
 # Paper
 
-`paper.tex` is the manuscript, drafted for *Entropy*. Build it with `pdflatex paper.tex` (twice).
-`\drafttrue` at the top switches on the review marks, line numbers and the notes for the author.
-The website serves its own copy: after a rebuild, run `cp paper.pdf ../docs/paper.pdf`.
+`focused_paper/` is the current paper, on the two networks that learn by reinforcement, written for *Artificial Life*. It
+shares `numbers.tex` and `figs/`; its own figures come from `analysis/focused_figures.py`. Build it in that folder with
+`pdflatex paper.tex` (twice). The website serves it: after a rebuild, run `cp focused_paper/paper.pdf ../docs/paper.pdf`.
 
-`numbers.tex` and `figs/` are generated from `data/`:
+`paper.tex` is the initial expanded paper draft, which covers every method. Build it with `pdflatex paper.tex` (twice).
+`\drafttrue` at the top switches on the review marks, line numbers and the notes for the author.
+The website serves its own copy: after a rebuild, run `cp paper.pdf ../docs/paper-expanded.pdf`.
+
+`numbers.tex`, `numbers_variants.tex` and `figs/` are generated from `data/`:
 
 ```bash
 pip install -r ../requirements-evolve.txt matplotlib
 python analysis/figures.py && python analysis/make_numbers.py
+python analysis/painter_variants_figures.py            # Section 5.5
 ```
 
 `bash analysis/run_all.sh` repeats the experiments first (about four hours on 4 cores) and overwrites `data/`.
@@ -23,6 +28,10 @@ the images of the README).
 `data/economy.pkl.xz` compares the bits of the code with the bits of the universes it learns, part by part, and counts
 what it takes to check one universe (`analysis/economy.py`, which reads the recorded runs of `plasticity/record.py`).
 `data/designer_work.pkl.xz` holds the runs with other goals and without the hints in the reward (`analysis/designer_work.py`).
+`data/painter_variants.pkl.xz` holds the runs with GRPO and with penalties, reduced to curves (`bash analysis/painter_variants.sh`,
+28 runs of 40 to 90 minutes on one core each, then `analysis/painter_variants.py`, which also writes `numbers_variants.tex`).
+`data/smoothness.pkl.xz` compares the methods (`analysis/smoothness.py`, from the recordings of `plasticity/record.py`).
+`plasticity/versus.py` makes the videos of two runs side by side, and `analysis/site_grpo.py` the grids that the page of method 8 animates.
 The pages in `docs/method/` show three methods that this paper does not cover. `analysis/site_early.py` repeats a run of each
 (the commits of the evolved circuits and pixels, and `train.py` with and without rules) and writes `docs/method/early.js`.
 `analysis/site_formal.py` writes `docs/method/formal.js`, the data of the formal drawings: rule windows, mutations, what is fixed, and
