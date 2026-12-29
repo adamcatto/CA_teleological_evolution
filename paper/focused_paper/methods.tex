@@ -17,7 +17,7 @@ The physics leaves seven values open, the \emph{laws} of a universe,
 Here $\lambda(v)\in\{+,-\}$ is the particle that the truth value $v$ releases, $\theta_\tau\in\{0,1,2\}$ is the firing threshold of neuron type $\tau$, and $\omega(s)\in\{T,F\}$ is the truth value that the output pixel takes when particle $s$ reaches it. There are $2^4\cdot3^3=432$ settings.
 
 \begin{table}[!htbp]\centering\small
-\caption{\todo{Draft caption.} The update function $\Phi_\ell$: the next token of a pixel, by its present token and its $3\times3$ window.}\label{tab:phi}
+\caption{The update function $\Phi_\ell$: the next token of a pixel, by its present token and its $3\times3$ window.}\label{tab:phi}
 \begin{tabularx}{\linewidth}{@{}p{42mm}L@{}}
 \toprule
 Pixel & Next token\\
@@ -41,7 +41,7 @@ A single layer of such units cannot compute XOR \citep{minsky}. Suppose one unit
 
 \begin{figure}[!htbp]\centering
 \includegraphics[width=\linewidth]{pfilm}
-\caption{\todo{Draft caption.} One learned perceptron run on the four input cases (strict layers, seed 0). Excited particles black, quiet ones green; T blue, F red.}\label{fig:physics}
+\caption{One learned perceptron run on the four input cases (strict layers, seed 0). Excited particles black, quiet ones green; T blue, F red.}\label{fig:physics}
 \end{figure}
 
 \subsection{The End and Its Verification}\label{sec:m-end}
@@ -60,7 +60,7 @@ The policy $\pi_\theta$ is a neural network with one hidden layer (Table~\ref{ta
 The output vector $z$ has one entry for every option of every kind of decision, and one further entry, $z_V$, for the value. Each decision has a kind, such as the place of a neuron or what to paint, and the softmax is taken over the options of that kind only. The direct weights $W_{\rm d}$ are used in the second case study ($b_2=0$ there) and are absent in the first ($W_{\rm d}=0$). One forward pass makes one decision: the action is drawn from $\pi_\theta$. The weights are set at random at the start, with small output weights, so that an untrained network chooses almost uniformly. The inputs and outputs of each case are given in Sections~\ref{sec:m-assemble} and~\ref{sec:m-paint}.
 
 \begin{table}[!htbp]\centering\small
-\caption{\todo{Draft caption.} The two policy networks and how they are trained.}\label{tab:nets}
+\caption{The two policy networks and how they are trained.}\label{tab:nets}
 \begin{tabularx}{\linewidth}{@{}p{38mm}LL@{}}
 \toprule
  & 1: assembling & 2: painting\\
@@ -90,7 +90,7 @@ The generator has weights and learns. The perceptron that it builds on the grid 
 
 \begin{figure}[!htbp]\centering
 \includegraphics[width=\linewidth]{focused_process}
-\caption{\todo{Draft caption.} How each case study builds one beginning, on one trial of a trained generator: the grid as decisions are made, then the seven laws, and below, the reward of each decision. (a) Assembling with strict layers (seed 0), taking the most likely choice each time. (b) Painting (seed 41), a sampled trial; the square marks the pen. The GRPO variations paint in the same way.}\label{fig:process}
+\caption{How each case study builds one beginning, on one trial of a trained generator: the grid as decisions are made, then the seven laws, and below, the reward of each decision. (a) Assembling with strict layers (seed 0), taking the most likely choice each time. (b) Painting (seed 41), a sampled trial; the square marks the pen. The GRPO variations paint in the same way.}\label{fig:process}
 \end{figure}
 
 \subsection{Case Study 1: Assembling a Perceptron}\label{sec:m-assemble}
@@ -101,7 +101,7 @@ The generator has weights and learns. The perceptron that it builds on the grid 
 \paragraph{Inputs and outputs.} The network sees the decision that is to be made, where it is being made, and what has been built (Table~\ref{tab:in-assemble}). Its outputs are the actions (Table~\ref{tab:out-assemble}). Figure~\ref{fig:net-assemble} shows both at one decision.
 
 \begin{table}[!htbp]\centering\small
-\caption{\todo{Draft caption.} Inputs of the assembling network.}\label{tab:in-assemble}
+\caption{Inputs of the assembling network.}\label{tab:in-assemble}
 \begin{tabularx}{\linewidth}{@{}Lrp{68mm}@{}}
 \toprule
 Group & Size & Entry that is 1\\
@@ -124,7 +124,7 @@ Sum & 469 & \\
 \end{table}
 
 \begin{table}[!htbp]\centering\small
-\caption{\todo{Draft caption.} Outputs of the assembling network, by kind of decision.}\label{tab:out-assemble}
+\caption{Outputs of the assembling network, by kind of decision.}\label{tab:out-assemble}
 \begin{tabularx}{\linewidth}{@{}Lrp{68mm}@{}}
 \toprule
 Decision & Options & Meaning\\
@@ -145,7 +145,7 @@ Sum, plus the value & $74+1$ & \\
 
 \begin{figure}[!htbp]\centering
 \includegraphics[width=\linewidth]{focused_assembling_net}
-\caption{\todo{Draft caption.} The assembling network at one decision of a trial, a move of an axon's tip (strict layers, seed 0). (a) The grid before the decision, with the $5\times5$ pixels around the tip framed. (b) The input, group by group, each in its own shape; entries that are 1 are orange. (c) The layers. (d) The probabilities of the ten moves, six of which the rules close here, and the value. The outputs for other kinds of decision are not read at this decision.}\label{fig:net-assemble}
+\caption{The assembling network at one decision of a trial, a move of an axon's tip (strict layers, seed 0). (a) The grid before the decision, with the $5\times5$ pixels around the tip framed. (b) The input, group by group, each in its own shape; entries that are 1 are orange. (c) The layers. (d) The probabilities of the ten moves, six of which the rules close here, and the value. The outputs for other kinds of decision are not read at this decision.}\label{fig:net-assemble}
 \end{figure}
 
 \paragraph{Two versions.} With \emph{strict layers}, the two inputs feed two hidden neurons, these feed the other two, and these feed the output neuron. A single layer of four does not fit, because the output neuron has room for at most three synapses beside its own axon. In the \emph{relaxed} version hidden neurons may also feed one another in any order. A loop of neurons then waits for itself and never fires. In both versions no input reaches the output neuron directly, and no axon makes two synapses on one neuron.
@@ -164,7 +164,7 @@ Here $\alpha$ is the share of the ten connections that are present, namely an in
 \paragraph{Inputs and outputs.} The network sees the pixels around the pen, the signals on them, where the nuclei are, in which direction something is missing, and how far the construction has come (Table~\ref{tab:in-paint}). Its outputs are the actions (Table~\ref{tab:out-paint}). Figure~\ref{fig:net-paint} shows both at one round of the pen.
 
 \begin{table}[!htbp]\centering\small
-\caption{\todo{Draft caption.} Inputs of the painting network.}\label{tab:in-paint}
+\caption{Inputs of the painting network.}\label{tab:in-paint}
 \begin{tabularx}{\linewidth}{@{}Lrp{68mm}@{}}
 \toprule
 Group & Size & Entry that is 1\\
@@ -190,7 +190,7 @@ Sum & 1,404 & \\
 \end{table}
 
 \begin{table}[!htbp]\centering\small
-\caption{\todo{Draft caption.} Outputs of the painting network, by kind of decision.}\label{tab:out-paint}
+\caption{Outputs of the painting network, by kind of decision.}\label{tab:out-paint}
 \begin{tabularx}{\linewidth}{@{}Lrrp{58mm}@{}}
 \toprule
 Decision & Options & Per trial & Meaning\\
@@ -209,7 +209,7 @@ Sum, plus the value & $86+1$ & & \\
 
 \begin{figure}[!htbp]\centering
 \includegraphics[width=\linewidth]{focused_painting_net}
-\caption{\todo{Draft caption.} The painting network at one round of the pen in a trial (seed 41). (a) The grid, the $5\times5$ pixels around the pen, and what the signals there depend on. (b) The input at the paint decision, group by group; entries that are 1 are orange. (c) The layers. (d) The probabilities of the paint decision and of the move that follows it, and the value. The pen is on an inhibiting synapse; the network is divided between painting an exciting one over it (0.47) and leaving it inhibiting (0.52), draws the first, and then moves down and to the right.}\label{fig:net-paint}
+\caption{The painting network at one round of the pen in a trial (seed 41). (a) The grid, the $5\times5$ pixels around the pen, and what the signals there depend on. (b) The input at the paint decision, group by group; entries that are 1 are orange. (c) The layers. (d) The probabilities of the paint decision and of the move that follows it, and the value. The pen is on an inhibiting synapse; the network is divided between painting an exciting one over it (0.47) and leaving it inhibiting (0.52), draws the first, and then moves down and to the right.}\label{fig:net-paint}
 \end{figure}
 
 \paragraph{Reward.} An untrained network paints scattered pixels in which no signal goes anywhere, so a reward for right answers alone gives it nothing to learn from. We instead define a score $S$ of an unfinished universe and reward every decision with the change that it causes, $r_k=S(s_{k+1})-S(s_k)$. Moves and jumps change nothing and earn 0. The rewards of a trial add up to the score of its finished grid,
@@ -217,7 +217,7 @@ Sum, plus the value & $86+1$ & & \\
 whose terms are listed in Table~\ref{tab:score}. As long as laws are still open, $S$ assumes the best choice of them for the present wiring, so a part of the search over laws is done for the generator. An axon counts as carrying a signal only if exactly one source feeds it. This is a good deal of advice about what a perceptron looks like. All of it is in the reward and none in the actions. We arrived at it after sixteen runs with four earlier versions of the score had failed.
 
 \begin{table}[!htbp]\centering\small
-\caption{\todo{Draft caption.} The terms of the score $S$ of a painted grid. The wiring and function terms count at most six neurons.}\label{tab:score}
+\caption{The terms of the score $S$ of a painted grid. The wiring and function terms count at most six neurons.}\label{tab:score}
 \begin{tabularx}{\linewidth}{@{}p{14mm}L@{}}
 \toprule
 Term & What it measures\\
@@ -254,7 +254,7 @@ We also test two penalties meant to make successive beginnings change more smoot
 The two case studies move help from one place to another (Table~\ref{tab:cases}). In the first, much is built into the actions: neurons come ready-made and axons grow as connected lines, and the reward is short. In the second, almost nothing is built into the actions, and the reward describes what a working net is made of. In the terms of the introduction, both lie between happenstance and design by hand. The designer writes the physics, the end, the reward and the learner, but no universe.
 
 \begin{table}[!htbp]\centering\small
-\caption{\todo{Draft caption.} The two case studies. \emph{Given}: fixed by us. \emph{Limited}: learned within limits or from ready-made pieces. \emph{Learned}: learned freely.}\label{tab:cases}
+\caption{The two case studies. \emph{Given}: fixed by us. \emph{Limited}: learned within limits or from ready-made pieces. \emph{Learned}: learned freely.}\label{tab:cases}
 \begin{tabularx}{\linewidth}{@{}p{34mm}>{\hsize=.8\hsize}L>{\hsize=1.2\hsize}L@{}}
 \toprule
  & 1: assembling & 2: painting\\
@@ -289,7 +289,7 @@ Runs (seeds) & 20 per setting & 4\\
 
 \paragraph{Change over trials.} To see how beginnings change as the generator learns, we overlay the last 2,000 initial grids at several points of a run. For pairs of successive trials we measure the number of pixels whose tissue (neuron, axon or neither) differs, the structural similarity \citep{ssim} of the two grids, and how far matched neurons move.
 
-\todo{The website's definition of the end also asks that no particle is left over, and 4 of 100 painted grids leave one. Here success is judged at the output pixel only.}
+Success is judged at the output pixel alone. A particle may remain elsewhere on the grid, as happens in 4 of the 100 painted grids that we ran (Section~\ref{sec:r-built}).
 
 \subsection{What the Designer Supplies}\label{sec:m-cost}
 Whether a universe is built by hand or by learning, the designer must know the physics, the end, and what a good universe is like. The two routes differ in who works out how to build one. What a good universe is like enters the first case study as the two hints of the reward: every neuron is connected, and the hidden neurons respond differently from one another. They say nothing about where a neuron goes, how an axon runs or what a neuron computes, and they are the same for every end.

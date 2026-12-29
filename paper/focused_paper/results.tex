@@ -5,7 +5,7 @@ We first show that the end is not reached by chance (Section~\ref{sec:r-chance})
 An untrained network builds universes too, so the first question is how often one of them computes XOR. We let untrained networks play 1,024,000 trials in each setting (Table~\ref{tab:chance}). None of these universes solved XOR. With strict layers only \mUnCS{} of the trials connected every neuron, and \mUnTS{} trials in all got three of the four cases right. The relaxed version was easier by chance, with \mUnCR{} and \mUnTR. Painting is harder still. An untrained network paints scattered pixels (Figure~\ref{fig:built}). Only \qUnW{} of its \qUnN{} grids contain a neuron that fires, in none does the output pixel hear one, and none gets even three cases right.
 
 \begin{table}[!htbp]\centering\small
-\caption{\todo{Draft caption.} The chance baseline: trials played by untrained networks.}\label{tab:chance}
+\caption{The chance baseline: trials played by untrained networks.}\label{tab:chance}
 \begin{tabularx}{\linewidth}{@{}Lrrr@{}}
 \toprule
 Setting & Trials & Solve XOR & Three cases right\\
@@ -25,7 +25,7 @@ The relaxed version has more freedom, since its hidden neurons may feed one anot
 Painting succeeded in one run of four (seed \qSeed), after \qEp{} trials. The other three stopped one step short. Two of them built neurons that could be joined into XOR but never joined them. In the third (seed 42) a neuron computed XOR, but the output listened to another neuron. None of their grids got more than three cases right. With one success in four runs, the rate itself is hardly known. In all four runs the network learns in stages, in the order in which the score rewards them: first it paints complete neurons, then neurons that combine the two inputs, and only then, in one run, a net that solves XOR (Figure~\ref{fig:learn-paint}).
 
 \begin{table}[!htbp]\centering\small
-\caption{\todo{Draft caption.} Runs that solve XOR.}\label{tab:success}
+\caption{Runs that solve XOR.}\label{tab:success}
 \begin{tabularx}{\linewidth}{@{}Lllll@{}}
 \toprule
 Setting & Runs & 95\% interval & Trials to success & Median\\
@@ -40,12 +40,12 @@ Painting & 1 of 4 & \qCI & \qEp & \\
 
 \begin{figure}[!htbp]\centering
 \includegraphics[width=\linewidth]{plearn}
-\caption{\todo{Draft caption.} Case study 1. (a) Share of the trials with three and with four right cases in one run (strict layers, seed 0). (b) Share of the \mN{} runs in each setting that have succeeded, by trials played.}\label{fig:learn-assemble}
+\caption{Case study 1. (a) Share of the trials with three and with four right cases in one run (strict layers, seed 0). (b) Share of the \mN{} runs in each setting that have succeeded, by trials played.}\label{fig:learn-assemble}
 \end{figure}
 
 \begin{figure}[!htbp]\centering
 \includegraphics[width=\linewidth]{painterlearn}
-\caption{\todo{Draft caption.} Case study 2, four seeds. Gray: complete neurons, as a share of the six that are rewarded. Orange: progress toward XOR in three stages, namely a neuron that combines $A$ and $B$, two from which XOR can be made, and a neuron that computes XOR. Blue: grids that solve XOR, according to their wiring.}\label{fig:learn-paint}
+\caption{Case study 2, four seeds. Gray: complete neurons, as a share of the six that are rewarded. Orange: progress toward XOR in three stages, namely a neuron that combines $A$ and $B$, two from which XOR can be made, and a neuron that computes XOR. Blue: grids that solve XOR, according to their wiring.}\label{fig:learn-paint}
 \end{figure}
 
 \subsection{What the Generators Build}\label{sec:r-built}
@@ -58,7 +58,7 @@ The painter is given no neurons, and it paints nets of the same kind. Of 1,000 g
 \begin{figure}[!htbp]\centering
 \includegraphics[width=\linewidth]{focused_built}\\[6pt]
 \includegraphics[width=\linewidth]{painter}
-\caption{\todo{Draft caption.} Top two rows: case study 1, the first four trials of an untrained network and four learned universes (strict layers, seeds 0 to 3). Bottom two rows: case study 2, the same for painting (seed \qSeed; learned grids chosen to differ as much as possible).}\label{fig:built}
+\caption{Top two rows: case study 1, the first four trials of an untrained network and four learned universes (strict layers, seeds 0 to 3). Bottom two rows: case study 2, the same for painting (seed \qSeed; learned grids chosen to differ as much as possible).}\label{fig:built}
 \end{figure}
 
 \subsection{How Finely Tuned Are the Universes?}\label{sec:r-tuning}
@@ -69,7 +69,7 @@ The initial grid is tight in some places and loose in others. Erasing one pixel 
 So many different beginnings reach the end, and each of them is exact about what it needs: the laws altogether, and the initial state wherever a signal passes. We did not repeat this measurement for painted grids.
 
 \begin{table}[!htbp]\centering\small
-\caption{\todo{Draft caption.} Single changes to the \mAll{} assembled solutions.}\label{tab:perturb}
+\caption{Single changes to the \mAll{} assembled solutions.}\label{tab:perturb}
 \begin{tabularx}{\linewidth}{@{}LL@{}}
 \toprule
 Change to a finished universe & XOR still solved\\
@@ -86,7 +86,7 @@ One axon pixel added beside the tissue & \mPa{} of \mPaN{} (\mPaP)\\
 
 \begin{figure}[!htbp]\centering
 \includegraphics[width=\linewidth]{focused_tuning}
-\caption{\todo{Draft caption.} One learned universe changed in one place at a time (strict layers, seed 1000). (a) Each pixel of an axon or a neuron erased in turn. (b) Each empty pixel beside the tissue painted as axon in turn. (c) All 432 settings of the laws on the unchanged grid.}\label{fig:tuning}
+\caption{One learned universe changed in one place at a time (strict layers, seed 1000). (a) Each pixel of an axon or a neuron erased in turn. (b) Each empty pixel beside the tissue painted as axon in turn. (c) All 432 settings of the laws on the unchanged grid.}\label{fig:tuning}
 \end{figure}
 
 \subsection{How the Beginnings Change over Trials}\label{sec:r-plasticity}
@@ -96,11 +96,11 @@ Successive trials grow more alike as the generator learns (Table~\ref{tab:change
 
 \begin{figure}[!htbp]\centering
 \includegraphics[width=\linewidth]{focused_plasticity}
-\caption{\todo{Draft caption.} The initial grids over trials. Odd rows: the grid of one trial. Even rows: the last 2,000 initial grids overlaid. Top: assembling (strict layers, seed 0). Bottom: painting (seed \qSeed).}\label{fig:plasticity}
+\caption{The initial grids over trials. Odd rows: the grid of one trial. Even rows: the last 2,000 initial grids overlaid. Top: assembling (strict layers, seed 0). Bottom: painting (seed \qSeed).}\label{fig:plasticity}
 \end{figure}
 
 \begin{table}[!htbp]\centering\small
-\caption{\todo{Draft caption.} How much successive initial grids differ, in the first, middle and last tenth of the trials of one successful run. Changed: share of the pixels whose tissue differs. SSIM: structural similarity (1 for equal grids). Moved: mean distance in pixels that a neuron moves.}\label{tab:change}
+\caption{How much successive initial grids differ, in the first, middle and last tenth of the trials of one successful run. Changed: share of the pixels whose tissue differs. SSIM: structural similarity (1 for equal grids). Moved: mean distance in pixels that a neuron moves.}\label{tab:change}
 \begin{tabularx}{\linewidth}{@{}Lrrrrrrrrr@{}}
 \toprule
  & \multicolumn{3}{c}{Changed (\%)} & \multicolumn{3}{c}{SSIM} & \multicolumn{3}{c}{Moved (pixels)}\\
@@ -118,7 +118,7 @@ Painting & 19 & 20 & 5 & 0.05 & 0.30 & 0.76 & 5.58 & 1.29 & 0.05\\
 \paragraph{One score for a whole universe.} What a decision is praised or blamed for matters a great deal to the painter (Table~\ref{tab:rules}, Figure~\ref{fig:grpo}). Assembling learns from one score per universe, but it has far fewer decisions. When every decision is credited with the score of the whole grid, neither PPO nor GRPO learns to paint: the networks end with about one complete neuron among scattered pixels, and none of their grids gets three cases right. The score of a grid says little about any one of its 607 decisions. GRPO was introduced for language models, where one score per answer works, but there training starts from a model that already writes sensible answers. Ours starts from noise. With a score for each move, GRPO paints six complete neurons in all four runs and reaches three right cases in three of them. It is slower than PPO, though, and stops earlier: no GRPO run gets beyond a single neuron that combines $A$ and $B$. A likely reason, which we have not tested, is that its baseline is noisier. It compares a decision with those of other trials at the same round, although by then their grids differ. The difference between the two rules in the stage reached is the same across seeds, but one success against none says nothing about the success rate.
 
 \begin{table}[!htbp]\centering\small
-\caption{\todo{Draft caption.} Painting with four learning rules, seeds 40 to 43. Three right: runs in which most grids of the last batch have three or four right cases. Stage: progress toward XOR (of 3), and score of a grid, both means over the last 20 batches.}\label{tab:rules}
+\caption{Painting with four learning rules, seeds 40 to 43. Three right: runs in which most grids of the last batch have three or four right cases. Stage: progress toward XOR (of 3), and score of a grid, both means over the last 20 batches.}\label{tab:rules}
 \begin{tabularx}{\linewidth}{@{}Lcccc@{}}
 \toprule
 Learning rule & Solve XOR & Three right & Stage & Score\\
@@ -133,7 +133,7 @@ GRPO, one score per grid & 0 of 4 & 0 of 4 & 0.0 & 4\\
 
 \begin{figure}[!htbp]\centering
 \includegraphics[width=\linewidth]{grpolearn}
-\caption{\todo{Draft caption.} PPO and GRPO, with a score for each move or one for each grid. Thin lines: single runs. Thick lines: means of four.}\label{fig:grpo}
+\caption{PPO and GRPO, with a score for each move or one for each grid. Thin lines: single runs. Thick lines: means of four.}\label{fig:grpo}
 \end{figure}
 
 \paragraph{Smoother beginnings.} We asked whether a generator does better when its beginnings change more gently from trial to trial. They can be made to (Table~\ref{tab:penalty}, Figure~\ref{fig:smooth}), but it did not help. With the structural penalty at 0.1, an early trial changes 36 pixels instead of 96, and after some 100,000 trials nearly every trial paints the same grid. The network then holds on to an early layout, and all four runs stop at two right cases or fewer. The weaker penalty has a weaker effect and leaves more to be learned. The KL penalty, which holds on to the policy instead of the grids, slows the learning. Early in a run it does not reduce the number of pixels that change between trials, most of which change by chance. Late in a run the stronger one halves it.
@@ -141,7 +141,7 @@ GRPO, one score per grid & 0 of 4 & 0 of 4 & 0.0 & 4\\
 None of the 16 runs with a penalty met the criterion of success, and their mean scores are below that of PPO alone. One of them came close (structural penalty 0.03, seed 40). It found a complete wiring for XOR, and 93 of its 256,000 grids solve it. They do so in another way than the solutions above: in the 16 that we ran in the reference implementation, a neuron that fires for ``$A$ or $B$'' is held back by one that fires for ``$A$ and $B$''. This was also the least smooth of the four runs with this penalty. A path that must not change much from step to step may be a worse path here, because the way to XOR leads through layouts that have to be given up again. With four runs for each version this remains a conjecture.
 
 \begin{table}[!htbp]\centering\small\setlength{\tabcolsep}{4pt}
-\caption{\todo{Draft caption.} PPO with penalties for smoother beginnings, four seeds each. Early: batches 1 to 500; late: the last 100. Changed pixels and SSIM compare successive grids of a batch.}\label{tab:penalty}
+\caption{PPO with penalties for smoother beginnings, four seeds each. Early: batches 1 to 500; late: the last 100. Changed pixels and SSIM compare successive grids of a batch.}\label{tab:penalty}
 \begin{tabularx}{\linewidth}{@{}Lcccccc@{}}
 \toprule
  & \multicolumn{2}{c}{Changed pixels} & \multicolumn{2}{c}{SSIM} & & \\
@@ -158,14 +158,14 @@ structural, 0.1 & 36 & 0 & 0.61 & 1.00 & 55 & 0 of 4\\
 
 \begin{figure}[!htbp]\centering
 \includegraphics[width=\linewidth]{smooth}
-\caption{\todo{Draft caption.} The initial grids over trials under PPO without and with penalties. (a--c) Differences between successive trials of the same batch. (d) The score. Thin lines: single runs. Thick lines: means of four.}\label{fig:smooth}
+\caption{The initial grids over trials under PPO without and with penalties. (a--c) Differences between successive trials of the same batch. (d) The score. Thin lines: single runs. Thick lines: means of four.}\label{fig:smooth}
 \end{figure}
 
 \subsection{A Small Specification, Reused}\label{sec:r-economy}
 What did the designer have to write? Table~\ref{tab:cost} gives the size of the specification, item by item (Section~\ref{sec:m-cost}). The two hints of the first case study take about \hBits{} bits of it, \hPct. The specification as a whole is much longer than one universe written on its own, \eEvenA{} times when assembling and \eEvenP{} times when painting. Length alone therefore shows no saving for one universe. The saving, if there is one, is in work that the designer need not do, and in what can be used again.
 
 \begin{table}[!htbp]\centering\small
-\caption{\todo{Draft caption.} The size of what the designer writes and of one universe, in bits.}\label{tab:cost}
+\caption{The size of what the designer writes and of one universe, in bits.}\label{tab:cost}
 \begin{tabularx}{\linewidth}{@{}Lrr@{}}
 \toprule
  & Assembling & Painting\\
@@ -189,7 +189,7 @@ The hints, small as they are, matter. Without the first, without the second, or 
 The painter needs much more advice. Its reward describes the parts of a perceptron in detail and takes \eRewP{} bits against \eRewA. What it saves in building blocks it pays in the reward, and the argument of this section rests on the first case study.
 
 \begin{table}[!htbp]\centering\small
-\caption{\todo{Draft caption.} The same learner with other goals and with fewer hints (strict layers). First success: trials until a universe first reaches the end.}\label{tab:goals}
+\caption{The same learner with other goals and with fewer hints (strict layers). First success: trials until a universe first reaches the end.}\label{tab:goals}
 \begin{tabularx}{\linewidth}{@{}LLrr@{}}
 \toprule
 Goal & Hints in the reward & Runs that succeed & First success\\

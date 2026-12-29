@@ -23,7 +23,7 @@
 \setlist{itemsep=2pt,topsep=4pt,parsep=0pt}
 \newcolumntype{L}{>{\raggedright\arraybackslash}X}
 % ---- Draft marks. \draftfalse removes the numbered marks and the notes page for submission. ----
-\newif\ifdraft\drafttrue
+\newif\ifdraft\draftfalse
 \definecolor{markc}{HTML}{B4470C}
 \newcommand{\cl}[1]{\ifdraft\textsuperscript{\textcolor{markc}{\textsf{\bfseries[C#1]}}}\fi}
 \renewcommand{\topfraction}{.9}\renewcommand{\textfraction}{.08}\renewcommand{\floatpagefraction}{.75}\renewcommand{\bottomfraction}{.6}
@@ -34,13 +34,13 @@
 \begin{document}
 \ifdraft\linenumbers\fi
 \noindent{\small\itshape Article}\\[4pt]
-{\LARGE\bfseries\raggedright Teleological Evolution of Universes via Reinforcement Learning: Learning a 2D Cellular Automaton that Implements A Spatial Multilayer Perceptron to Solve the XOR Problem\par}
+{\LARGE\bfseries\raggedright Teleological Evolution of Universes via Reinforcement Learning: Learning a 2D Cellular Automaton that Implements a Spatial Multilayer Perceptron to Solve the XOR Problem\par}
 \vspace{8pt}\noindent{\bfseries Adam Catto}\\[2pt]
-{\small \todo{affiliation, correspondence address and ORCID to be added}}
+{\small Independent researcher}
 
 \vspace{8pt}\noindent\textbf{Abstract:} \input{abstract}
 
-\vspace{5pt}\noindent\textbf{Keywords:} \todo{keywords}
+\vspace{5pt}\noindent\textbf{Keywords:} fine-tuning, teleology, reinforcement learning, cellular automata, initial conditions, artificial cosmogenesis
 
 \vspace{4pt}\hrule
 \input{introduction}
@@ -49,6 +49,8 @@
 \input{results}
 \input{discussion}
 \input{conclusions}
+\section*{Code and Data Availability}
+The code, the recorded runs and the scripts that draw the figures are at \url{https://github.com/adamcatto/CA_teleological_evolution} (branch \texttt{focused-paper}). The methods can be watched step by step at \url{https://adamcatto.github.io/CA_teleological_evolution/}.
 \input{glossary}
 \input{references}
 \end{document}

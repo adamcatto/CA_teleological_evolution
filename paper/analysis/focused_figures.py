@@ -96,7 +96,7 @@ def accounts(f, x, y, w, h):
     say(ax, left - 0.12, top + ch * 0.5, 'stated end', color=SOFT, rotation=90)
     say(ax, left - 0.12, top + ch * 1.5, 'no stated end', color=SOFT, rotation=90)
     cells = ((0, 0, 'design', PALE, FAINT, 'normal'),
-             (1, 0, 'goal-directed learning\n(this paper)', BLUEFILL, BLUE, 'bold'),
+             (1, 0, 'goal-directed learning\n(this paper);\ncosmological\nartificial selection', BLUEFILL, BLUE, 'bold'),
              (0, 1, 'brute contingency', PALE, FAINT, 'normal'),
              (1, 1, 'multiverse and\nselection effects;\ncosmological\nnatural selection;\na universe that\nlearns unsupervised', PALE,
               FAINT, 'normal'))
