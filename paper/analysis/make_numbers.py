@@ -93,4 +93,30 @@ P['qSeed']=g['seed']; P['qEp']=f"{round(g['episodes'],-3):,}"; P['qRight']=g['ri
 assert all(sum(h['necessary'] for h in q)==5 and len(q)==6 for _,q in g['reports']); P['qSame']=sum(sorted(h['computes'] for h in q)==sorted(['A','A','A or B','A and not B','B and not A','A xor B']) for _,q in g['reports'])
 for r in BR:
     if not r['solved']: from backend.neural import painter as Q; f,t=r['log'][-1][1:]; print('painter',r['seed'],r['episodes'],'right',t.tolist(),'best',f[Q.BEST],'pair',f[Q.PAIR],'join',f[Q.JOIN]); assert t[3]>.9*t.sum() or r['seed']==40; assert not any(q[4] for _,_,q in r['log'])
+# the same network untrained (painter_untrained.py)
+U=load('painter_untrained')['runs']; UR=sum(r['right'] for r in U); UG=sum(r['grids'] for r in U); assert UR[4]==UR[5]==0 and UG==1_024_000
+P['qUnN']=f"{UG:,}"; P['qUnX']=int(UR[4]+UR[5]); P['qUnT']=int(UR[3]); P['qUnW']=f"{sum(r['working'] for r in U):,}"; P['qUnO']=f"{sum(r['output'] for r in U):,}"; print('untrained painter',UR.tolist(),P['qUnW'],P['qUnO'])
+# what the designer writes and what a universe takes, in bits (economy.py)
+E=load('economy'); P['ePhys']=f"{round(E['physics'],-2):,}"; P['eGram']=f"{round(E['assembling']['grammar'],-2):,}"
+for case,n in (('assembling','A'),('painting','P')):
+    e=E[case]; spec=e['reward']+e['generator']; P['eRew'+n]=f"{round(e['reward'],-2):,}"; P['eGen'+n]=f"{round(e['generator'],-2):,}"; P['eSpec'+n]=f"{round(spec,-2):,}"
+    P['eOne'+n]=f"{round(e['alone'],-1):,.0f}"; P['eMany'+n]=f"{e['together']:.0f}"; P['eDist'+n]=f"{e['distinct']:,}"; P['ePix'+n]=f"{e['pixels']:.0f}"; P['eDiff'+n]=f"{e['differ']:.0f}"
+    P['eEven'+n]=f"{spec/e['alone']:.0f}"; P['eEvenT'+n]=f"{round(spec/e['together'],-1):,.0f}"
+# the specification item by item, and the work of finding a universe
+for case,n in (('assembling','A'),('painting','P')):
+    e=E[case]; P['eNet'+n]=f"{round(e['network'],-2):,}"; P['eLearn'+n]=f"{round(e['learning'],-2):,}"; P['eBuild'+n]=f"{round(e['building'],-2):,}"; P['eFix'+n]=e['fixed']
+M=load('perceptron'); first=lambda k:[r['first'] if r['first'] is not None else np.inf for r in M['runs'] if r['kind']==k]
+for k,n in (('strict','S'),('relaxed','R')): P['eFirst'+n]=f"{round(float(np.median(first(k))),-3):,.0f}"; print('first success',k,np.median(first(k)))
+P['eChance']=f"{int(UG/3//10000*10000):,}"          # none in UG draws: at 95% the chance is below 3/UG
+# what the learner supplies: the chance of connected neurons before learning, and of XOR once they are connected
+# (all strict runs, trials up to the batch of the first XOR, so drawn while the network learns)
+con=M['untrained'][True]; P['hConn']=f"{round(con.sum()/con[1].sum(),-2):,.0f}"
+up=[sum(int(np.asarray(t)[1].sum()) for ep,t,_ in r['log'] if ep<=r['first']) for r in M['runs'] if r['kind']=='strict']
+P['hGiven']=f"{round(float(np.mean(up)),-3):,.0f}"; rare=con.sum()/con[1].sum()*np.mean(up); P['hRare']=f"{rare/1e6:.0f}"; P['hInfo']=f"{np.log2(rare):.0f}"
+P['hBits']=f"{round(E['assembling']['hints'],-1):,}"; P['hPct']=f"{100*E['assembling']['hints']/(E['assembling']['reward']+E['assembling']['generator']):.0f}\\%"
+W=load('designer_work'); assert all(r['right']==4 for r in W if r['solved']); print('designer work',up,rare)
+kr=lambda v:f"{round(v,-3):,}"; xor=[r for r in W if r['goal']=='1100' and r['hints']=='both']; easy=[r for r in W if r['goal'] not in ('1100','0011')]; xn=[r for r in W if r['goal']=='0011']
+assert len(xor)==3 and len(easy)==8 and len(xn)==1 and all(r['solved'] for r in xor+easy+xn) and not any(r['successes'] for r in W if r['hints']!='both') and sum(r['hints']!='both' for r in W)==9
+P['hXorA'],P['hXorB']=kr(min(r['first'] for r in xor)),kr(max(r['first'] for r in xor)); P['hXnor']=kr(xn[0]['first']); P['hEasyA'],P['hEasyB']=kr(min(r['first'] for r in easy)),kr(max(r['first'] for r in easy))
+P['eSteps']=f"{E['checking']['steps']:.0f}"; P['eUpd']=f"{round(E['checking']['updates'],-3):,.0f}"
 open(os.path.join(PAPER,'numbers.tex'),'w').write('\n'.join(f'\\newcommand{{\\{k}}}{{{v}}}' for k,v in P.items())+'\n'); print({k:v for k,v in P.items() if k!='ablateRows'})

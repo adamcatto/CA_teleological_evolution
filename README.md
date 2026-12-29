@@ -5,7 +5,9 @@ so that the cellular automaton solves XOR spatially? The same grid and rules run
 parallel, as a 2x2 set of grids. "Neural" is an analogy: the grids resemble small feed-forward nets.
 
 **Website:** https://adamcatto.github.io/CA_teleological_evolution/ shows it running in the browser (GitHub Pages, from
-`docs/`). The paper draft is [`paper/paper.pdf`](paper/paper.pdf).
+`docs/`). The paper is
+[`paper/focused_paper/paper.pdf`](paper/focused_paper/paper.pdf); the
+[initial expanded paper draft](paper/paper.pdf) covers every method.
 [Every approach, side by side](#every-approach-side-by-side) lists the network, actions, rewards, vocabulary and hardcoded parts of
 each version.
 
@@ -78,7 +80,7 @@ neuron, and how the output is read.
 136,000 grids. Of 1,000 grids that its network then paints, 968 solve XOR according to their wiring. We ran 100 of these in
 `NeuralXORAutomaton`, and all get the four cases right; in 4 a particle is left over afterwards. The other three runs got
 stuck one step before XOR, with at most three of four cases right. Sixteen runs with earlier versions of the rewards did not
-succeed either; what held them up is described in the [paper](paper/paper.pdf).
+succeed either; what held them up is described in the [paper](paper/focused_paper/paper.pdf).
 
 The rewards read the wiring off the grid, which is fast. Finished solutions also run in `NeuralXORAutomaton` with explicit
 3x3 rules (`painter_solution.py`).

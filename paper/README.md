@@ -1,8 +1,12 @@
 # Paper
 
-`paper.tex` is the manuscript, drafted for *Entropy*. Build it with `pdflatex paper.tex` (twice).
+`focused_paper/` is the current paper, on the two networks that learn by reinforcement, written for *Artificial Life*. It
+shares `numbers.tex` and `figs/`; its own figures come from `analysis/focused_figures.py`. Build it in that folder with
+`pdflatex paper.tex` (twice). The website serves it: after a rebuild, run `cp focused_paper/paper.pdf ../docs/paper.pdf`.
+
+`paper.tex` is the initial expanded paper draft, which covers every method. Build it with `pdflatex paper.tex` (twice).
 `\drafttrue` at the top switches on the review marks, line numbers and the notes for the author.
-The website serves its own copy: after a rebuild, run `cp paper.pdf ../docs/paper.pdf`.
+The website serves its own copy: after a rebuild, run `cp paper.pdf ../docs/paper-expanded.pdf`.
 
 `numbers.tex`, `numbers_variants.tex` and `figs/` are generated from `data/`:
 
@@ -20,6 +24,10 @@ data of the website in `docs/`.
 the images of the README).
 `data/painter.pkl.xz` holds the runs of the network that paints whole grids (`analysis/painter_runs.py 40 41 42 43`, then
 `collect`; one core and up to 80 minutes each).
+`data/painter_untrained.pkl.xz` counts what the same network paints before any learning (`analysis/painter_untrained.py`).
+`data/economy.pkl.xz` compares the bits of the code with the bits of the universes it learns, part by part, and counts
+what it takes to check one universe (`analysis/economy.py`, which reads the recorded runs of `plasticity/record.py`).
+`data/designer_work.pkl.xz` holds the runs with other goals and without the hints in the reward (`analysis/designer_work.py`).
 `data/painter_variants.pkl.xz` holds the runs with GRPO and with penalties, reduced to curves (`bash analysis/painter_variants.sh`,
 28 runs of 40 to 90 minutes on one core each, then `analysis/painter_variants.py`, which also writes `numbers_variants.tex`).
 `data/smoothness.pkl.xz` compares the methods (`analysis/smoothness.py`, from the recordings of `plasticity/record.py`).
