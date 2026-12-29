@@ -827,6 +827,71 @@ def f_decision_assembling():
     plt.close(f)
 
 
+def f_tuning():
+    """One learned universe (strict layers, seed 1000) changed in one place at a time: a pixel erased, an axon pixel
+    added beside the tissue, or other laws."""
+    from perceptron_tuning import law_sets, solves
+    run = next(r for r in load('perceptron')['runs'] if r['kind'] == 'strict' and r['seed'] == 1000)
+    grid, laws = run['solution'][0], run['solution'][1]
+    n = len(grid)
+    oy, ox = np.argwhere(grid == P.OUT)[0]
+    row, ca, cb = seed_cells(n)
+    fixed = np.isin(grid, (P.OUT, P.INPUT))
+    fixed[row, [ca, cb]] = True
+    erased, added = np.zeros((n, n), int), np.zeros((n, n), int)          # 1: XOR survives, 2: XOR is lost
+    trial = grid.copy()
+    for y in range(1, n - 1):
+        for x in range(1, n - 1):
+            t = grid[y, x]
+            if fixed[y, x] or (t == P.EMPTY and (grid[y - 1:y + 2, x - 1:x + 2] == P.EMPTY).all()):
+                continue
+            where = added if t == P.EMPTY else erased
+            trial[y, x] = P.AXON if t == P.EMPTY else P.EMPTY
+            where[y, x] = 1 if solves(trial, laws, n, oy, ox) else 2
+            trial[y, x] = t
+    types = {int(t) - P.BODY for t in np.unique(grid) if P.BODY <= t < P.BODY + P.TYPES}
+    works = np.array([solves(grid, other, n, oy, ox) for other in law_sets(types)])
+    assert (erased > 0).sum() == run['pixels'][0][0] and works.sum() == run['laws'][0] and len(works) == run['laws'][1] == 432
+
+    f = plt.figure(figsize=(6.6, 2.85))
+    keep, lost, tissue = '#a9c6ea', ORG, '#d4d4d4'
+    for x0, marks, name in ((0.0, erased, '(a) One pixel erased'), (2.22, added, '(b) One axon pixel added')):
+        title(panel(f, x0, 0, 2.1, .25), name)
+        ax = panel(f, x0, .25, 2.05, 2.05)
+        ax.add_patch(Rectangle((0, 0), 2.05, 2.05, fc='#fafafa', ec=FAINT, lw=0.6))
+        s = 2.05 / n
+        for y in range(n):
+            for x in range(n):
+                color = None
+                if marks[y, x]:
+                    color = keep if marks[y, x] == 1 else lost
+                elif marks is added and grid[y, x] != P.EMPTY and not fixed[y, x]:
+                    color = tissue
+                if fixed[y, x]:
+                    color = INK
+                if color:
+                    ax.add_patch(Rectangle((x * s, y * s), s * .92, s * .92, fc=color, lw=0))
+        count = f'XOR survives {int((marks == 1).sum())} of {int((marks > 0).sum())}'
+        say(ax, 1.02, 2.17, count, size=6.8)
+    title(panel(f, 4.5, 0, 2.1, .25), '(c) Every setting of the laws')
+    ax = panel(f, 4.5, .25, 2.1, 2.6)
+    cw, ch = 1.9 / 16, 2.05 / 27
+    for k, good in enumerate(works):                    # law_sets: the 16 releases and readings outside, thresholds inside
+        ends, th = divmod(k, 27)
+        ax.add_patch(Rectangle((0.14 + ends * cw, th * ch), cw * .85, ch * .8, fc=ORG if good else '#e3e3e3', lw=0))
+    say(ax, 0.04, 1.02, 'thresholds of the three neuron types (27)', size=6, color=SOFT, rotation=90)
+    say(ax, 1.09, 2.17, f'XOR under {int(works.sum())} of {len(works)} (orange)', size=6.8)
+    say(ax, 1.09, 2.3, 'columns: what T, F and the output mean (16)', size=6, color=SOFT)
+    key = panel(f, 0, 2.55, 4.3, .25)
+    for x, color, text in ((0.05, keep, 'change leaves XOR intact'), (1.55, lost, 'change breaks XOR'),
+                           (2.8, tissue, 'tissue'), (3.45, INK, 'input, output')):
+        key.add_patch(Rectangle((x, .07), .09, .09, fc=color, lw=0))
+        say(key, x + .13, .115, text, size=6.2, ha='left')
+    f.savefig(O + 'focused_tuning.pdf', bbox_inches='tight', pad_inches=.03)
+    preview(f, 'focused_tuning')
+    plt.close(f)
+
+
 if __name__ == '__main__':
     f_intro()
     f_background()
@@ -834,5 +899,6 @@ if __name__ == '__main__':
     f_process()
     f_decision_assembling()
     f_decision_painting()
+    f_tuning()
     if all(os.path.exists(os.path.join(RECORDED, n + '.npz')) for n, _, _ in RUNS):
         f_plasticity()
