@@ -29,7 +29,7 @@
 Pixel & Next state\\
 \midrule
 truth value below an input marker & the particle $\lambda(T)$ or $\lambda(F)$\\
-axon & a particle if a neighbour holds one or is a firing hillock; else unchanged\\
+axon & a particle if a neighbor holds one or is a firing hillock; else unchanged\\
 particle & recovering axon, then axon; so a particle does not turn back\\
 synapse (exciting or inhibiting) & holds an arriving particle until the nucleus fires\\
 nucleus & takes $+$ or $-$ once no synapse around it is empty (threshold rule below)\\
@@ -69,7 +69,7 @@ output & the truth value $\omega(+)$ or $\omega(-)$ when a particle arrives\\
 \begin{itemize}
 \item Handed to the generator: the bodies of four hidden neurons and one output neuron, the input markers, an empty margin, and the lower quarter for the output.
 \item Found by it: where the neurons sit and their types, the course and branches of the axons, the sign of each synapse, and the seven laws.
-\item Actions in three phases: place each neuron (row, column, type); grow the axons of $A$, $B$ and each neuron (start, grow to one of 8 neighbours, branch, finish) and choose each synapse's sign; set the laws. About 130 to 180 decisions per trial.
+\item Actions in three phases: place each neuron (row, column, type); grow the axons of $A$, $B$ and each neuron (start, grow to one of 8 neighbors, branch, finish) and choose each synapse's sign; set the laws. About 130 to 180 decisions per trial.
 \item Observation (469 inputs): the kind of decision, the place, the axon, the wiring so far, where the neurons are, the pixels around, types and laws. 34,955 weights.
 \item Two versions. \emph{Strict layers}: the inputs feed two neurons, these feed two more, these feed the output neuron. \emph{Relaxed}: hidden neurons may also feed each other, without cycles. In both, no input reaches the output neuron directly.
 \item Reward, once per trial and credited to every decision:
@@ -82,12 +82,12 @@ $\alpha$ scores connected neurons and $\delta$ counts the different functions th
 \begin{itemize}
 \item Handed to the generator: three fixed pixels (two inputs, one output), the physics, what it can see, and a score.
 \item Found by it: every other pixel, including input markers, and the seven laws. Neurons and axons exist only where the right pixels are painted next to each other.
-\item Actions: a pen. In each of 300 rounds it paints (one of 10 tokens, or keep) and then moves (8 neighbours, stay, or jump to a row and column); the seven laws come last. 607 decisions per trial, plus two per jump.
+\item Actions: a pen. In each of 300 rounds it paints (one of 10 tokens, or keep) and then moves (8 neighbors, stay, or jump to a row and column); the seven laws come last. 607 decisions per trial, plus two per jump.
 \item Observation (1,404 inputs): the $5\times5$ pixels around the pen and their signals, the places of nuclei, the way to the nearest waiting synapse, to one that could use the signal at hand, and to the output. 217,636 weights, with direct links from inputs to outputs.
 \item Reward after every decision: the change of a hand-made score, $r_k=S(s_{k+1})-S(s_k)$, so the rewards of a trial add up to the score of its grid:
 \[S=\underbrace{\textstyle\sum_c\varsigma(c)}_{\text{shape}}+0.5\,\mu+\underbrace{5\phi-d+a}_{\text{wiring}}+\underbrace{4.4\,k+D+F}_{\text{function}}+20\,j+\underbrace{4\,o+Q}_{\text{answer}}\]
 \item While the laws are still open, $S$ takes the best choice of them for the wiring so far, so the search over laws is partly done for the generator.
-\item Credit by generalised advantage estimation ($\gamma=0.99$, $\lambda=0.92$). Batches of 256 grids. Stop when 95\% are right five batches in a row; give up after 256,000 grids.
+\item Credit by generalized advantage estimation ($\gamma=0.99$, $\lambda=0.92$). Batches of 256 grids. Stop when 95\% are right five batches in a row; give up after 256,000 grids.
 \end{itemize}
 \todo{Question: explain the terms of $S$ in a table here, or in an appendix?}
 
@@ -96,7 +96,7 @@ $\alpha$ scores connected neurons and $\delta$ counts the different functions th
 \item Case study 2 only: same game, network and seeds; only the learning rule changes.
 \item GRPO with one score per grid, as published, and with one score per move; groups of 32 within a batch of 256.
 \item PPO with one score per grid, to separate the effect of the algorithm from that of credit per move.
-\item Two penalties for smoother beginnings: a KL penalty (weight $\beta$) towards a slowly following copy of the policy; a structural penalty (weight $\kappa$) for each pixel that differs from the last batch. $\beta,\kappa\in\{0.03,0.1\}$.
+\item Two penalties for smoother beginnings: a KL penalty (weight $\beta$) toward a slowly following copy of the policy; a structural penalty (weight $\kappa$) for each pixel that differs from the last batch. $\beta,\kappa\in\{0.03,0.1\}$.
 \end{itemize}
 
 \subsection{What Is Given and What Is Found}\label{sec:m-given}
@@ -136,10 +136,10 @@ Runs (seeds) & 20 per version & 4\\
 \item Chance baseline: trials of the untrained generator.
 \item Reliability and cost: share of seeds that succeed, with 95\% intervals; trials until success.
 \item Yield of a trained generator: the share of its draws that solve XOR, and how many of them differ.
-\item How finely tuned a solution is: every setting of the laws; each pixel erased; each possible neighbour added.
+\item How finely tuned a solution is: every setting of the laws; each pixel erased; each possible neighbor added.
 \item How the beginnings change over trials: the last 2,000 initial grids overlaid; changed pixels, structural similarity \citep{ssim}, movement of neurons, and drift between batches.
 \end{itemize}
-\todo{Question: the two cases stop by different rules, and 4 of 100 painted grids leave a particle behind, although the website's definition of the end rules that out. Harmonise, or state both?}
+\todo{Question: the two cases stop by different rules, and 4 of 100 painted grids leave a particle behind, although the website's definition of the end rules that out. Harmonize, or state both?}
 
 \subsection{What the Designer Supplies}\label{sec:m-cost}
 \begin{itemize}

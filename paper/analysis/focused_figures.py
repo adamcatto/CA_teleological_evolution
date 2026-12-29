@@ -103,7 +103,7 @@ def accounts(f, x, y, w, h):
 
 
 def grid_in(f, x, y, side, g):
-    """A 24 x 24 grid drawn in the paper's colours, placed in inches."""
+    """A 24 x 24 grid drawn in the paper's colors, placed in inches."""
     ax = panel(f, x, y, side, side)
     ax.axis('on')
     pdraw(ax, g)

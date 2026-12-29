@@ -51,7 +51,7 @@ Painting & 1 of 4 & \qCI & \qEp & \\
 
 \begin{figure}[!htbp]\centering
 \includegraphics[width=\linewidth]{painterlearn}
-\caption{\todo{Draft caption.} Case study 2, four seeds. Gray: complete neurons, as a share of six. Orange: progress towards XOR in three stages. Blue: grids that solve XOR, by their wiring.}\label{fig:learn-paint}
+\caption{\todo{Draft caption.} Case study 2, four seeds. Gray: complete neurons, as a share of six. Orange: progress toward XOR in three stages. Blue: grids that solve XOR, by their wiring.}\label{fig:learn-paint}
 \end{figure}
 
 \subsection{What the Generators Build}\label{sec:r-built}
@@ -111,11 +111,11 @@ One axon pixel added beside the tissue & \mPa{} of \mPaN{} (\mPaP)\\
 \item GRPO with one score per move learns more slowly than PPO and stops earlier. A likely but untested reason is its noisier baseline.
 \item Painting: three of four seeds stop one case short. In seed 42 a neuron computes XOR but the output listens to another one.
 \item Sixteen runs with four earlier versions of the painting reward failed; say what was changed each time.
-\item Smoother beginnings did not help: none of the 16 penalised runs reached success (Table~\ref{tab:penalty}). One came close and painted 93 XOR grids of 256,000.
+\item Smoother beginnings did not help: none of the 16 penalized runs reached success (Table~\ref{tab:penalty}). One came close and painted 93 XOR grids of 256,000.
 \end{itemize}
 
 \begin{table}[!htbp]\centering\small
-\caption{\todo{Draft caption.} Painting with four learning rules, seeds 40 to 43. Stage: progress towards XOR (of 3), mean over the last 20 batches; score: mean final score.}\label{tab:rules}
+\caption{\todo{Draft caption.} Painting with four learning rules, seeds 40 to 43. Stage: progress toward XOR (of 3), mean over the last 20 batches; score: mean final score.}\label{tab:rules}
 \begin{tabularx}{\linewidth}{@{}Lcccc@{}}
 \toprule
 Learning rule & Solve XOR & Three right cases & Stage & Score\\

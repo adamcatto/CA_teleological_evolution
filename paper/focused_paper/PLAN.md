@@ -41,7 +41,7 @@ Learning updates theta between universes; no universe is changed, copied or desc
 - Vanchurin, "The world as a neural network" (2020): to read and check.
 - Smolin, cosmological natural selection.
 - So the contribution is not "a universe might learn". Candidate wording: an explicit treatment of learning as
-  an answer to the fine-tuning argument, in a model where it can be formalised and measured. No systematic
+  an answer to the fine-tuning argument, in a model where it can be formalized and measured. No systematic
   search yet.
 
 ## Sections
