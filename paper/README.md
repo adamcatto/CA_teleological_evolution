@@ -23,7 +23,7 @@ the images of the README).
 `data/painter_variants.pkl.xz` holds the runs with GRPO and with penalties, reduced to curves (`bash analysis/painter_variants.sh`,
 28 runs of 40 to 90 minutes on one core each, then `analysis/painter_variants.py`, which also writes `numbers_variants.tex`).
 `data/smoothness.pkl.xz` compares the methods (`analysis/smoothness.py`, from the recordings of `plasticity/record.py`).
-`plasticity/versus.py` makes the videos of two runs side by side, and `analysis/site_grpo.py` the grids that the page of method 8 animates.
+`plasticity/versus.py` makes the videos of two to four runs side by side, and `analysis/site_grpo.py` the grids that the page of method 8 animates.
 The pages in `docs/method/` show three methods that this paper does not cover. `analysis/site_early.py` repeats a run of each
 (the commits of the evolved circuits and pixels, and `train.py` with and without rules) and writes `docs/method/early.js`.
 `analysis/site_formal.py` writes `docs/method/formal.js`, the data of the formal drawings: rule windows, mutations, what is fixed, and

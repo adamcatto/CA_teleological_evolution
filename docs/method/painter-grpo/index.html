@@ -222,9 +222,15 @@
 
 <section id="trials">
   <h2>The initial grids, trial after trial</h2>
-  <p>Two runs with the same seed side by side. Each frame is the beginning of another trial, before anything has moved. The small grid below marks in white the pixels that differ from the frame before. Between two frames the network has learned, so chance and learning act together here.</p>
-  <figure><video controls muted playsinline preload="none" width="1280" height="720" poster="../../plasticity/painter-grpo.jpg" src="../../plasticity/painter-grpo.mp4"></video><figcaption>PPO (method 7) and GRPO with one score per move, seed 41. PPO settles on a layout and solves XOR. GRPO keeps changing more pixels and stays at three right cases.</figcaption></figure>
-  <figure><video controls muted playsinline preload="none" width="1280" height="720" poster="../../plasticity/painter-smooth.jpg" src="../../plasticity/painter-smooth.mp4"></video><figcaption>PPO (method 7) and PPO with the structural penalty 0.03, seed 40. With the penalty the layout settles earlier and fewer pixels flicker.</figcaption></figure>
+  <p>Runs with the same seed side by side. Each frame is the beginning of another trial, before anything has moved. The small grid below marks in white the pixels that differ from the frame before. Between two frames the network has learned, so chance and learning act together here.</p>
+  <h3>The penalties compared</h3>
+  <figure><video controls muted playsinline preload="none" width="1280" height="720" poster="../../plasticity/painter-penalties.jpg" src="../../plasticity/painter-penalties.mp4"></video><figcaption>Four versions of the same run: no penalty, the KL penalty 0.1, and the structural penalty 0.03 and 0.1. All start from the same seed (40). The strong structural penalty nearly stops the flicker after about 50,000 grids, on a layout in which no case is right. With the light one the grids of this seed keep changing for as long as without a penalty, and the network arrives at the full wiring for XOR, though with one synapse that mostly gets no signal.</figcaption></figure>
+  <h3>The structural penalty 0.1 in detail</h3>
+  <figure><video controls muted playsinline preload="none" width="1280" height="720" poster="../../plasticity/painter-structure.jpg" src="../../plasticity/painter-structure.mp4"></video><figcaption>PPO without a penalty and with the structural penalty 0.1, seed 41. The penalized network soon repeats one layout and stays at two right cases. Without the penalty the network keeps rearranging neurons and axons and solves XOR.</figcaption></figure>
+  <h3>The structural penalty 0.03 in detail</h3>
+  <figure><video controls muted playsinline preload="none" width="1280" height="720" poster="../../plasticity/painter-smooth.jpg" src="../../plasticity/painter-smooth.mp4"></video><figcaption>PPO without a penalty and with the structural penalty 0.03, seed 40. This is the least smooth of the four runs with this penalty: early trials change as many pixels as without it (110 and 90 in the first 500 batches), and only at the end do fewer change (15 and 23). Seed 41 shows the effect of the light penalty better: 70 pixels early in place of 104.</figcaption></figure>
+  <h3>GRPO and PPO</h3>
+  <figure><video controls muted playsinline preload="none" width="1280" height="720" poster="../../plasticity/painter-grpo.jpg" src="../../plasticity/painter-grpo.mp4"></video><figcaption>PPO and GRPO with one score per move, seed 41. PPO settles on a layout and solves XOR. GRPO keeps changing more pixels and stays at three right cases.</figcaption></figure>
 </section>
 
 <section id="run">
