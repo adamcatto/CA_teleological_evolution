@@ -1,7 +1,7 @@
 """
 Figures of the focused paper (paper/focused_paper/). Figure drafts, to be revised with the text.
 
-  python paper/analysis/focused_figures.py            # focused_intro, focused_built, focused_process and, if recorded, focused_plasticity
+  python paper/analysis/focused_figures.py            # focused_intro, focused_background, focused_built, focused_process and, if recorded, focused_plasticity
   NUMBA_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 python paper/plasticity/record.py strict
                                                       # recording needed for the second one (a few minutes); with more
                                                       # threads the run differs from the one stored in paper/data/
@@ -432,8 +432,155 @@ def f_process():
     plt.close(f)
 
 
+def f_background():
+    """What the Background defines: a window and a law, a run, one decision, credit, and the clipped objective."""
+    solution = load('perceptron_example')['strict']['runs'][0]['solution']
+    laws = solution[1]
+    frames = [fr[0] for fr in compiled_frames(solution[0], laws, 480)]          # the case A = true, B = false
+    width, height = 6.6, 4.16
+    f = plt.figure(figsize=(width, height))
+
+    # (a) an axon pixel beside a particle, in the run itself
+    t, (r, c) = next((t, (r, c)) for t, x in enumerate(frames) if t > 8 for r, c in np.argwhere(x == P.AXON)
+                     if 5 <= r <= 17 and 5 <= c <= 18 and (x[r - 1:r + 2, c - 1:c + 2] == P.EXCITED).any())
+    ax = panel(f, 0.02, 0.02, 2.5, 1.95)
+    title(ax, '(a) A window and a law')
+    x = frames[t]
+    cell = 0.13
+    left, top = 0.02, 0.42
+    for i in range(9):
+        for j in range(9):
+            ax.add_patch(Rectangle((left + j * cell, top + i * cell), cell, cell, fc=PCOL[x[r - 4 + i, c - 4 + j]], ec='white', lw=0.5))
+    ax.add_patch(Rectangle((left + 3 * cell, top + 3 * cell), 3 * cell, 3 * cell, fill=False, ec=ORG, lw=1.4))
+    say(ax, left + 4.5 * cell, top - 0.09, r'part of the grid $x_t$', color=SOFT, size=6.5)
+    big, wx, wy = 0.17, 1.42, top + 4.5 * cell - 1.5 * 0.17
+    for i in range(3):
+        for j in range(3):
+            ax.add_patch(Rectangle((wx + j * big, wy + i * big), big, big, fc=PCOL[x[r - 1 + i, c - 1 + j]], ec='white', lw=0.7))
+    ax.add_patch(Rectangle((wx, wy), 3 * big, 3 * big, fill=False, ec=ORG, lw=1.4))
+    for v in (0, 1):
+        ax.plot([left + 6 * cell, wx], [top + (3 + 3 * v) * cell, wy + 3 * v * big], color=ORG, lw=0.6, ls=(0, (2, 2)))
+    say(ax, wx + 1.5 * big, wy - 0.1, r'$W_c(x_t)$', size=7)
+    arrow(ax, (wx + 3 * big + 0.05, wy + 1.5 * big), (wx + 3 * big + 0.33, wy + 1.5 * big))
+    say(ax, wx + 3 * big + 0.18, wy + 1.5 * big - 0.12, r'$\Phi_\ell$', size=8)
+    after = frames[t + 1][r, c]
+    ax.add_patch(Rectangle((wx + 3 * big + 0.38, wy + big), big, big, fc=PCOL[after], ec=ORG, lw=1.4))
+    say(ax, wx + 3 * big + 0.38 + big / 2, wy + 2 * big + 0.12, r'$x_{t+1}(c)$', size=7)
+    say(ax, 1.25, top + 9 * cell + 0.17, 'an axon pixel takes the particle beside it', color=SOFT, size=6.5)
+    assert after == P.EXCITED == P.next_state(x[r - 1:r + 2, c - 1:c + 2].copy().reshape(-1), laws)
+
+    # (b) a run
+    end = len(frames) - 1
+    side, gap, x0 = 0.92, 0.09, 2.62
+    title(panel(f, x0, 0.02, 3.9, 0.2), '(b) A run: the laws act on every pixel at once')
+    out = np.argwhere(np.array(solution[0]) == P.OUT)[0]
+    for k, m in enumerate((0, end // 3, 2 * end // 3, end)):
+        at = x0 + k * (side + gap)
+        a = grid_in(f, at, 0.52, side, frames[m])
+        for spine in a.spines.values():
+            spine.set_visible(True)
+            spine.set_color('#cccccc')
+        name = (r'$x_0=g$', rf'$x_{{{m}}}$', rf'$x_{{{m}}}$', r'$x_{\rm end}$' + f' (t = {m})')[k]
+        f.text((at + side / 2) / width, 1 - 0.42 / height, name, ha='center', va='center', fontsize=7, color=INK)
+        if k in (0, 3):
+            a.add_patch(Circle((out[1], out[0]), 1.9, fill=False, ec=ORG, lw=1.2))
+    ax = panel(f, x0, 1.46, 3.96, 0.5)
+    say(ax, 1.98, 0.1, 'the initial state and the laws fix all that follows; the output pixel (circle) ends as A xor B', color=SOFT, size=6.5)
+    x = 0.3
+    for name, token in (('excited particle', P.EXCITED), ('quiet particle', P.QUIET), ('axon', P.AXON), ('neuron body', P.BODY), ('true', P.TRUE)):
+        ax.add_patch(Rectangle((x, 0.24), 0.1, 0.1, fc=PCOL[token], ec='#999999', lw=0.4))
+        ax.text(x + 0.14, 0.295, name, ha='left', va='center', fontsize=6, color=INK)
+        x += 0.27 + 0.043 * len(name)
+
+    # (c) one decision of the painter, from a recorded trial
+    states, _ = painted_grids(recorded_trials()['painter'])
+    k = next(k for k in range(150, len(states) - 1) if (states[k][0] != states[k + 1][0]).sum() == 1)
+    y0 = 2.04
+    ax = panel(f, 0.02, y0, 3.5, 2.1)
+    title(ax, '(c) One decision of a generator')
+    side, gy = 0.95, 0.42
+    spot = np.argwhere(states[k][0] != states[k + 1][0])[0]
+    for at, (g, _), name in ((0.0, states[k], r'state $s_k$'), (2.5, states[k + 1], r'next state $s_{k+1}$')):
+        a = grid_in(f, 0.02 + at, y0 + gy, side, g)
+        for (row, col), color in zip(INPUTS, (BLUE, BLUE)):
+            a.add_patch(Rectangle((col - .5, row - .5), 1, 1, fc=color, ec='w', lw=.3))
+        a.add_patch(Rectangle((spot[1] - 1.3, spot[0] - 1.3), 2.6, 2.6, fill=False, ec=ORG, lw=1.2))
+        for spine in a.spines.values():
+            spine.set_visible(True)
+            spine.set_color('#cccccc')
+        say(ax, at + side / 2, gy - 0.09, name, size=7)
+    mid = gy + side / 2
+    box(ax, 1.2, gy + 0.06, 1.0, side - 0.12, BLUEFILL, BLUE, 1.1)
+    say(ax, 1.7, gy + 0.18, r'policy $\pi_\theta(a\mid s_k)$', size=6.8)
+    bars = [0.08, 0.14, 0.05, 0.38, 0.1, 0.2, 0.05]                              # schematic
+    for n, v in enumerate(bars):
+        ax.add_patch(Rectangle((1.33 + 0.108 * n, gy + 0.68 - v), 0.075, v, fc=ORG if n == 3 else '#9ab8e8', ec='none'))
+    say(ax, 1.7, gy + 0.77, r'draws action $a_k$', size=6.2, color=SOFT)
+    arrow(ax, (side + 0.04, mid), (1.17, mid))
+    arrow(ax, (2.23, mid), (2.47, mid))
+    low = gy + side + 0.24
+    say(ax, 2.5 + side / 2, low, r'reward $r_k$', size=7, color=ORG, fontweight='bold')
+    arrow(ax, (2.5 + side / 2, gy + side + 0.03), (2.5 + side / 2, low - 0.07), color=ORG)
+    ax.plot([2.5 + side / 2 - 0.3, 1.7], [low, low], color=BLUE, lw=1.1)
+    arrow(ax, (1.7, low), (1.7, gy + side - 0.03), color=BLUE)
+    say(ax, 1.62, low + 0.16, 'after a batch of trials, the rewards change the weights θ', size=6.5, color=BLUE, ha='center')
+
+    # (d) credit, with a value estimate of zero
+    n = 20
+    for row, (rewards, fade, name) in enumerate((({n: 1.0}, 1.0, 'one reward, at the end'),
+                                                 ({5: 0.5, 11: -0.4, 16: 0.9}, 0.99 * 0.92, 'rewards along the way'))):
+        given = np.zeros(n + 1)
+        for at, v in rewards.items():
+            given[at] = v
+        credit = np.zeros(n + 2)
+        for i in range(n, 0, -1):
+            credit[i] = given[i] + fade * credit[i + 1]
+        a = f.add_axes([3.86 / width, 1 - (y0 + 0.42 + 0.72 * row + 0.5) / height, 1.17 / width, 0.5 / height])
+        a.bar(np.arange(1, n + 1), credit[1:n + 1], width=0.72, color='#9ab8e8')
+        at = np.array(sorted(rewards))
+        a.vlines(at, 0, given[at], color=ORG, lw=1.6)
+        a.plot(at, given[at], 'o', color=ORG, ms=3)
+        a.axhline(0, color='#999999', lw=0.5)
+        a.set_xlim(0.2, n + 0.9)
+        a.set_ylim(-0.55, 1.25)
+        a.set_xticks([])
+        a.set_yticks([])
+        for spine in a.spines.values():
+            spine.set_visible(False)
+        a.set_title(name, fontsize=6.5, color=SOFT, pad=2, fontweight='normal', loc='left')
+    ax = panel(f, 3.82, y0, 1.35, 2.1)
+    title(ax, '(d) Credit')
+    say(ax, 0.62, 1.77, r'decision $k$', size=6.5, color=SOFT)
+    for px, color, name in ((0.02, ORG, r'reward $r_k$'), (0.62, '#9ab8e8', r'credit $\hat A_k$')):
+        ax.add_patch(Rectangle((px, 1.92), 0.09, 0.09, fc=color, ec='none'))
+        say(ax, px + 0.13, 1.97, name, size=6.3, ha='left')
+
+    # (e) the clipped objective
+    title(panel(f, 5.3, y0, 1.3, 0.2), '(e) The PPO limit')
+    a = f.add_axes([5.42 / width, 1 - (y0 + 1.6) / height, 1.13 / width, 1.18 / height])
+    q = np.linspace(0.5, 1.5, 201)
+    for gain, color in ((1, BLUE), (-1, ORG)):
+        a.plot(q, np.minimum(q * gain, np.clip(q, 0.8, 1.2) * gain), color=color, lw=1.8)
+    for v in (0.8, 1.2):
+        a.axvline(v, color='#bbbbbb', lw=0.6, ls=(0, (2, 2)))
+    a.text(0.52, 1.3, r'$\hat A_k>0$', fontsize=6.8, color=INK, va='center')
+    a.text(0.52, -1.25, r'$\hat A_k<0$', fontsize=6.8, color=INK, va='center')
+    a.set_xticks([0.8, 1, 1.2], ['0.8', '1', '1.2'])
+    a.set_yticks([])
+    a.set_ylim(-1.65, 1.65)
+    a.set_xlim(0.5, 1.5)
+    a.tick_params(labelsize=6, length=2, pad=1.5)
+    a.set_xlabel(r'probability ratio $q_k$', fontsize=6.5, labelpad=2)
+    a.set_ylabel('objective', fontsize=6.5, labelpad=2)
+    f.savefig(O + 'focused_background.pdf')
+    preview(f, 'focused_background')
+    plt.close(f)
+    print('focused_background: window at time step', t, 'place', (int(r), int(c)), 'run ends at', end, 'painter move', k)
+
+
 if __name__ == '__main__':
     f_intro()
+    f_background()
     f_built()
     f_process()
     if all(os.path.exists(os.path.join(RECORDED, n + '.npz')) for n, _, _ in RUNS):

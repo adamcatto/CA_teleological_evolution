@@ -1,5 +1,5 @@
 \section{Background}\label{sec:background}
-% Sections 2.1 and 2.2 are prose approved by Adam (2026-12-28). The rest: talking points, to become prose only after review.
+% Sections 2.1 and 2.2: prose approved by Adam. Sections 2.3 to 2.5: prose by Claude, put in at Adam's request (2026-12-28), not yet reviewed.
 % Earlier note for this section: only the prior work the argument depends on.
 
 \subsection{Fine-Tuning and Its Explanations}\label{sec:bg-tuning}
@@ -17,33 +17,44 @@ Twentieth-century accounts removed the difficulty by placing the end in a histor
 We use teleology in this last sense. A learned beginning is the way it is because earlier beginnings that resembled it came closer to the end, and the generator was changed to favor their like. Learning thus supplies a history of selection without reproduction or descent. What is retained is not a universe but a disposition of the generator to make certain choices. This also shows where the end is located. It is not in the universe, whose laws are local and refer to no goal, and it did not originate in the generator. It is in the reward, which was implemented by the designer of the learning algorithm. By Kant's comparison our universes are watches: their parts make sense only through the whole, but do not produce one another. Their teleology is real but borrowed.
 
 \subsection{Laws That Change and Universes That Compute}\label{sec:bg-related}
-% No systematic literature search yet. Still to read: Vanchurin, The world as a neural network (2020).
-\begin{itemize}
-\item Laws that vary or are learned: cosmological natural selection \citep{smolin}; the autodidactic universe \citep{autodidactic}. Our difference: a stated end, and a learner outside the universe.
-\item Artificial cosmogenesis \citep{vidal13}: simulating other possible universes, as artificial life studies other possible forms of life, to ask how rare complex ones are. Our model is a toy case in which that rarity can be measured, relative to a generator.
-\item Computation in cellular automata: self-reproduction \citep{vonneumann}; universality \citep{cook}; rules evolved for a given computation \citep{mch}; wires and gates \citep{dewdney}.
-\item Neural cellular automata: learned local rules that grow a target pattern \citep{nca}; learned logic-gate rules \citep{miotti}.
-\item Learning to construct: reinforcement learning that builds a game level tile by tile \citep{pcgrl}; search for simulations that match a described target \citep{asal}.
-\item Where we sit: initial state and laws are learned together, for an end defined only on what the run produces.
-\end{itemize}
+% No systematic literature search yet.
+Several proposals treat the laws of nature as the outcome of a process. In cosmological natural selection, constants change slightly from a parent universe to its offspring, and universes that make more black holes leave more offspring \citep{smolin}. In the autodidactic universe, the laws are learned by exploring a landscape of possible laws, and solutions of the physical theory correspond to runs of a neural network \citep{autodidactic}. \textcite{vanchurin} goes further and proposes that the universe is, at its most fundamental level, a neural network. In these proposals the process belongs to the universe itself or to its lineage, and no end is stated for it. In ours, the learner stands outside the universe and is given an end. In method, our study is an example of what \textcite{vidal13} calls artificial cosmogenesis: simulating other possible universes, as artificial life simulates other possible forms of life, to ask how rare complex ones are and whether they would arise again. Our model is a toy case in which such rarity can be measured, relative to a generator.
+
+That simple local laws can support rich behavior has been known since von Neumann's self-reproducing automaton \citep{vonneumann}. Even an elementary automaton in one dimension, Rule 110, can carry out any computation \citep{cook}, and Wireworld builds wires and logic gates from four kinds of cell \citep{dewdney}. There, people devised the rules and the patterns that compute. \textcite{mch} instead evolved rules for a given computation with a genetic algorithm. In neural cellular automata the local rule is a neural network, trained by gradient descent to grow a target pattern from a single cell \citep{nca}, and with differentiable logic gates in its place the learned rule becomes discrete \citep{miotti}. In this line of work the rule is evolved or learned, while the initial state is given or drawn at random.
+
+A third line of work learns to construct. \textcite{pcgrl} treat the design of a game level as a sequence of decisions and train an agent by reinforcement learning to make them, with the quality of the level as its reward. Our second case study has the same form, but what it builds is a dynamical system together with its laws. \textcite{asal} use foundation models to search for artificial-life simulations, including ones that produce a target phenomenon described in words. We combine these threads. The initial state and the laws are learned together, by a generator that builds them one decision at a time, for an end that concerns what the finished universe does when it runs. \todo{To check before submission: a systematic search for earlier work that learns initial state and laws together.}
 
 \subsection{Cellular Automata}\label{sec:bg-ca}
-\begin{itemize}
-\item A grid assigns a token of a finite vocabulary $\Sigma$ to every place of $\Lambda=\{0,\dots,n-1\}^2$: $g\colon\Lambda\to\Sigma$.
-\item A pixel sees only its window, the $3\times3$ piece of the grid around it: $W_c(g)=(g(c+\delta))_{\delta\in\{-1,0,1\}^2}$.
-\item Laws fix one synchronous time step, $x_{t+1}(c)=\Phi_\ell(W_c(x_t))$ for all places $c$, starting from $x_0=g$.
-\item The run is deterministic and ends when nothing changes.
-\item A \emph{universe} is $u=(g,\ell)$ in a fixed local physics $\Phi$; an \emph{end} is the set $E$ of universes whose final states have the wanted property.
-\end{itemize}
+A cellular automaton is a grid of pixels that are all updated at the same time, by the same local rule. Let $\Lambda=\{0,\dots,n-1\}^2$ be the places of the grid and $\Sigma$ a finite vocabulary of tokens, the things a pixel can hold (written $V$ in the introduction). A state $x\colon\Lambda\to\Sigma$ puts one token at every place. A pixel at place $c$ is affected only by its window, the $3\times3$ piece of the grid around it (Figure~\ref{fig:background}a):
+\[W_c(x)=\big(x(c+\delta)\big)_{\delta\in\{-1,0,1\}^2}.\]
+The laws $\ell$ select an update function $\Phi_\ell\colon\Sigma^{3\times3}\to\Sigma$. Starting from an initial state $x_0=g$, each time step applies it everywhere at once:
+\[x_{t+1}(c)=\Phi_\ell\big(W_c(x_t)\big)\quad\text{for all places } c.\]
+Pixels at the edge of the grid have no complete window and do not change. Because a pixel sees only its neighbors, an influence travels at most one pixel per time step, and whatever the inputs contribute to a distant output has to be carried there. Nothing in a run is random, so the initial state and the laws determine all that follows. A run ends when nothing changes any more, and we write $x_{\rm end}$ for its last state (Figure~\ref{fig:background}b).
+
+We call the pair $u=(g,\ell)$ a universe, since it fixes a complete history. The form of $\Phi$, which we call the physics, is the same for all universes, whereas $g$ and $\ell$ differ from one to the next. An end is a set $E$ of universes, those whose last states have a wanted property. If a generator draws universes from a distribution $\pi$, the chance that it reaches the end is
+\[p_\pi(E)=\Pr_{u\sim\pi}\,[\,u\in E\,].\]
+This is the quantity on which Section~\ref{sec:bg-tuning} rests: an end requires fine-tuning relative to $\pi$ when $p_\pi(E)$ is small, and learning is a way of making it large.
+
+\begin{figure}[!htbp]\centering
+\includegraphics[width=\linewidth]{focused_background}
+\caption{\todo{Draft caption.} Cellular automata and reinforcement learning, as used here. (a) The next token of a pixel depends only on the $3\times3$ window around it. (b) A learned universe with $A$ true and $B$ false, at four time steps. (c) One decision in a trial of the painting case: the policy draws an action, which changes one pixel (orange square). The bars are schematic. (d) How rewards are credited to the decisions before them, for made-up rewards and a value estimate of zero. Top: one reward at the end, with $\gamma=\lambda=1$. Bottom: rewards along the way, with $\gamma=0.99$ and $\lambda=0.92$. (e) What one decision contributes to the PPO objective. The gain is cut off once the new policy has moved 20\% in the favored direction.}\label{fig:background}
+\end{figure}
 
 \subsection{Reinforcement Learning}\label{sec:bg-rl}
-\begin{itemize}
-\item Markov decision process: states $s$, actions $a$, a mapping $T_a\colon s\mapsto s'$ for each action (deterministic here) and rewards $r_k$; all chance is in the choice of $a$.
-\item A policy $\pi_\theta(a\mid s)$ is trained to maximise the expected return $J(\theta)=\mathbb E_{\pi_\theta}\big[\sum_k\gamma^k r_k\big]$.
-\item Policy gradients \citep{reinforce}; credit by generalised advantage estimation \citep{gae}:
-\[\Delta_k=r_k+\gamma V(s_{k+1})-V(s_k),\qquad \hat A_k=\sum_{i\ge0}(\gamma\lambda)^i\,\Delta_{k+i}.\]
-\item PPO \citep{ppo}, with $q_k=\pi_\theta(a_k\mid s_k)/\pi_{\rm old}(a_k\mid s_k)$, entropy $\mathcal H_k$ and return $R_k$:
+Reinforcement learning improves a sequence of decisions using only a measure of how well they turned out. We count decisions with $k$, to keep them apart from the time steps $t$ inside a universe. In our setting the state $s_k$ is an unfinished universe together with what the generator can see of its own progress, and an action $a_k$ adds something to it, such as a neuron, a pixel or a law. The action leads to the next state $s_{k+1}=T_{a_k}(s_k)$ and yields a reward $r_k$ (Figure~\ref{fig:background}c). The mapping $T$ is deterministic, so all chance within a trial lies in the choice of actions. These are drawn from a policy $\pi_\theta(a\mid s)$, a probability distribution computed by a neural network with weights $\theta$. Drawing actions until the universe is complete yields one beginning, so a policy is a generator in the sense of Section~\ref{sec:bg-tuning}. Learning changes $\theta$ to increase the expected return
+\[J(\theta)=\mathbb E_{\pi_\theta}\Big[\sum_k\gamma^k r_k\Big],\]
+where the discount $\gamma\le1$ lowers the weight of later rewards.
+
+Policy gradient methods estimate how $J$ changes with the weights from sampled trials alone \citep{reinforce}:
+\[\nabla_\theta J\approx\operatorname{mean}\Big[\sum_k\hat A_k\,\nabla_\theta\log\pi_\theta(a_k\mid s_k)\Big].\]
+Decisions with a positive advantage $\hat A_k$, which turned out better than expected, become more likely, and the others less likely. The expectation comes from a second output of the network, the value $V_\theta(s)$, which estimates the return still to come. Generalized advantage estimation \citep{gae} combines the two:
+\[\Delta_k=r_k+\gamma V_\theta(s_{k+1})-V_\theta(s_k),\qquad\hat A_k=\sum_{i\ge0}(\gamma\lambda)^i\,\Delta_{k+i}.\]
+The parameter $\lambda\in[0,1]$ sets how far back a reward is credited. When a trial has a single reward $R$ at its end and $\gamma=\lambda=1$, the sum reduces to $\hat A_k=R-V_\theta(s_k)$, and every decision is credited with the whole outcome (Figure~\ref{fig:background}d).
+
+Proximal policy optimization \citep{ppo} uses each batch of trials for several updates, and limits how far these can move the policy. Let $q_k=\pi_\theta(a_k\mid s_k)/\pi_{\rm old}(a_k\mid s_k)$ compare the new policy with the one that drew the trials. PPO minimizes
 \[\mathcal L(\theta)=\operatorname{mean}_k\Big[-\min\big(q_k\hat A_k,\ \operatorname{clip}(q_k,0.8,1.2)\,\hat A_k\big)-c_H\mathcal H_k+\tfrac{c_V}{2}\big(V_\theta(s_k)-R_k\big)^2\Big].\]
-\item GRPO \citep{grpo}: no value network; a trial $i$ is compared with the others of its group $G$, $\hat A_i=(R_i-\operatorname{mean}_G R)/\operatorname{std}_G R$.
-\item Credit assignment, how one outcome is divided among many decisions, is where the two case studies and the GRPO test differ.
-\end{itemize}
+The first term removes the incentive to change the probability of an action by more than 20\% in the direction its advantage favors (Figure~\ref{fig:background}e). The entropy $\mathcal H_k$ of the policy, with weight $c_H$, keeps it exploring, and the last term, with weight $c_V$, fits the value to the observed return $R_k$. Group relative policy optimization \citep{grpo} does without a value. It compares a trial $i$ with the others in its group $G$,
+\[\hat A_i=\frac{R_i-\operatorname{mean}_G R}{\operatorname{std}_G R},\]
+and gives all decisions of the trial this same credit.
+
+How one outcome is divided among many decisions is known as the credit assignment problem. It is where our two case studies differ most: the first gives one reward at the end of a trial, the second a reward after every decision.
