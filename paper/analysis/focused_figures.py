@@ -433,7 +433,7 @@ def f_process():
 
 
 def f_background():
-    """What the Background defines: a window and a law, a run, one decision, credit, and the clipped objective."""
+    """What the Background defines: a window and a law, a run, one decision, credit, PPO's clipped objective and GRPO's group."""
     solution = load('perceptron_example')['strict']['runs'][0]['solution']
     laws = solution[1]
     frames = [fr[0] for fr in compiled_frames(solution[0], laws, 480)]          # the case A = true, B = false
@@ -496,11 +496,11 @@ def f_background():
     states, _ = painted_grids(recorded_trials()['painter'])
     k = next(k for k in range(150, len(states) - 1) if (states[k][0] != states[k + 1][0]).sum() == 1)
     y0 = 2.04
-    ax = panel(f, 0.02, y0, 3.5, 2.1)
+    ax = panel(f, 0.02, y0, 2.95, 2.1)
     title(ax, '(c) One decision of a generator')
-    side, gy = 0.95, 0.42
+    side, gy, last = 0.82, 0.46, 2.04
     spot = np.argwhere(states[k][0] != states[k + 1][0])[0]
-    for at, (g, _), name in ((0.0, states[k], r'state $s_k$'), (2.5, states[k + 1], r'next state $s_{k+1}$')):
+    for at, (g, _), name in ((0.0, states[k], r'state $s_k$'), (last, states[k + 1], r'next state $s_{k+1}$')):
         a = grid_in(f, 0.02 + at, y0 + gy, side, g)
         for (row, col), color in zip(INPUTS, (BLUE, BLUE)):
             a.add_patch(Rectangle((col - .5, row - .5), 1, 1, fc=color, ec='w', lw=.3))
@@ -510,20 +510,20 @@ def f_background():
             spine.set_color('#cccccc')
         say(ax, at + side / 2, gy - 0.09, name, size=7)
     mid = gy + side / 2
-    box(ax, 1.2, gy + 0.06, 1.0, side - 0.12, BLUEFILL, BLUE, 1.1)
-    say(ax, 1.7, gy + 0.18, r'policy $\pi_\theta(a\mid s_k)$', size=6.8)
+    box(ax, 0.98, gy - 0.02, 0.9, side + 0.04, BLUEFILL, BLUE, 1.1)
+    say(ax, 1.43, gy + 0.1, r'policy $\pi_\theta(a\mid s_k)$', size=6.6)
     bars = [0.08, 0.14, 0.05, 0.38, 0.1, 0.2, 0.05]                              # schematic
     for n, v in enumerate(bars):
-        ax.add_patch(Rectangle((1.33 + 0.108 * n, gy + 0.68 - v), 0.075, v, fc=ORG if n == 3 else '#9ab8e8', ec='none'))
-    say(ax, 1.7, gy + 0.77, r'draws action $a_k$', size=6.2, color=SOFT)
-    arrow(ax, (side + 0.04, mid), (1.17, mid))
-    arrow(ax, (2.23, mid), (2.47, mid))
+        ax.add_patch(Rectangle((1.09 + 0.1 * n, gy + 0.63 - v), 0.07, v, fc=ORG if n == 3 else '#9ab8e8', ec='none'))
+    say(ax, 1.43, gy + 0.72, r'draws action $a_k$', size=6.2, color=SOFT)
+    arrow(ax, (side + 0.02, mid), (0.97, mid))
+    arrow(ax, (1.89, mid), (last - 0.01, mid))
     low = gy + side + 0.24
-    say(ax, 2.5 + side / 2, low, r'reward $r_k$', size=7, color=ORG, fontweight='bold')
-    arrow(ax, (2.5 + side / 2, gy + side + 0.03), (2.5 + side / 2, low - 0.07), color=ORG)
-    ax.plot([2.5 + side / 2 - 0.3, 1.7], [low, low], color=BLUE, lw=1.1)
-    arrow(ax, (1.7, low), (1.7, gy + side - 0.03), color=BLUE)
-    say(ax, 1.62, low + 0.16, 'after a batch of trials, the rewards change the weights θ', size=6.5, color=BLUE, ha='center')
+    say(ax, last + side / 2, low, r'reward $r_k$', size=7, color=ORG, fontweight='bold')
+    arrow(ax, (last + side / 2, gy + side + 0.03), (last + side / 2, low - 0.07), color=ORG)
+    ax.plot([last + side / 2 - 0.3, 1.43], [low, low], color=BLUE, lw=1.1)
+    arrow(ax, (1.43, low), (1.43, gy + side + 0.04), color=BLUE)
+    say(ax, 1.42, low + 0.18, 'after a batch of trials, the rewards change the weights θ', size=6.5, color=BLUE, ha='center')
 
     # (d) credit, with a value estimate of zero
     n = 20
@@ -535,7 +535,7 @@ def f_background():
         credit = np.zeros(n + 2)
         for i in range(n, 0, -1):
             credit[i] = given[i] + fade * credit[i + 1]
-        a = f.add_axes([3.86 / width, 1 - (y0 + 0.42 + 0.72 * row + 0.5) / height, 1.17 / width, 0.5 / height])
+        a = f.add_axes([3.16 / width, 1 - (y0 + 0.42 + 0.72 * row + 0.5) / height, 1.0 / width, 0.5 / height])
         a.bar(np.arange(1, n + 1), credit[1:n + 1], width=0.72, color='#9ab8e8')
         at = np.array(sorted(rewards))
         a.vlines(at, 0, given[at], color=ORG, lw=1.6)
@@ -548,16 +548,16 @@ def f_background():
         for spine in a.spines.values():
             spine.set_visible(False)
         a.set_title(name, fontsize=6.5, color=SOFT, pad=2, fontweight='normal', loc='left')
-    ax = panel(f, 3.82, y0, 1.35, 2.1)
+    ax = panel(f, 3.13, y0, 1.15, 2.1)
     title(ax, '(d) Credit')
-    say(ax, 0.62, 1.77, r'decision $k$', size=6.5, color=SOFT)
-    for px, color, name in ((0.02, ORG, r'reward $r_k$'), (0.62, '#9ab8e8', r'credit $\hat A_k$')):
+    say(ax, 0.53, 1.77, r'decision $k$', size=6.5, color=SOFT)
+    for px, color, name in ((0.02, ORG, r'reward $r_k$'), (0.58, '#9ab8e8', r'credit $\hat A_k$')):
         ax.add_patch(Rectangle((px, 1.92), 0.09, 0.09, fc=color, ec='none'))
         say(ax, px + 0.13, 1.97, name, size=6.3, ha='left')
 
     # (e) the clipped objective
-    title(panel(f, 5.3, y0, 1.3, 0.2), '(e) The PPO limit')
-    a = f.add_axes([5.42 / width, 1 - (y0 + 1.6) / height, 1.13 / width, 1.18 / height])
+    title(panel(f, 4.32, y0, 1.1, 0.2), '(e) PPO')
+    a = f.add_axes([4.44 / width, 1 - (y0 + 1.6) / height, 0.92 / width, 1.18 / height])
     q = np.linspace(0.5, 1.5, 201)
     for gain, color in ((1, BLUE), (-1, ORG)):
         a.plot(q, np.minimum(q * gain, np.clip(q, 0.8, 1.2) * gain), color=color, lw=1.8)
@@ -572,6 +572,24 @@ def f_background():
     a.tick_params(labelsize=6, length=2, pad=1.5)
     a.set_xlabel(r'probability ratio $q_k$', fontsize=6.5, labelpad=2)
     a.set_ylabel('objective', fontsize=6.5, labelpad=2)
+
+    # (f) GRPO: made-up returns of the trials of one group, against their mean
+    title(panel(f, 5.52, y0, 1.1, 0.2), '(f) GRPO')
+    a = f.add_axes([5.64 / width, 1 - (y0 + 1.6) / height, 0.94 / width, 1.18 / height])
+    returns = np.array([0.2, 0.4, 0.85, 0.55, 0.3, 0.7])
+    mean = returns.mean()
+    a.bar(np.arange(6), returns - mean, bottom=mean, width=0.5, color=[BLUE if v > mean else ORG for v in returns])
+    a.axhline(mean, color=INK, lw=0.9)
+    a.text(-0.4, 0.98, r'$\hat A_i>0$', fontsize=6.8, color=INK, va='center')
+    a.text(-0.4, 0.06, r'$\hat A_i<0$', fontsize=6.8, color=INK, va='center')
+    a.set_xlim(-0.5, 5.5)
+    a.set_ylim(0, 1.05)
+    a.set_xticks([])
+    a.set_yticks([])
+    a.text(-0.35, mean + 0.02, 'mean', fontsize=6, color=SOFT, ha='left', va='bottom')
+    a.tick_params(labelsize=6, length=2, pad=1.5)
+    a.set_ylabel(r'return $R_i$', fontsize=6.5, labelpad=2)
+    a.set_xlabel('trials that began alike', fontsize=6.5, labelpad=4)
     f.savefig(O + 'focused_background.pdf')
     preview(f, 'focused_background')
     plt.close(f)
