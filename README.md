@@ -445,6 +445,11 @@ no longer in the code; the links lead to the commits that hold them.
   branches, and those that lead nowhere are removed; no direct link from an input to the output neuron; the input
   places; output in the lower quarter. With strict layers, also which layer may connect to which.
 
+**Other goals and fewer hints** (strict layers). With only the truth table changed, the same learner reached all ten goals that
+depend on both inputs. With one or both hints in the reward taken out (neurons are connected, neurons tell different things),
+none of nine runs solved XOR in 200,000 episodes. Details are on the
+[page](https://adamcatto.github.io/CA_teleological_evolution/method/perceptron/#handover).
+
 ### 7. RL that paints every pixel
 
 - **Actor.** One network: 1,404 on/off inputs, one hidden layer of 64 units plus direct links from inputs to outputs,
@@ -509,10 +514,11 @@ Changed pixels are out of 576, for two successive grids of the same batch. SSIM 
 neurons and axons: 1 for equal grids, about 0 for unrelated ones. Early means the first 500 batches. The page has the other
 measures, the learning curves and a comparison of all methods.
 
-[![Initial grids of two runs side by side, PPO and PPO with the structural penalty](docs/plasticity/painter-smooth.jpg)](docs/plasticity/painter-smooth.mp4)
+[![Initial grids of four runs side by side: no penalty, KL penalty, light and strong structural penalty](docs/plasticity/painter-penalties.jpg)](docs/plasticity/painter-penalties.mp4)
 
-Seed 40, PPO on the left, with the structural penalty 0.03 on the right (click for the video).
-[A second video](docs/plasticity/painter-grpo.mp4) puts PPO and GRPO side by side.
+Seed 40 without a penalty, with the KL penalty 0.1, and with the structural penalty 0.03 and 0.1 (click for the video). More
+videos: [structural penalty 0.1](docs/plasticity/painter-structure.mp4), [structural penalty 0.03](docs/plasticity/painter-smooth.mp4),
+[PPO and GRPO](docs/plasticity/painter-grpo.mp4).
 
 ## Neural/synaptic plasticity
 

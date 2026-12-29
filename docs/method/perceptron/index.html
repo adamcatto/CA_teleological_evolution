@@ -19,7 +19,7 @@
 </header>
 
 <nav class="toc" aria-label="Contents">
-  <div><h2>On this page</h2><ol><li><a href="#glance">At a glance</a></li><li><a href="#watch">Two solutions at work</a></li><li><a href="#why">The idea</a></li><li><a href="#works">State and laws</a></li><li><a href="#actions">Actions, as mappings</a></li><li><a href="#reward">The reward</a></li><li><a href="#network">The network</a></li><li><a href="#learning">The learning rule</a></li><li><a href="#fixed">What is hardcoded</a></li><li><a href="#results">Results</a></li><li><a href="#tuning">Tight laws, loose beginnings</a></li><li><a href="#trials">The initial grids, trial after trial</a></li><li><a href="#run">Run it</a></li></ol></div>
+  <div><h2>On this page</h2><ol><li><a href="#glance">At a glance</a></li><li><a href="#watch">Two solutions at work</a></li><li><a href="#why">The idea</a></li><li><a href="#works">State and laws</a></li><li><a href="#actions">Actions, as mappings</a></li><li><a href="#reward">The reward</a></li><li><a href="#network">The network</a></li><li><a href="#learning">The learning rule</a></li><li><a href="#fixed">What is hardcoded</a></li><li><a href="#results">Results</a></li><li><a href="#tuning">Tight laws, loose beginnings</a></li><li><a href="#handover">What the learner works out itself</a></li><li><a href="#trials">The initial grids, trial after trial</a></li><li><a href="#run">Run it</a></li></ol></div>
   <div><h2>All methods</h2><ol><li><a href="../reinforce/">REINFORCE</a></li><li><a href="../circuits/">Evolved circuits</a></li><li><a href="../pixels/">Evolved pixels and 3&times;3 rules</a></li><li><a href="../particles/">Evolved particles</a></li><li><a href="../blank-grid/">RL from a blank grid</a></li><li><b aria-current="page">RL perceptron</b></li><li><a href="../painter/">RL that paints every pixel</a></li><li><a href="../painter-grpo/">RL that paints every pixel, with GRPO</a></li></ol><p class="also"><a href="../">Definitions</a><br><a href="../../sitemap/">Sitemap</a></p></div>
 </nav>
 
@@ -195,6 +195,31 @@
   <tr><td>One pixel erased</td><td>1,174 of 4,650 (25%)</td></tr>
   <tr><td>One axon pixel added beside the tissue</td><td>7,889 of 8,175 (97%)</td></tr></tbody></table></div>
   <p>The two sets of laws that work are the same solution with the names of true and false exchanged. So on a given grid the laws leave no freedom at all, while the grid itself is forgiving.</p>
+</section>
+
+<section id="handover">
+  <h2>What the learner works out itself</h2>
+  <p>The reward names the end and gives two hints about what a good universe is like: its neurons are connected (\(\alpha\)), and its hidden neurons respond differently (\(\delta\)). We asked whether these hints are needed, whether they serve other ends, and how much is left for the learner to find. All runs here have strict layers.</p>
+  <h3>Other goals and fewer hints</h3>
+  <p>A goal is a truth table: which output each of the four input cases must have. We changed only this table and left the network, the learning rule and the hints as they were. Then we kept XOR as the goal and took hints out, giving their weight to right answers.</p>
+  <div class="wide"><table><thead><tr><th>Goal</th><th>Hints in the reward</th><th>Runs that succeed</th><th>Episodes until the first success</th></tr></thead><tbody>
+  <tr><td>XOR</td><td>both</td><td>3 of 3</td><td>42,000 to 113,000</td></tr>
+  <tr><td>XNOR, the opposite of XOR</td><td>both</td><td>1 of 1</td><td>79,000</td></tr>
+  <tr><td>AND, OR, NAND, NOR and four more</td><td>both</td><td>8 of 8, one run each</td><td>4,000 to 15,000</td></tr>
+  <tr><td>XOR</td><td>only: neurons are connected</td><td>0 of 3</td><td>none in 200,000</td></tr>
+  <tr><td>XOR</td><td>only: neurons respond differently</td><td>0 of 3</td><td>none in 200,000</td></tr>
+  <tr><td>XOR</td><td>none</td><td>0 of 3</td><td>none in 200,000</td></tr></tbody></table></div>
+  <p>The ten goals are all functions of two inputs that depend on both. The four more are &ldquo;A and not B&rdquo;, &ldquo;B and not A&rdquo; and their opposites. Eight of the ten can be computed by a single neuron and are learned much sooner. The two hints are therefore needed, and the same hints serve every goal.</p>
+  <h3>How rare a working universe is before learning</h3>
+  <p>An untrained network connects every neuron in about 1 of 3,600 episodes. While the network learns, about 1 in 10,000 of the connected universes solves XOR before the first success. Multiplied, this gives about 1 in 36 million. The number is an estimate, because its second factor was counted during learning. It agrees with the 1,024,000 untrained episodes, none of which solves XOR.</p>
+  <p>Finding one possibility among 36 million amounts to about 25 yes-or-no questions answered correctly, since \(2^{25}\approx34\) million. These 25 bits are what the learner adds to what we wrote down. About half of them go into connecting the neurons at all. Knowing that neurons should be connected is not knowing how to connect them.</p>
+  <h3>One specification, many universes</h3>
+  <ul>
+    <li>The first success comes after 67,000 episodes, the median of the 20 runs with strict layers. When a run ends, at least 80% of its episodes solve XOR, so a further universe costs little more than one episode.</li>
+    <li>The last 1,000 universes of one run (seed 0) that solve XOR are all different. Two of them differ in 54 pixels (median), of about 115 that are not empty.</li>
+    <li>A shorter description is not the gain. Compressed, the code for the reward, the network, the learning rule and the way universes are assembled takes about 55,700 bits, and one finished universe takes about 970. The two hints take about 1,650 bits, 3% of that code. What is saved is the work of finding out where each pixel goes.</li>
+  </ul>
+  <p>Each goal other than XOR was run only once, and we did not measure how much work it is to draw such a universe by hand. The weights of the reward were themselves chosen on a few runs. The scripts are <a href="https://github.com/adamcatto/CA_teleological_evolution/blob/focused-paper/paper/analysis/designer_work.py"><code>designer_work.py</code></a> and <a href="https://github.com/adamcatto/CA_teleological_evolution/blob/focused-paper/paper/analysis/economy.py"><code>economy.py</code></a>.</p>
 </section>
 
 <section id="trials">
