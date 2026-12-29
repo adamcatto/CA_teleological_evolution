@@ -1,43 +1,43 @@
 \section{Model and Methods}\label{sec:methods}
-% Scaffolding (2026-12-28). Source of truth: the website, docs/method/ (definitions, perceptron, painter, painter-grpo).
-% Earlier note for this section: model, search and verification.
 
 \subsection{Overview}\label{sec:m-overview}
-\begin{itemize}
-\item Two time scales (Figure~\ref{fig:intro}c): inside a universe only local laws act; outside it a generator learns from trial to trial.
-\item The two case studies share the grid, the physics and the end. They differ in what the generator is handed (Table~\ref{tab:cases}).
-\item Case study 1 assembles a perceptron from ready-made neurons; case study 2 paints every pixel.
-\end{itemize}
-\todo{Question: are ``assembling'' and ``painting'' good short names for the two case studies?}
+Our model has two time scales (Figure~\ref{fig:intro}c). Inside a universe only local laws act, one time step after another. Outside it, a generator proposes a beginning, learns from how that universe turned out, and proposes the next one. We study two cases that share the grid, the physics and the end, and that differ in what the generator is handed. In the first, \emph{assembling}, the generator builds a perceptron from ready-made neurons. In the second, \emph{painting}, it sets every pixel of the grid itself. We describe the universe and the end (Sections~\ref{sec:m-universe} and~\ref{sec:m-end}), the generator and its two tasks (Sections~\ref{sec:m-generator} to~\ref{sec:m-given}), how we evaluate them (Section~\ref{sec:m-eval}), and how we account for the work of the designer (Sections~\ref{sec:m-cost} and~\ref{sec:m-work}).
 
 \subsection{The Model Universe}\label{sec:m-universe}
-\begin{itemize}
-\item A grid of $24\times24$ places and 26 tokens: empty, truth values, particles, axon, neuron body (three types), nucleus, synapses, hillock, output.
-\item Inputs $A$ and $B$ sit at two fixed pixels near the top.
-\item Signals leave the inputs as particles, excited ($+$) or quiet ($-$), and move one pixel per time step along axons.
-\item One update function $\Phi_\ell$ for every pixel and every universe (Table~\ref{tab:phi}, Figure~\ref{fig:physics}).
-\item The \emph{laws} are its seven open values $\ell=(\lambda(T),\lambda(F),\theta_1,\theta_2,\theta_3,\omega(+),\omega(-))$: which particle each truth value releases, the firing threshold (0, 1 or 2) of each neuron type, and how the output is read. There are $2^4\cdot3^3=432$ settings.
-\item A neuron is a threshold unit. With $s_i\in\{+,-\}$ sent by source $i$ and $W_{ij}\in\{-1,0,1\}$ its synapse on neuron $j$ of type $\tau(j)$:
+The universe is a cellular automaton (Section~\ref{sec:bg-ca}) on a grid of $24\times24$ pixels, with a vocabulary $\Sigma$ of 24 tokens: empty; the truth values T and F; an input marker; an axon, resting or recovering; a particle, which is \emph{excited} ($+$) or \emph{quiet} ($-$); three types of neuron body; an output pixel; and the four working parts of a neuron, namely its nucleus, an exciting synapse, an inhibiting synapse and a hillock, each at rest or holding one of the two particles. The inputs $A$ and $B$ are two fixed pixels near the top of the grid. An input marker above an input releases its truth value as a particle, which travels along axons by one pixel per time step.
+
+One update function $\Phi_\ell$ applies to every pixel of every universe (Table~\ref{tab:phi}). A particle is taken over by the neighboring axon pixels, and the pixel that it leaves recovers for one time step, so that it does not turn back. Signals in excitable media and in Wireworld propagate in a similar way \citep{dewdney}. Where an axon forks, each branch receives one copy. A particle that reaches a neuron is held at a synapse. When no synapse of that neuron is still empty, the nucleus fires, and the hillock sends one particle into the neuron's own axon.
+
+A neuron is therefore a threshold unit in the sense of \textcite{mcculloch}. Let $s_i\in\{+,-\}$ be what source $i$ sends, $W_{ij}\in\{-1,0,1\}$ the synapse that it makes on neuron $j$, and $\theta_{\tau(j)}$ the threshold of the type $\tau(j)$ of that neuron. Then
 \[s_j=+\iff\sum_{i:\,W_{ij}=1}[s_i=+]\ge\theta_{\tau(j)}\quad\text{and}\quad\sum_{i:\,W_{ij}=-1}[s_i=+]=0.\]
-\item One layer of such units cannot compute XOR \citep{minsky}; give the two-line argument.
-\end{itemize}
+Because a neuron waits for all of its synapses, the lengths of the axons do not affect what it computes.
+
+The physics leaves seven values open, the \emph{laws} of a universe,
+\[\ell=\big(\lambda(T),\lambda(F),\theta_1,\theta_2,\theta_3,\omega(+),\omega(-)\big).\]
+Here $\lambda(v)\in\{+,-\}$ is the particle that the truth value $v$ releases, $\theta_\tau\in\{0,1,2\}$ is the firing threshold of neuron type $\tau$, and $\omega(s)\in\{T,F\}$ is the truth value that the output pixel takes when particle $s$ reaches it. There are $2^4\cdot3^3=432$ settings.
 
 \begin{table}[!htbp]\centering\small
-\caption{\todo{Draft caption.} The update function $\Phi_\ell$: the next state of each kind of pixel.}\label{tab:phi}
-\begin{tabularx}{\linewidth}{@{}lL@{}}
+\caption{\todo{Draft caption.} The update function $\Phi_\ell$: the next token of a pixel, by its present token and its $3\times3$ window.}\label{tab:phi}
+\begin{tabularx}{\linewidth}{@{}p{42mm}L@{}}
 \toprule
-Pixel & Next state\\
+Pixel & Next token\\
 \midrule
+empty, input marker, neuron body & unchanged\\
 truth value below an input marker & the particle $\lambda(T)$ or $\lambda(F)$\\
-axon & a particle if a neighbor holds one or is a firing hillock; else unchanged\\
-particle & recovering axon, then axon; so a particle does not turn back\\
-synapse (exciting or inhibiting) & holds an arriving particle until the nucleus fires\\
-nucleus & takes $+$ or $-$ once no synapse around it is empty (threshold rule below)\\
-hillock & passes the nucleus's particle into the neuron's own axon\\
-output & the truth value $\omega(+)$ or $\omega(-)$ when a particle arrives\\
+any other truth value & unchanged\\
+axon & the particle of a neighboring pixel or firing hillock, if there is one; else unchanged\\
+particle & recovering axon\\
+recovering axon & axon\\
+synapse, empty & holds the particle of a neighboring pixel, if there is one\\
+synapse, holding a particle & empty, once the neighboring nucleus fires\\
+nucleus & unchanged while a synapse around it is empty, or if none holds a particle; else fires $+$ or $-$ by the threshold rule, and then rests\\
+hillock & carries the particle of the firing nucleus for one time step\\
+output & the truth value $\omega(s)$, when a particle $s$ arrives\\
 \bottomrule
 \end{tabularx}
 \end{table}
+
+A single layer of such units cannot compute XOR \citep{minsky}. Suppose one unit fired exactly when $A$ or $B$, but not both, sends $+$. Neither input can be an inhibiting one, since the unit would then stay quiet when that input alone is excited. Each input must therefore reach the threshold $\theta$ by itself, so that $w_A\ge\theta$ and $w_B\ge\theta$ for the weights of the two inputs, with $\theta>0$ since the unit is quiet when neither is excited. Then $w_A+w_B\ge2\theta>\theta$, and the unit fires when both are excited. The same holds for the negation of XOR. A universe that computes XOR with these neurons needs a hidden layer.
 
 \begin{figure}[!htbp]\centering
 \includegraphics[width=\linewidth]{pfilm}
@@ -45,20 +45,20 @@ output & the truth value $\omega(+)$ or $\omega(-)$ when a particle arrives\\
 \end{figure}
 
 \subsection{The End and Its Verification}\label{sec:m-end}
-\begin{itemize}
-\item Four cases $\kappa=(A,B)$ with the same grid and laws; only the two input pixels differ, and nothing else says which case runs.
-\item Right cases: $c(g,\ell)=\sum_\kappa\mathbf 1\big[x^\kappa_{\rm end}(o)=A\oplus B\big]$, with $o$ the output pixel. Success is $c=4$.
-\item Reported solutions are run again pixel by pixel in a separate reference automaton.
-\end{itemize}
+There are four input cases $\kappa=(A,B)$. All four run on the same initial grid $g$ with the same laws $\ell$. Only the tokens of the two input pixels differ, and nothing else tells the universe which case it is running. Let $o$ be the output pixel and $x^\kappa_{\rm end}$ the last state in case $\kappa$. The number of right cases is
+\[c(g,\ell)=\sum_\kappa\mathbf 1\big[x^\kappa_{\rm end}(o)=A\oplus B\big],\]
+and a universe reaches the end when $c=4$.
+
+During learning, $c$ is computed from the wiring: we follow which source feeds which synapse and apply the threshold rule to each neuron in turn. This is much faster than running the automaton. Reported solutions are run again, pixel by pixel, in a separate reference implementation.
 
 \subsection{The Generator}\label{sec:m-generator}
-\begin{itemize}
-\item One trial builds one universe by a sequence of decisions; the next trial starts from a blank grid again.
-\item Policy network: one hidden layer of 64 ReLU units, a softmax over the allowed options, and a value output.
-\item Learning: PPO (Section~\ref{sec:bg-rl}), Adam \citep{adam}, learning rate $10^{-3}$, clip 0.2, three passes over each batch.
-\item The generator has weights and learns. The perceptron on the grid has no weights and never learns.
-\item Figure~\ref{fig:process} shows one trial of each case study.
-\end{itemize}
+In both cases one trial builds one universe by a sequence of decisions, and the next trial starts from a blank grid again. No universe is copied, changed or inherited. What is carried from trial to trial is held in the weights of the policy.
+
+The policy $\pi_\theta$ is a neural network with one hidden layer of 64 rectified linear units. Its input is a list of binary features that describe the situation at the current decision. From the hidden layer it computes a probability for each option of that decision, through a softmax, and one further number, the value $V_\theta$. One forward pass makes one decision. The weights are set at random at the start, with small output weights, so that an untrained network chooses almost uniformly.
+
+After each batch of trials the weights are changed by PPO (Section~\ref{sec:bg-rl}). Advantages are divided by the root mean square of the differences between returns and value estimates in the batch. The decisions of the batch are shuffled into minibatches, and we make three passes over them with the Adam optimizer \citep{adam}, a learning rate of $10^{-3}$, a clip of 0.2 and a limit of 0.5 on the norm of the gradient. The batch is then discarded, including any universe in it that solved XOR, except for a small memory in the first case.
+
+The generator has weights and learns. The perceptron that it builds on the grid has no weights and never learns. Figure~\ref{fig:process} shows one trial of each case study.
 
 \begin{figure}[!htbp]\centering
 \includegraphics[width=\linewidth]{focused_process}
@@ -66,44 +66,67 @@ output & the truth value $\omega(+)$ or $\omega(-)$ when a particle arrives\\
 \end{figure}
 
 \subsection{Case Study 1: Assembling a Perceptron}\label{sec:m-assemble}
-\begin{itemize}
-\item Handed to the generator: the bodies of four hidden neurons and one output neuron, the input markers, an empty margin, and the lower quarter for the output.
-\item Found by it: where the neurons sit and their types, the course and branches of the axons, the sign of each synapse, and the seven laws.
-\item Actions in three phases: place each neuron (row, column, type); grow the axons of $A$, $B$ and each neuron (start, grow to one of 8 neighbors, branch, finish) and choose each synapse's sign; set the laws. About 130 to 180 decisions per trial.
-\item Observation (469 inputs): the kind of decision, the place, the axon, the wiring so far, where the neurons are, the pixels around, types and laws. 34,955 weights.
-\item Two versions. \emph{Strict layers}: the inputs feed two neurons, these feed two more, these feed the output neuron. \emph{Relaxed}: hidden neurons may also feed each other, without cycles. In both, no input reaches the output neuron directly.
-\item Reward, once per trial and credited to every decision:
+\paragraph{What is given and what is found.} The generator is handed two input pixels with their markers, and the bodies of four hidden neurons and one output neuron, each a $3\times3$ block around a nucleus. It finds where the neurons sit and of which type they are, how their axons run and branch, the sign of each synapse, where the output pixel is, and the seven laws.
+
+\paragraph{Actions.} A trial has three phases. First the five neurons are placed, each by choosing a row, a column and a type, with nuclei at least six pixels apart. Then an axon is grown from input $A$, from input $B$ and from each neuron. A neuron's axon starts at a hillock on one of its four sides. The tip of an axon moves to one of the eight neighboring pixels, or leaves a bud from which a further branch grows later, up to four branches. An axon keeps clear of other axons. Where it touches a neuron it makes a synapse, the generator chooses whether that synapse excites or inhibits, and the branch ends. The axon of the output neuron ends in the output pixel, which must lie in the lower quarter of the grid. Branches that lead nowhere are erased. Last, the laws are chosen. Options that would break these rules are excluded from the softmax. A trial has about 130 to 180 decisions.
+
+The features describe the kind of decision, the place and the axon in question, the wiring so far, the directions to the neurons, the $5\times5$ pixels around the tip of the axon, the types of the neurons and the laws chosen so far. There are 469 of them, and the network has 34,955 weights.
+
+\paragraph{Two versions.} With \emph{strict layers}, the two inputs feed two hidden neurons, these feed the other two, and these feed the output neuron. A single layer of four does not fit, because the output neuron has room for at most three synapses beside its own axon. In the \emph{relaxed} version hidden neurons may also feed one another in any order. A loop of neurons then waits for itself and never fires. In both versions no input reaches the output neuron directly, and no axon makes two synapses on one neuron.
+
+\paragraph{Reward.} There is one reward per trial, given at its end, and every decision is credited with all of it ($\gamma=\lambda=1$):
 \[R=w_1\,\alpha+w_2\,\frac{\delta}{4}+w_3\,\rho(c),\qquad\rho(c)=\begin{cases}1 & c=4,\ \alpha=1\\ 1/2 & c=4,\ \alpha<1\\ \rho_3 & c=3\\ 0 & c\le2.\end{cases}\]
-$\alpha$ scores connected neurons and $\delta$ counts the different functions that hidden neurons compute. Strict: $(w_1,w_2,w_3,\rho_3)=(0.5,0.3,0.2,0.1)$; relaxed: $(0.2,0.5,0.3,0.25)$.
-\item Batches of 1,024 trials, with a memory of the 128 best. Stop when 80\% of a batch solve XOR with every neuron connected; give up after 200,000 trials.
-\end{itemize}
+Here $\alpha$ is the share of the ten connections that are present, namely an input and an output for each of the five neurons, and $\delta$ is the number of different responses that the four hidden neurons give over the four cases. A constant response does not count, and a response and its negation count as one. Two right cases earn nothing, since a constant answer achieves that. The first two terms are the \emph{hints}: they say that neurons should be connected and should differ, but not where anything goes. In the relaxed version $(w_1,w_2,w_3,\rho_3)=(0.2,0.5,0.3,0.25)$. With these values, runs with strict layers settled on three right cases with one neuron unconnected, so there we use $(0.5,0.3,0.2,0.1)$. We also run the relaxed version with the second set.
+
+\paragraph{Training.} A batch has 1,024 trials. Because a first success is rare and would be learned from only once, the 128 best trials of the run are kept in a memory, and up to 51 of them, the better ones more often, are learned from again with each batch. Minibatches have 1,024 decisions. The entropy weight $c_H$ is 0.02 for places and axons and 0.1 for types, synapses and laws, and $c_V=0.5$. A run stops when 80\% of the trials of a batch solve XOR with every neuron connected, or after 200,000 trials. It succeeds if the most probable choices of the final network also do so, in the reference implementation. Settings were chosen in runs with seeds below 12, and each of the three settings is reported for 20 new seeds (1000 to 1019).
 
 \subsection{Case Study 2: Painting Every Pixel}\label{sec:m-paint}
-\begin{itemize}
-\item Handed to the generator: three fixed pixels (two inputs, one output), the physics, what it can see, and a score.
-\item Found by it: every other pixel, including input markers, and the seven laws. Neurons and axons exist only where the right pixels are painted next to each other.
-\item Actions: a pen. In each of 300 rounds it paints (one of 10 tokens, or keep) and then moves (8 neighbors, stay, or jump to a row and column); the seven laws come last. 607 decisions per trial, plus two per jump.
-\item Observation (1,404 inputs): the $5\times5$ pixels around the pen and their signals, the places of nuclei, the way to the nearest waiting synapse, to one that could use the signal at hand, and to the output. 217,636 weights, with direct links from inputs to outputs.
-\item Reward after every decision: the change of a hand-made score, $r_k=S(s_{k+1})-S(s_k)$, so the rewards of a trial add up to the score of its grid:
-\[S=\underbrace{\textstyle\sum_c\varsigma(c)}_{\text{shape}}+0.5\,\mu+\underbrace{5\phi-d+a}_{\text{wiring}}+\underbrace{4.4\,k+D+F}_{\text{function}}+20\,j+\underbrace{4\,o+Q}_{\text{answer}}\]
-\item While the laws are still open, $S$ takes the best choice of them for the wiring so far, so the search over laws is partly done for the generator.
-\item Credit by generalized advantage estimation ($\gamma=0.99$, $\lambda=0.92$). Batches of 256 grids. Stop when 95\% are right five batches in a row; give up after 256,000 grids.
-\end{itemize}
-\todo{Question: explain the terms of $S$ in a table here, or in an appendix?}
+\paragraph{What is given and what is found.} Only three pixels are fixed: the two inputs and the output. The generator paints every other pixel, including the input markers, and chooses the laws. Nothing marks a group of pixels as a neuron. A nucleus with a ring around it acts as one because of what each of its pixels does to its neighbors.
+
+\paragraph{Actions.} The generator moves a pen, which starts at a random place on the blank grid. In each of 300 rounds it first paints the pixel under the pen with one of ten tokens (empty, the three body types, nucleus, the two synapses, hillock, axon, input marker) or leaves it, and then moves the pen to one of the eight neighbors, keeps it where it is, or makes it jump to a chosen row and column. The seven laws come last. No option is excluded, but painting on a fixed pixel has no effect. A trial has 607 decisions, plus two for each jump.
+
+The features describe the $5\times5$ pixels around the pen and whether they carry a signal, the place of the pen and of the nuclei, the direction of the nearest synapse that still waits for a signal, of one that could use the signal at hand, and of the output, and how far the construction has come. For the laws they describe how the neurons are wired. There are 1,404 features. The network also has direct weights from the features to the options, 217,636 weights in all.
+
+\paragraph{Reward.} An untrained network paints scattered pixels in which no signal goes anywhere, so a reward for right answers alone gives it nothing to learn from. We instead define a score $S$ of an unfinished universe and reward every decision with the change that it causes, $r_k=S(s_{k+1})-S(s_k)$. Moves and jumps change nothing and earn 0. The rewards of a trial add up to the score of its finished grid,
+\[S=\sum_c\varsigma(c)+0.5\,\mu+5\phi-d+a+4.4\,k+D+F+20\,j+4\,o+Q,\]
+whose terms are listed in Table~\ref{tab:score}. As long as laws are still open, $S$ assumes the best choice of them for the present wiring, so a part of the search over laws is done for the generator. An axon counts as carrying a signal only if exactly one source feeds it. This is a good deal of advice about what a perceptron looks like. All of it is in the reward and none in the actions. We arrived at it after sixteen runs with four earlier versions of the score had failed.
+
+\begin{table}[!htbp]\centering\small
+\caption{\todo{Draft caption.} The terms of the score $S$ of a painted grid. The wiring and function terms count at most six neurons.}\label{tab:score}
+\begin{tabularx}{\linewidth}{@{}p{14mm}L@{}}
+\toprule
+Term & What it measures\\
+\midrule
+$\varsigma(c)$ & shape, per pixel $c$: a nucleus gains with each part of its ring, and more when the ring is complete; penalized are nuclei close together, more than six of them, stray pixels, thick axons and pixels at the edge\\
+$\mu$ & number of inputs with a marker (0 to 2)\\
+$\phi$ & neurons that receive one signal (0.25) and a second one that combines with it (a further 0.55), with partial credit while an axon approaches, and neurons that fire (0.2)\\
+$d$ & synapses that wait for a signal that will not come\\
+$a$ & neurons with an axon of their own, in proportion to its length up to four pixels\\
+$k$ & progress toward XOR: 1 if a neuron depends on $A$ and $B$; 2 if two such neurons could be joined into XOR; 3 if a neuron computes XOR\\
+$D$ & number of different responses among the neurons\\
+$F$ & bonus for the best neuron: 1 if it is right in three cases, plus 8 if the pair of $k=2$ exists; 22 if it is right in all four\\
+$j$ & how near a further neuron is to hearing that pair and nothing else (0 to 1)\\
+$o$ & whether the output pixel hears a neuron, or how near the best neuron's axon is to it (0 to 1)\\
+$Q$ & right answers at the output: 1 for three; for four, 20, or 10 while a synapse somewhere still waits\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\paragraph{Training.} Credit is assigned by generalized advantage estimation with $\gamma=0.99$ and $\lambda=0.92$. A batch has 256 trials, about 170,000 decisions, and minibatches have 4,096. The entropy weight is 0.08 for the first 300 batches and falls to 0.02 over the next 100. It is 2.5 times as large for the row and column of a jump and half as large for laws, and it shrinks as more of a batch is right. Here $c_V=1$, and the error of the value is divided by the same root mean square as the advantages. A run stops when at least 95\% of the grids of a batch solve XOR in five batches in a row, or after 256,000 trials. We report four seeds (40 to 43). Solutions are run in the reference implementation.
 
 \subsection{Variations of the Learning Rule}\label{sec:m-variants}
+In the second case study we also change the learning rule, keeping the task, the network, the batch of 256 and the seeds. We compare four rules, which differ in two respects. The first is what a decision is credited with: the outcome of the whole trial, or what followed that decision. The second is what it is judged against: a value estimate (PPO) or the other trials of its group (GRPO). For GRPO a batch consists of eight groups of 32 trials, and all trials of a group start with the pen at the same place.
 \begin{itemize}
-\item Case study 2 only: same game, network and seeds; only the learning rule changes.
-\item GRPO with one score per grid, as published, and with one score per move; groups of 32 within a batch of 256.
-\item PPO with one score per grid, to separate the effect of the algorithm from that of credit per move.
-\item Two penalties for smoother beginnings: a KL penalty (weight $\beta$) toward a slowly following copy of the policy; a structural penalty (weight $\kappa$) for each pixel that differs from the last batch. $\beta,\kappa\in\{0.03,0.1\}$.
+\item PPO with one score per move, the rule of Section~\ref{sec:m-paint}.
+\item PPO with one score per grid: every decision is credited with the sum of all rewards of its trial.
+\item GRPO with one score per grid, as published: that sum, compared within the group.
+\item GRPO with one score per move: the discounted rewards from a decision on, compared with those of the group at the same round and for the same kind of decision.
 \end{itemize}
 
+We also test two penalties meant to make successive beginnings change more smoothly, both with PPO and one score per move. The \emph{KL penalty} adds $\beta\,\mathrm{KL}(\pi_\theta\,\|\,\pi_{\bar\theta})$ to the loss, where $\bar\theta$ is a slowly following copy of the weights, moved by $\bar\theta\leftarrow0.95\,\bar\theta+0.05\,\theta$ after each batch. The \emph{structural penalty} compares a grid with the previous batch. Let $h(c,\sigma)$ be the share of that batch with token $\sigma$ at place $c$, averaged over the $3\times3$ places around it with weights 1, 2, 1 in each direction, and $d(g)=\sum_c\big(1-h(c,g(c))\big)$. The reward of a painted pixel is reduced by $\kappa$ times the change of $d$ that it causes. We use $\beta,\kappa\in\{0.03,0.1\}$. The values were chosen in short runs with a seed that is not among those reported.
+
 \subsection{What Is Given and What Is Found}\label{sec:m-given}
-\begin{itemize}
-\item Table~\ref{tab:cases}: from case study 1 to 2 the help moves from building blocks to the reward.
-\item Tie back to the introduction's scale from happenstance to design: the reward is part of what the designer writes.
-\end{itemize}
+The two case studies move help from one place to another (Table~\ref{tab:cases}). In the first, much is built into the actions: neurons come ready-made and axons grow as connected lines, and the reward is short. In the second, almost nothing is built into the actions, and the reward describes what a working net is made of. In the terms of the introduction, both lie between happenstance and design by hand. The designer writes the physics, the end, the reward and the learner, but no universe.
 
 \begin{table}[!htbp]\centering\small
 \caption{\todo{Draft caption.} The two case studies. \emph{Given}: fixed by us. \emph{Limited}: found within limits or from ready-made pieces. \emph{Found}: found freely.}\label{tab:cases}
@@ -121,48 +144,51 @@ What a neuron computes & limited & limited\\
 \midrule
 Actions & place, grow, sign, law & paint, move, jump, law\\
 Decisions per trial & about 130 to 180 & 607, plus 2 per jump\\
-Observation; weights & 469; 34,955 & 1,404; 217,636\\
+Features; weights & 469; 34,955 & 1,404; 217,636\\
 Reward & once, $R$ & every decision, change of $S$\\
 Batch; limit of trials & 1,024; 200,000 & 256; 256,000\\
-Stops when & 80\% of a batch solve XOR & 95\% of a batch solve XOR, 5 batches in a row\\
-Runs (seeds) & 20 per version & 4\\
+Stops when & 80\% of a batch solve XOR, all neurons connected & 95\% of a batch solve XOR, 5 batches in a row\\
+Runs (seeds) & 20 per setting & 4\\
 \bottomrule
 \end{tabularx}
 \end{table}
 
 \subsection{Evaluation Criteria}\label{sec:m-eval}
-\begin{itemize}
-\item Success of a run (stopping rules above), verified in the reference automaton.
-\item Chance baseline: trials of the untrained generator.
-\item Reliability and cost: share of seeds that succeed, with 95\% intervals; trials until success.
-\item Yield of a trained generator: the share of its draws that solve XOR, and how many of them differ.
-\item How finely tuned a solution is: every setting of the laws; each pixel erased; each possible neighbor added.
-\item How the beginnings change over trials: the last 2,000 initial grids overlaid; changed pixels, structural similarity \citep{ssim}, movement of neurons, and drift between batches.
-\end{itemize}
-\todo{Question: the two cases stop by different rules, and 4 of 100 painted grids leave a particle behind, although the website's definition of the end rules that out. Harmonize, or state both?}
+\paragraph{Success and reliability.} A run succeeds by the criteria above. For each setting we report the share of seeds that succeed, with 95\% Wilson intervals \citep{wilson}, and the number of trials until success.
+
+\paragraph{Chance.} As a baseline we let untrained networks play 1,024,000 trials in each setting and count how many connect their neurons, get three cases right or solve XOR.
+
+\paragraph{What is built.} From a trained generator we draw many universes and report the share that solve XOR and how many of them differ. A neuron counts as necessary if XOR fails when its output is held at a constant value (assembling) or when its nucleus is erased (painting).
+
+\paragraph{Fine-tuning.} For every solution of the first case study we try each setting of the laws on the same grid, erase each pixel of an axon or a neuron in turn, and paint in turn each empty pixel next to them as axon. In each case we ask whether XOR survives.
+
+\paragraph{Change over trials.} To see how beginnings change as the generator learns, we overlay the last 2,000 initial grids at several points of a run. For pairs of successive trials we measure the number of pixels whose tissue (neuron, axon or neither) differs, the structural similarity \citep{ssim} of the two grids, and how far matched neurons move.
+
+\todo{The website's definition of the end also asks that no particle is left over, and 4 of 100 painted grids leave one. Here success is judged at the output pixel only.}
 
 \subsection{What the Designer Supplies}\label{sec:m-cost}
-\begin{itemize}
-\item On both routes, by hand and by learning, the designer knows the physics, the end, and what a good universe is like. The routes differ in who works out how to build one.
-\item What a good universe is like enters as two hints in the reward of case study~1: every neuron is connected, and the hidden neurons respond differently from one another. They say nothing about where a neuron goes, how an axon runs or what a neuron computes, and they are the same for every goal.
-\item Size of the specification, in bits: $L_{\rm spec}=L_{\rm fixed}+L_R+L_{\rm net}+L_{\rm alg}+L_{\rm build}$.
-\item $L_{\rm fixed}$: the grid size ($2\lceil\log_2 24\rceil=10$ bits), the size of the vocabulary ($\lceil\log_2 26\rceil=5$ bits; what each type does belongs to the physics) and the place of each fixed pixel (10 bits each).
-\item $L_R$ (end and reward), $L_{\rm net}$ (neural network), $L_{\rm alg}$ (learning algorithm) and $L_{\rm build}$ (how the network's choices become a grid): source code without comments, compressed (LZMA). This is an upper bound that depends on the language. Each part of the generator is measured given the ones before it.
-\item The physics (\ePhys{} bits) is left out, as a designer who works by hand needs it too.
-\item A universe on its own: the number $k$ of non-empty pixels, which pixels, one of 25 tokens on each, and the laws: $\log_2 577+\log_2\binom{576}{k}+k\log_2 25+\log_2 432$ bits.
-\item Length cannot show the saving. The specification, a random seed and the number of a trial regenerate a learned universe, so its shortest description is never much longer than these. What is handed over is work: a short description can take a long computation to unfold (logical depth; \citealp{bennett}).
-\end{itemize}
+Whether a universe is built by hand or by learning, the designer must know the physics, the end, and what a good universe is like. The two routes differ in who works out how to build one. What a good universe is like enters the first case study as the two hints of the reward: every neuron is connected, and the hidden neurons respond differently from one another. They say nothing about where a neuron goes, how an axon runs or what a neuron computes, and they are the same for every end.
+
+To see how large the specification is, we split its length in bits into
+\[L_{\rm spec}=L_{\rm fixed}+L_R+L_{\rm net}+L_{\rm alg}+L_{\rm build}.\]
+$L_{\rm fixed}$ covers the size of the grid ($2\lceil\log_2 24\rceil=10$ bits), the size of the vocabulary ($\lceil\log_2 24\rceil=5$ bits; what each token does belongs to the physics) and the place of each fixed pixel (10 bits each). The other four are the end with its reward, the neural network, the learning algorithm, and the rules by which the network's choices become a grid. We measure each as the source code that implements it, without comments and compressed with LZMA, given the parts before it. This is an upper bound that depends on the programming language. The physics (\ePhys{} bits by the same measure) is left out, because a designer who works by hand needs it too.
+
+For comparison, a universe written on its own takes
+\[\log_2 577+\log_2\binom{576}{k}+k\log_2 23+\log_2 432\]
+bits: the number $k$ of pixels that are not empty, which pixels these are, one of 23 tokens for each, and the laws.
+
+Length alone cannot show a saving. The specification, a random seed and the number of a trial are enough to regenerate a learned universe, so its shortest description is never much longer than these. What the designer hands over is work. A short description can take a long computation to unfold, which is what \textcite{bennett} calls logical depth.
 
 \subsection{The Work That Is Handed Over}\label{sec:m-work}
-\begin{itemize}
-\item Equal knowledge: compare two designers who know the same things. One draws universes by hand; the other writes the knowledge down as a specification for a learner.
-\item Missing design information: $I=-\log_2 p_0$, where $p_0$ is the chance that a proposal made without learning reaches the end. This is functional information \citep{hazen} measured relative to a generator instead of to all configurations.
-\item Estimate: $p_0=P(C)\,P(E\mid C)$, where $C$ means that every neuron is connected. $P(C)$ comes from untrained generators, and $P(E\mid C)$ from the connected trials up to the first success of each strict run. The second is measured while the network learns, so $I$ is a rough estimate.
-\item By hand, the designer supplies these bits, by working them out or by trying. Each missing bit doubles the expected number of trials.
-\item By learning, feedback from the reward supplies them.
-\item Learning is less work for the designer when $A/m<N\cdot D$. $A$: the work of building the learner; $m$: the number of ends it is reused for; $N$: the number of universes wanted for each end; $D$: the work of supplying the missing bits by hand for one universe.
-\item Test of reuse: the same learner, with only the four entries of the truth table changed, for all ten functions that depend on both $A$ and $B$.
-\item Test of the hints: the reward without the first, the second, or both, three runs each. The weight of a hint that is removed goes to right answers.
-\item Checking a candidate is cheap in this physics: read the wiring off the grid, then make at most $5\times4$ threshold checks. In a physics without such a shortcut the only way to know is to run the universe (computational irreducibility; \citealp{wolfram85}), which would raise $D$.
-\end{itemize}
-\todo{Question: keep irreducibility as a remark about richer physics? Some irreducible automata can still be predicted at a coarser grain \citep{israeli}.}
+We compare two designers who know the same things. One draws universes by hand. The other writes that knowledge down as a specification for a learner.
+
+What neither yet has is the way to the end. Let $p_0$ be the chance that a proposal made without learning reaches it. The \emph{missing design information} is
+\[I=-\log_2 p_0.\]
+This is functional information \citep{hazen}, measured relative to a generator instead of to all configurations. We estimate it as $p_0=P(C)\,P(E\mid C)$, where $C$ is the event that every neuron is connected. $P(C)$ comes from untrained networks, and $P(E\mid C)$ from the connected trials of the strict runs up to the batch of their first success. The second factor is measured while the network learns, so $I$ is a rough estimate.
+
+A designer who works by hand has to supply these bits, by working them out or by trying, and each missing bit doubles the expected number of trials. A learner supplies them from the feedback of the reward. Let $A$ be the designer's work of building the learner, $m$ the number of ends for which it is reused, $N$ the number of universes wanted for each end, and $D$ the work of supplying the missing bits by hand for one universe. Handing over costs less when
+\[\frac{A}{m}<N\cdot D.\]
+
+We test the two conditions on which the left side rests, both with strict layers. For \emph{reuse}, we change only the four entries of the truth table and train the same learner on all ten functions that depend on both $A$ and $B$. For XOR we use three seeds and for the other nine one seed each. For the \emph{hints}, we remove the first, the second or both from the reward, with three seeds each, and give the weight of a removed hint to right answers.
+
+Finally, $D$ depends on how hard a candidate is to check. In this physics it is easy: read the wiring off the grid and make at most $5\times4$ threshold checks. In a physics without such a shortcut the only way to know what a universe does is to run it, which is computational irreducibility \citep{wolfram85}. This would raise $D$, although some irreducible automata can still be predicted at a coarser grain \citep{israeli}.

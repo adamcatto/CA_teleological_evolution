@@ -16,7 +16,7 @@ from paths import ROOT, DATA
 from focused_figures import load
 from backend.neural import perceptron as P
 
-PIXELS, TOKENS, EMPTY = 24 * 24, 26, 1
+PIXELS, TOKENS, EMPTY = 24 * 24, 24, 1
 LAW_BITS = math.log2(2 ** 4 * 3 ** 3)
 UNIVERSES = 1000                            # the last successful trials of a run
 
