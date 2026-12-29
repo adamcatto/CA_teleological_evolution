@@ -1,2 +1,88 @@
 \section{Discussion}\label{sec:disc}
-\todo{Interpretation and limitations.}
+\todo{Talking points, not prose yet. The claims are meant to be bold enough to disagree with; each comes with its support and its strongest objection.}
+
+\subsection{What Fine-Tuning Can and Cannot Show}\label{sec:d-design}
+\begin{itemize}
+\item \textbf{A finely tuned beginning cannot, by itself, show foreknowledge.} A maker need only recognize a good world, not know how to make one.
+\begin{itemize}
+\item Support: all 20 strict runs succeed; the same two hints reach all ten goals; the learner supplies about \hInfo{} bits that it was not told (Sections~\ref{sec:r-success}, \ref{sec:r-economy}, \ref{sec:r-work}).
+\item Objection: the reward smuggles in the design. Answer: largely conceded for painting (\eRewP{} bits of end and reward), denied for assembling, where the two hints name no layout, wiring or function.
+\end{itemize}
+\item \textbf{Hume's ``art of world-making'' can be built and measured.} In Part~V of the \textit{Dialogues}, Philo imagines many botched worlds and a slow improvement in making them \citep{hume}. Our generator is a working model of that guess.
+\begin{itemize}
+\item Support: untrained, no success in 1,024,000 trials; trained, a median of \mSamp{} of 500.
+\item \todo{No earlier computational version turned up in a quick search, which was not systematic.}
+\end{itemize}
+\item \textbf{A design argument from tuning, even if sound, stops short of classical theism.} It does not deliver omniscience (a learner suffices), omnipotence (the physics was fixed beforehand) or goodness (XOR is an arbitrary end). What it delivers at best is a valuer with a feedback loop.
+\begin{itemize}
+\item Objection: an omniscient maker could produce the same worlds without trials. Answer: conceded. The model refutes ``only foreknowledge could do this,'' not ``foreknowledge did it.''
+\end{itemize}
+\end{itemize}
+
+\subsection{Toward a Computational Theology}\label{sec:d-theology}
+\begin{itemize}
+\item \textbf{What evolves is the creator, not the creation.} No universe descends from another. What persists and changes is the maker's disposition, so the succession of universes is the maker's biography, not their genealogy.
+\begin{itemize}
+\item Support: no universe is copied, yet successive beginnings grow alike (SSIM from 0.05 to 0.76 when painting; Section~\ref{sec:r-plasticity}).
+\item Compare process thought, where God is affected by the world \citep{whitehead}. Objection: a gradient step is not experience. Answer: no claim about experience, only that a maker changed by what it makes can be built and run.
+\end{itemize}
+\item \textbf{Purpose need not be held in any mind.} When assembling, the network never sees the truth table. XOR is only in the reward, and the maker comes to be disposed to produce it.
+\begin{itemize}
+\item Objection: whoever wrote the reward intends the end. Answer: the regress moves there, but what sits there is a criterion, not a plan; whether a criterion could be impersonal, such as persistence, is open. Compare the thesis that reward suffices for many abilities \citep{rewardenough}.
+\item Does not hold as stated for painting, whose inputs include the best number of right cases.
+\end{itemize}
+\item \textbf{A maker who learns pays in failed worlds.} Part of the problem of evil becomes a question of training cost: a maker who knows the answer wastes nothing, one who learns must run the failures.
+\begin{itemize}
+\item Support: a median of \eFirstS{} trials before the first success, and nearly good worlds become common just before it (Sections~\ref{sec:r-success}, \ref{sec:r-work}).
+\item Objection: no one in our universes can suffer. Answer: conceded, so the claim is conditional. If worlds rich enough for minds were made this way, many flawed ones would hold minds. Compare evolutionary theodicy \citep{southgate}.
+\end{itemize}
+\item \textbf{Imperfection is the mark of a maker who only needs the end met.} Such a maker leaves whatever the reward is silent about.
+\begin{itemize}
+\item Support: 4 of 100 solved painted grids keep a stray particle; in \qSame{} a sixth neuron hears a signal and tells no one. Objection: the reward welcomed up to six neurons. Answer: that is the point, the world follows the letter of the end.
+\end{itemize}
+\item \textbf{Doctrines about what a maker must know can be ablated.} Remove knowledge and see what still gets made.
+\begin{itemize}
+\item Support: without either hint, or both, none of nine runs succeeds. Objection: a toy says nothing about God. Answer: it can defeat a claim of necessity by counterexample; it can establish no claim of existence.
+\end{itemize}
+\item \textbf{``Are we simulated?'' matters less than ``were our beginnings learned?''} (speculation) A learned cosmos needs no ancestor-simulators who once lived in a world like it, unlike the scenario of \textcite{bostrom}. A generator that has learned and keeps producing would swamp a chance generator in the count of successful worlds.
+\begin{itemize}
+\item Related: theology drawn from simulation \citep{steinhart}; computable universes \citep{schmidhuber}; cosmological selection \citep{smolin}. None learns from an end.
+\item Objections: our runs stop at 80\% success, we have no measure over generators, and nothing inside a world can tell. All conceded: it is a conditional counting argument.
+\end{itemize}
+\item \textbf{Guard on ``ex nihilo.''} Learning does not make form from nothing. It turns a cheap criterion into an expensive arrangement, and with no hints nothing was made.
+\end{itemize}
+
+\subsection{Complexity and Physics}\label{sec:d-physics}
+\begin{itemize}
+\item \textbf{Local fragility is not global rarity.} ``A small change destroys it'' says almost nothing about how many beginnings work, so fine-tuning arguments should measure both.
+\begin{itemize}
+\item Support: 35 of 2,715 axon erasures survive, yet all \mAll{} solutions differ, and \qDiff{} of \qRight{} painted ones (Sections~\ref{sec:r-built}, \ref{sec:r-tuning}). Working universes are still rare (about 1 in \hRare{} million), and each still needs explaining \citep{leslie}.
+\end{itemize}
+\item \textbf{Fine-tuning is a relation between a universe and whatever proposes it.} Asking how improbable a universe is remains incomplete until we say: to whom, and after how much learning?
+\item \textbf{The tuning sits in the joint fit of laws and state.} Given the grid, the laws have no freedom; across learned universes they barely vary.
+\begin{itemize}
+\item Caveat: the generator chooses the laws last, the reverse of the physical story, and the shared setting may be a habit of the learner. Test: choose the laws first, or freeze them.
+\end{itemize}
+\item \textbf{Learning is a multiverse with a memory.} An ensemble without memory leaves each universe's chance where it was; memory turns success from unheard-of into typical. Unlike cosmological natural selection \citep{smolin}, no universe needs to reproduce.
+\begin{itemize}
+\item Caveat: the assembling learner also replays the decisions behind its best universes, a kind of descent. Painting has no such memory. Test: assemble without it.
+\end{itemize}
+\item \textbf{The 25 bits are converted, not conjured.} A goal-shaped signal becomes structure that the signal does not describe \citep{hazen,wong}.
+\item \textbf{A universe that learns must carry far more memory than it tunes.} (conjecture) The assembling network has 34,955 weights and a universe is about \eOneA{} bits. This is awkward for a cosmos that learns its own laws from inside \citep{autodidactic,vanchurin,multilevel}.
+\begin{itemize}
+\item Test, cheap and important: how small can the network be made?
+\end{itemize}
+\item \textbf{Teleology has a thermodynamic bill.} About 100,000 discarded universes of about 960 bits each are $10^8$ erased bits, at least $3\times10^{-13}$\,J at 300\,K for an irreversible learner \citep{landauer}. Computation can in principle be made reversible \citep{bennett82}; a floor, not a physics of our cosmos.
+\item \textbf{A universe can be tuned only toward an end whose progress can be read.} (conjecture) Without the hints no run reached XOR, although right answers were still rewarded. Computational irreducibility alone favors neither learning nor design, since both must run their candidates \citep{wolfram85,israeli}.
+\item \textbf{Learned and lucky universes should look different.} (conjecture) A learned ensemble is much narrower than the set of all working universes: every strict run divides the work alike, though another wiring works. Observer selection alone would not leave that mark, but an observer with one universe cannot see it.
+\item \textbf{What would have to be true of our universe:} an end encoded somewhere, a memory that outlasts single universes, a channel that carries outcomes back to it, enough trials and an energy budget. We have evidence for none of these.
+\end{itemize}
+
+\subsection{Limitations}\label{sec:d-limits}
+\begin{itemize}
+\item \textbf{Part of the tuning is moved to the designer:} a fixed physics, actions that already narrow the search (ready-made neurons, excluded moves, erased dead branches) and a hand-adjusted reward. The \hInfo{} bits are only what remains after that.
+\item \textbf{The success is paid for} in the reward and in the fit between learner and problem \citep{nfl,dembski}. We agree; the payment need not contain the solution.
+\item \textbf{The strict wiring is largely forced} by the task and the second hint (Section~\ref{sec:r-built}).
+\item \textbf{Toy scale:} one small family of functions, a $24\times24$ grid, painting solved by one seed of four, and no test of how any of this scales.
+\item \textbf{Everything is relative to a generator that sits outside the universe.} Nothing identifies ours, and the learner itself is left unexplained, the same regress that design faces.
+\end{itemize}

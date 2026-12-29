@@ -37,7 +37,7 @@ output & the truth value $\omega(s)$, when a particle $s$ arrives\\
 \end{tabularx}
 \end{table}
 
-A single layer of such units cannot compute XOR \citep{minsky}. Suppose one unit fired exactly when $A$ or $B$, but not both, sends $+$. Neither input can be an inhibiting one, since the unit would then stay quiet when that input alone is excited. Each input must therefore reach the threshold $\theta$ by itself, so that $w_A\ge\theta$ and $w_B\ge\theta$ for the weights of the two inputs, with $\theta>0$ since the unit is quiet when neither is excited. Then $w_A+w_B\ge2\theta>\theta$, and the unit fires when both are excited. The same holds for the negation of XOR. A universe that computes XOR with these neurons needs a hidden layer.
+A single layer of such units cannot compute XOR \citep{minsky}. Suppose one unit fired exactly when $A$ or $B$, but not both, sends $+$. Neither input can be an inhibiting one, since the unit would then stay quiet when that input alone is excited. Each input must therefore reach the threshold $\theta$ by itself, so that $w_A\ge\theta$ and $w_B\ge\theta$ for the weights of the two inputs, with $\theta>0$ since the unit is quiet when neither is excited. Then $w_A+w_B\ge2\theta>\theta$, and the unit fires when both are excited. For the negation of XOR, the unit fires when neither input is excited, so $\theta=0$. It then stays quiet when $A$ alone is excited only if $A$ is an inhibiting input, and the same holds for $B$, so it also stays quiet when both are excited. A universe that computes XOR with these neurons needs a hidden layer.
 
 \begin{figure}[!htbp]\centering
 \includegraphics[width=\linewidth]{pfilm}
@@ -52,7 +52,7 @@ and a universe reaches the end when $c=4$.
 During learning, $c$ is computed from the wiring: we follow which source feeds which synapse and apply the threshold rule to each neuron in turn. This is much faster than running the automaton. Reported solutions are run again, pixel by pixel, in a separate reference implementation.
 
 \subsection{The Generator}\label{sec:m-generator}
-In both cases one trial builds one universe by a sequence of decisions, and the next trial starts from a blank grid again. No universe is copied, changed or inherited. What is carried from trial to trial is held in the weights of the policy.
+In both cases one trial builds one universe by a sequence of decisions, and the next trial starts from a blank grid again. No universe is copied, changed or inherited. What is carried from trial to trial is held in the weights of the policy and, in the first case study, in a small memory of the decisions that built the best universes, from which the network learns again (Section~\ref{sec:m-assemble}).
 
 The policy $\pi_\theta$ is a neural network with one hidden layer (Table~\ref{tab:nets}). Its input at a decision is a vector $x\in\{0,1\}^n$ that describes the situation, in which only a few tens of entries are 1. With $A(s)$ the options that are open in state $s$,
 \[h=\operatorname{ReLU}(W_1x+b_1),\qquad z=W_2h+b_2+W_{\rm d}\,x,\]
